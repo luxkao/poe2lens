@@ -3,7 +3,7 @@
   "league": "Standard",
   "leagueSlug": "standard",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-19T16:25:17.383Z",
+  "updatedAt": "2026-12-19T18:07:51.149Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 20,
@@ -28,9 +28,9 @@
         24.1,
         22.7,
         26.2,
-        22.6
+        22.3
       ],
-      "volume": 1
+      "volume": 2
     },
     {
       "id": "curr-exalted-orb",
@@ -51,7 +51,7 @@
         1,
         1
       ],
-      "volume": 49
+      "volume": 78
     },
     {
       "id": "curr-chaos-orb",
@@ -70,7 +70,7 @@
         2.27,
         1.8,
         1.68,
-        3.04
+        3.59
       ],
       "volume": 0
     },
@@ -98,16 +98,16 @@
       "pt": "Orbe da Chance",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9VbmlxdWUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/93c6cc8d5b/CurrencyUpgradeToUnique.png",
-      "priceExalted": 3,
-      "priceDivine": 0.15,
-      "change7d": -80,
+      "priceExalted": 6.7,
+      "priceDivine": 0.335,
+      "change7d": -55.3,
       "sparkline7d": [
         15,
         8,
         1,
         22,
         9.7,
-        4.14
+        4.46
       ],
       "volume": 3
     },
@@ -154,18 +154,18 @@
       "pt": "Orbe da Alquimia",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png",
-      "priceExalted": 1.17,
-      "priceDivine": 0.058,
-      "change7d": 800,
+      "priceExalted": 0.25,
+      "priceDivine": 0.013,
+      "change7d": 92.3,
       "sparkline7d": [
         0.13,
         3,
         1.08,
         2,
         2,
-        0.68
+        0.47
       ],
-      "volume": 6
+      "volume": 8
     },
     {
       "id": "curr-artificers-orb",
@@ -182,9 +182,9 @@
         0.93,
         1.56,
         1.22,
-        0.63
+        0.75
       ],
-      "volume": 2
+      "volume": 1
     },
     {
       "id": "curr-greater-jewellers-orb",
@@ -438,9 +438,9 @@
       "pt": "Presságio da Melhora",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzQmx1ZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b5ee965352/VoodooOmens3Blue.png",
-      "priceExalted": 308.4,
-      "priceDivine": 15.42,
-      "change7d": 434.5,
+      "priceExalted": 10,
+      "priceDivine": 0.5,
+      "change7d": -82.7,
       "sparkline7d": [
         57.7,
         60.3,
@@ -450,7 +450,7 @@
         62.6,
         62.1
       ],
-      "volume": 28
+      "volume": 2
     },
     {
       "id": "essence-greater-body",

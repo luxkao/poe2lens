@@ -42,10 +42,10 @@
     "en"
   ],
   "gamedataUpdatedAt": "2026-12-19T16:29:01.174Z",
-  "economyUpdatedAt": "2026-12-19T16:25:17.383Z",
+  "economyUpdatedAt": "2026-12-19T18:07:51.149Z",
   "sources": {
     "leagues": "https://api.poe2scout.com/poe2/Leagues",
     "economy": "https://api.poe2scout.com/poe2",
-    "gamedata": "Exiled-Exchange-2 PoE 2 + pathofexile.com/api/trade2/data + poe2scout.com"
+    "gamedata": "pathofexile.com/api/trade2/data + poe2scout.com"
   }
 }
