@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface BottomSheetProps {
   open: boolean;
@@ -181,7 +182,7 @@ export function BottomSheet({
   const displayedHeader = open ? header : snapshotRef.current.header;
   const displayedChildren = open ? children : snapshotRef.current.children;
 
-  return (
+  const sheetUi = (
     <div
       className={`fixed inset-0 ${zIndexClass} flex items-end justify-center overscroll-none ${
         open ? '' : 'pointer-events-none'
@@ -241,4 +242,7 @@ export function BottomSheet({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return sheetUi;
+  return createPortal(sheetUi, document.body);
 }

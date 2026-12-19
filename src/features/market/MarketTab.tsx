@@ -99,11 +99,18 @@ export function MarketTab({
   onOpenInCrafting,
 }: MarketTabProps) {
   const [subTab, setSubTab] = useState<MarketSubTab>('prices');
+  const [profitMounted, setProfitMounted] = useState(false);
   const [category, setCategory] = useState<EconomyCategory | 'all'>('all');
   const [filterText, setFilterText] = useState('');
   const deferredFilterText = useDeferredValue(filterText);
   const [editingTargetId, setEditingTargetId] = useState<string | null>(null);
   const [targetDraft, setTargetDraft] = useState('');
+
+  useEffect(() => {
+    if (subTab === 'profit' && !profitMounted) {
+      setProfitMounted(true);
+    }
+  }, [subTab, profitMounted]);
 
   useEffect(() => {
     if (highlightedItemId) {
@@ -236,8 +243,12 @@ export function MarketTab({
         </button>
       </nav>
 
-      {subTab === 'profit' && (
-        <div key="market-profit" className="poe-anim-tab">
+      {/* Keep ProfitCraftPanel warm after first visit so switching sub-tabs is instant and preserves filters */}
+      {profitMounted && (
+        <div
+          className={subTab === 'profit' ? 'poe-anim-tab' : 'hidden'}
+          aria-hidden={subTab !== 'profit'}
+        >
           <ProfitCraftPanel
             blueprints={profitBlueprints}
             customBlueprints={customProfitBlueprints}
@@ -258,9 +269,15 @@ export function MarketTab({
         </div>
       )}
 
-      {/* Quick Currency Exchange Overview */}
-      {subTab === 'prices' && (
-        <section key="market-prices-head" className="poe-tooltip-frame poe-anim-tab rounded-xl p-3">
+      {/* Quick Currency Exchange Overview (kept mounted to avoid tearing down 100+ cards/SVGs) */}
+      <section
+        className={
+          subTab === 'prices'
+            ? 'poe-tooltip-frame poe-anim-tab rounded-xl p-3'
+            : 'hidden'
+        }
+        aria-hidden={subTab !== 'prices'}
+      >
         <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
           <span className="font-semibold text-[#E5C682]">Exchange Rates • {economy.league}</span>
           <span>{economy.source}</span>
@@ -350,7 +367,6 @@ export function MarketTab({
           })}
         </div>
       </section>
-      )}
 
       {/* Personal Watchlist with Target Price Alert */}
       {subTab === 'watchlist' && (
@@ -492,9 +508,11 @@ export function MarketTab({
       </section>
       )}
 
-      {/* Full Live PoE 2 Market List */}
-      {subTab === 'prices' && (
-        <section className="flex flex-col gap-2">
+      {/* Full Live PoE 2 Market List (kept warm across sub-tab switches) */}
+      <section
+        className={subTab === 'prices' ? 'flex flex-col gap-2 poe-anim-tab' : 'hidden'}
+        aria-hidden={subTab !== 'prices'}
+      >
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C8A45D]" />
           <input
@@ -628,7 +646,6 @@ export function MarketTab({
           })}
         </div>
       </section>
-      )}
     </div>
   );
 }

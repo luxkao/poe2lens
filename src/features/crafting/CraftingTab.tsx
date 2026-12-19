@@ -894,7 +894,7 @@ export function CraftingTab({
             </div>
 
             <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
-              <div className="grid grid-cols-2 gap-2 pb-1">
+              <div className="grid grid-cols-2 gap-2 pb-4">
                 {pickerClasses.map((cls) => (
                   <button
                     key={cls.id}

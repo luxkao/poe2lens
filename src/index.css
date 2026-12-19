@@ -147,19 +147,19 @@ input[type="search"]::-webkit-search-results-decoration {
 }
 
 .poe-anim-tab {
-  animation: poe-tab-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: poe-tab-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .poe-anim-forward {
-  animation: poe-slide-forward 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: poe-slide-forward 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .poe-anim-back {
-  animation: poe-slide-back 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: poe-slide-back 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .poe-anim-pop {
-  animation: poe-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: poe-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .poe-anim-toast {
