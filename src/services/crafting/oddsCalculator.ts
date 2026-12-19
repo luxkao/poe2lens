@@ -24,18 +24,27 @@ export interface OddsCalculationResult {
 }
 
 /**
- * Returns all mod groups applicable to the chosen item class, with only tiers unlocked at `ilvl`.
+ * Returns all mod groups applicable to the chosen item class (and specific base tags when available),
+ * with only tiers unlocked at `ilvl`.
  */
 export function getAvailableModsForClass(
   modGroups: CraftingModGroup[],
   itemClassId: string,
   ilvl: number,
-  slotFilter?: ModSlot
+  slotFilter?: ModSlot,
+  baseTags?: string[]
 ): AvailableModGroup[] {
   const result: AvailableModGroup[] = [];
+  const baseTagSet = baseTags && baseTags.length > 0 ? new Set(baseTags) : null;
 
   for (const group of modGroups) {
-    if (!group.applicableClasses.includes(itemClassId)) continue;
+    if (group.spawnTags && group.spawnTags.length > 0 && baseTagSet) {
+      const matchesBase = group.spawnTags.some((t) => baseTagSet.has(t));
+      if (!matchesBase) continue;
+    } else if (!group.applicableClasses.includes(itemClassId)) {
+      continue;
+    }
+
     if (slotFilter && group.slot !== slotFilter) continue;
 
     const availableTiers = group.tiers.filter((t) => t.minIlvl <= ilvl);

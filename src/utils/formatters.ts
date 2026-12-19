@@ -53,6 +53,7 @@ export const CATEGORY_LABELS_EN: Record<DictionaryCategory, string> = {
   currency: 'Currency / Craft',
   notable: 'Notable',
   keystone: 'Keystone',
+  quest: 'Quest Item',
 };
 
 export const ECONOMY_CATEGORY_LABELS_EN: Record<EconomyCategory, string> = {
@@ -86,6 +87,7 @@ export function getRarityColorClass(
   }
   if (rarity === 'rare') return 'text-[#FFFF77]';
   if (rarity === 'magic') return 'text-[#8888FF]';
+  if (category === 'quest') return 'text-[#4ADE80]';
   if (category === 'keystone') return 'text-[#E3BE73]';
   if (category === 'notable') return 'text-[#C8A45D]';
   return 'text-[#C8C8C8]';
@@ -95,6 +97,7 @@ export function getRarityBorderClass(
   rarity?: ItemRarity,
   category?: DictionaryCategory | EconomyCategory
 ): string {
+  if (category === 'quest') return 'border-emerald-500/60';
   if (rarity === 'unique' || category === 'unique') return 'border-[#AF6025]/60';
   if (
     rarity === 'gem' ||

@@ -7,7 +7,11 @@ import {
   computeFrameDiff,
   FrameStabilityTracker,
 } from '../ocr/frameStability';
-import { computeVisibleVideoWindow } from '../ocr/tooltipDetector';
+import {
+  areBoxesStable,
+  computeVisibleVideoWindow,
+  smoothBox,
+} from '../ocr/tooltipDetector';
 import {
   BilingualFuzzyMatcher,
   normalizeForOcrMatch,
@@ -157,6 +161,71 @@ describe('BilingualFuzzyMatcher (Multi-Language → EN + OCR Noise)', () => {
     expect(win2x.sw).toBeCloseTo(270, 1);
     expect(win2x.sh).toBeCloseTo(540, 1);
   });
+
+  it('resolves Unique over Base Type via rarityHint + baseTypeEn cross-match and guards Quest items', () => {
+    const entries: DictionaryEntry[] = [
+      ...sampleEntries,
+      {
+        id: 'b-wrapped-sandals',
+        en: 'Wrapped Sandals',
+        pt: 'Sandálias Amarradas',
+        category: 'base',
+        descriptionEn: 'Base boots.',
+      },
+      {
+        id: 'u-wanderlust',
+        en: 'Wanderlust',
+        pt: 'Sede de Viajar',
+        category: 'unique',
+        baseTypeEn: 'Wrapped Sandals',
+        descriptionEn: 'Unique Wrapped Sandals.',
+      },
+      {
+        id: 'quest-shark-fin',
+        en: 'Shark Fin',
+        pt: 'Barbatana de Tubarão',
+        category: 'quest',
+        descriptionEn: 'Quest item.',
+      },
+    ];
+    const matcher = new BilingualFuzzyMatcher(entries);
+
+    // Even with noisy line 1, Unique rarityHint + Base line resolves Wanderlust (NOT Wrapped Sandals)
+    const uniqueHit = matcher.matchOcrOutput(
+      'ASEDEIDE VIAJAR\nSANDÁLIAS AMARRADAS',
+      ['ASEDEIDE VIAJAR', 'SANDÁLIAS AMARRADAS'],
+      'unique'
+    );
+    expect(uniqueHit[0]?.entry.en).toBe('Wanderlust');
+    expect(uniqueHit[0]?.entry.category).toBe('unique');
+
+    // Known quest item resolves cleanly as quest
+    const questHit = matcher.matchOcrOutput(
+      'BARBATANA DE TUBARÃO\nITEM DE MISSÃO',
+      ['BARBATANA DE TUBARÃO', 'ITEM DE MISSÃO'],
+      'quest'
+    );
+    expect(questHit[0]?.entry.en).toBe('Shark Fin');
+    expect(questHit[0]?.entry.category).toBe('quest');
+
+    // Unknown quest item never hallucinates an unrelated trade item
+    const unknownQuest = matcher.matchOcrOutput(
+      'ORBE DE ALGO DESCONHECIDO\nITEM DE MISSÃO',
+      ['ORBE DE ALGO DESCONHECIDO', 'ITEM DE MISSÃO'],
+      'quest'
+    );
+    expect(unknownQuest).toHaveLength(0);
+  });
+
+  it('evaluates tooltip box stability for zero-click auto-lock and snaps on large jumps', () => {
+    const a = { x: 0.2, y: 0.3, w: 0.5, h: 0.35 };
+    const steady = { x: 0.21, y: 0.305, w: 0.51, h: 0.36 };
+    const jumped = { x: 0.45, y: 0.12, w: 0.48, h: 0.32 };
+
+    expect(areBoxesStable(a, steady)).toBe(true);
+    expect(areBoxesStable(a, jumped)).toBe(false);
+    expect(smoothBox(a, jumped, 0.65)).toEqual(jumped);
+  });
 });
 
 describe('Crafting Odds Calculator (PoE 2)', () => {
@@ -219,6 +288,21 @@ describe('Crafting Odds Calculator (PoE 2)', () => {
     expect(odds.totalPoolWeight).toBe(1000);
     expect(odds.probabilityPercent).toBe(20);
     expect(odds.averageAttempts).toBe(5);
+  });
+
+  it('filters mod groups by base spawnTags when a specific base is selected', () => {
+    const taggedMods: CraftingModGroup[] = [
+      { ...modGroups[0], spawnTags: ['int_armour'] },
+      { ...modGroups[1], spawnTags: ['str_armour'] },
+    ];
+    const esOnly = getAvailableModsForClass(
+      taggedMods,
+      'wand',
+      82,
+      undefined,
+      ['int_armour', 'boots']
+    );
+    expect(esOnly.map((m) => m.group.id)).toEqual(['spell-dmg']);
   });
 });
 

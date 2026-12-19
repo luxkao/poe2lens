@@ -7,7 +7,14 @@
  * Passive Notable (Stalk and Leap) — without being fooled by bright game worlds or dark walls.
  */
 
-export type DetectedTooltipHint = 'unique' | 'gem' | 'rare' | 'magic' | 'currency' | 'unknown';
+export type DetectedTooltipHint =
+  | 'unique'
+  | 'gem'
+  | 'quest'
+  | 'rare'
+  | 'magic'
+  | 'currency'
+  | 'unknown';
 
 export interface NormalizedBox {
   x: number; // 0..1 relative to visible viewport
@@ -73,15 +80,54 @@ export function computeVisibleVideoWindow(
 }
 
 /**
- * Exponential moving average smoothing for fluid Lens reticle animation.
+ * Exponential moving average smoothing for snappy yet jitter-free Lens reticle tracking.
+ * Instantly snaps when the tooltip jumps significantly (e.g. moving camera to another item).
  */
-export function smoothBox(prev: NormalizedBox, next: NormalizedBox, alpha = 0.28): NormalizedBox {
+export function smoothBox(prev: NormalizedBox, next: NormalizedBox, alpha = 0.62): NormalizedBox {
+  if (boxJumpDistance(prev, next) > 0.14) {
+    return next;
+  }
   return {
     x: prev.x + (next.x - prev.x) * alpha,
     y: prev.y + (next.y - prev.y) * alpha,
     w: prev.w + (next.w - prev.w) * alpha,
     h: prev.h + (next.h - prev.h) * alpha,
   };
+}
+
+/**
+ * Maximum normalized delta across center & dimensions between two bounding boxes.
+ */
+export function boxJumpDistance(a: NormalizedBox, b: NormalizedBox): number {
+  const ax = a.x + a.w / 2;
+  const ay = a.y + a.h / 2;
+  const bx = b.x + b.w / 2;
+  const by = b.y + b.h / 2;
+  return Math.max(
+    Math.hypot(ax - bx, ay - by),
+    Math.abs(a.w - b.w),
+    Math.abs(a.h - b.h)
+  );
+}
+
+/**
+ * Returns true if two consecutive detected tooltip rectangles represent the same steady tooltip
+ * (tolerant of minor hand tremor and TV refresh flicker).
+ */
+export function areBoxesStable(
+  a: NormalizedBox,
+  b: NormalizedBox,
+  maxCenterDelta = 0.042,
+  maxSizeDelta = 0.07
+): boolean {
+  const ax = a.x + a.w / 2;
+  const ay = a.y + a.h / 2;
+  const bx = b.x + b.w / 2;
+  const by = b.y + b.h / 2;
+  const centerDelta = Math.hypot(ax - bx, ay - by);
+  const wDelta = Math.abs(a.w - b.w);
+  const hDelta = Math.abs(a.h - b.h);
+  return centerDelta <= maxCenterDelta && wDelta <= maxSizeDelta && hDelta <= maxSizeDelta;
 }
 
 function pickLocalPeaks(
@@ -147,29 +193,47 @@ export function detectTooltipInFrame(
     }
   }
 
-  // 2D prefix sums for O(1) edge & luminance averages along any line segment
+  // 2D prefix sums for O(1) edge & luminance rectangle averages
   const stride = width + 1;
   const gxColSum = new Float32Array(stride * (height + 1)); // column prefix sums of gx
   const gyRowSum = new Float32Array(stride * (height + 1)); // row prefix sums of gy
+  const lumSum = new Float32Array(stride * (height + 1)); // 2D integral image of lum
 
   for (let y = 0; y < height; y++) {
     const rOff = y * width;
     const pOff = (y + 1) * stride;
     const prevOff = y * stride;
     let gyAcc = 0;
+    let lumRowAcc = 0;
     for (let x = 0; x < width; x++) {
       gyAcc += gy[rOff + x];
+      lumRowAcc += lum[rOff + x];
       gyRowSum[pOff + x + 1] = gyAcc;
       gxColSum[pOff + x + 1] = gxColSum[prevOff + x + 1] + gx[rOff + x];
+      lumSum[pOff + x + 1] = lumSum[prevOff + x + 1] + lumRowAcc;
     }
   }
 
-  // Find candidate vertical border columns (left half and right half) within active middle Y band
-  const ySearchTop = Math.round(height * 0.14);
-  const ySearchBot = Math.round(height * 0.78);
+  // O(1) average luminance in inclusive rectangle [x1..x2, y1..y2]
+  const rectMeanLum = (x1: number, y1: number, x2: number, y2: number): number => {
+    const cx1 = Math.max(0, Math.min(width - 1, x1));
+    const cy1 = Math.max(0, Math.min(height - 1, y1));
+    const cx2 = Math.max(cx1, Math.min(width - 1, x2));
+    const cy2 = Math.max(cy1, Math.min(height - 1, y2));
+    const area = (cx2 - cx1 + 1) * (cy2 - cy1 + 1);
+    const total =
+      lumSum[(cy2 + 1) * stride + (cx2 + 1)] -
+      lumSum[cy1 * stride + (cx2 + 1)] -
+      lumSum[(cy2 + 1) * stride + cx1] +
+      lumSum[cy1 * stride + cx1];
+    return total / area;
+  };
+
+  // Find candidate vertical border columns (left half and right half) within active Y band
+  const ySearchTop = Math.round(height * 0.08);
+  const ySearchBot = Math.round(height * 0.84);
   const colProfile = new Float32Array(width);
   for (let x = 2; x < width - 2; x++) {
-    // 3-pixel horizontal kernel absorbs slight TV tilt/rotation
     let sum = 0;
     for (let dx = -1; dx <= 1; dx++) {
       const cx = x + dx + 1;
@@ -178,51 +242,88 @@ export function detectTooltipInFrame(
     colProfile[x] = sum / (3 * (ySearchBot - ySearchTop));
   }
 
-  const minSpacingX = Math.max(5, Math.round(width * 0.04));
+  const minSpacingX = Math.max(4, Math.round(width * 0.04));
   const leftCols = pickLocalPeaks(
     colProfile,
-    Math.round(width * 0.06),
+    Math.round(width * 0.04),
     Math.round(width * 0.48),
-    10,
+    8,
     minSpacingX
   );
   const rightCols = pickLocalPeaks(
     colProfile,
     Math.round(width * 0.52),
-    Math.round(width * 0.94),
-    10,
+    Math.round(width * 0.96),
+    8,
     minSpacingX
   );
 
-  // Helper: average horizontal edge along row y from x1..x2 (3-row band for slight tilt)
+  // Tilt-robust O(1) horizontal edge along row y from x1..x2:
+  // Evaluates left and right halves independently within y ± 1 so 3-5° tilt stays crisp without blurring peaks!
   const hEdgeScore = (y: number, x1: number, x2: number): number => {
-    const w = Math.max(1, x2 - x1);
-    let best = 0;
+    const xm = (x1 + x2) >> 1;
+    const wL = Math.max(1, xm - x1);
+    const wR = Math.max(1, x2 - xm);
+    let bestL = 0;
+    let bestR = 0;
     for (let dy = -1; dy <= 1; dy++) {
       const ry = Math.max(1, Math.min(height - 2, y + dy));
       const rowP = (ry + 1) * stride;
-      const val = (gyRowSum[rowP + x2 + 1] - gyRowSum[rowP + x1]) / w;
-      if (val > best) best = val;
+      const valL = (gyRowSum[rowP + xm + 1] - gyRowSum[rowP + x1]) / wL;
+      const valR = (gyRowSum[rowP + x2 + 1] - gyRowSum[rowP + xm]) / wR;
+      if (valL > bestL) bestL = valL;
+      if (valR > bestR) bestR = valR;
     }
-    return best;
+    return (bestL + bestR) * 0.5;
   };
 
-  // Helper: average vertical edge along column x from y1..y2 (3-col band for slight tilt)
+  // Finds the higher (minimum Y) corner of a tilted top border within ±2 rows
+  const findTiltedTopY = (y: number, x1: number, x2: number): number => {
+    const xm = (x1 + x2) >> 1;
+    const wL = Math.max(1, xm - x1);
+    const wR = Math.max(1, x2 - xm);
+    let bestL = -1;
+    let bestLy = y;
+    let bestR = -1;
+    let bestRy = y;
+    for (let dy = -2; dy <= 1; dy++) {
+      const ry = Math.max(1, Math.min(height - 2, y + dy));
+      const rowP = (ry + 1) * stride;
+      const valL = (gyRowSum[rowP + xm + 1] - gyRowSum[rowP + x1]) / wL;
+      const valR = (gyRowSum[rowP + x2 + 1] - gyRowSum[rowP + xm]) / wR;
+      if (valL > bestL) {
+        bestL = valL;
+        bestLy = ry;
+      }
+      if (valR > bestR) {
+        bestR = valR;
+        bestRy = ry;
+      }
+    }
+    return Math.abs(bestLy - bestRy) >= 1 ? Math.min(bestLy, bestRy) : y;
+  };
+
+  // Tilt-robust O(1) vertical edge along column x from y1..y2 (top + bottom halves within x ± 1)
   const vEdgeScore = (x: number, y1: number, y2: number): number => {
-    const h = Math.max(1, y2 - y1);
-    let best = 0;
+    const ym = (y1 + y2) >> 1;
+    const hT = Math.max(1, ym - y1);
+    const hB = Math.max(1, y2 - ym);
+    let bestT = 0;
+    let bestB = 0;
     for (let dx = -1; dx <= 1; dx++) {
       const cx = Math.max(1, Math.min(width - 2, x + dx)) + 1;
-      const val = (gxColSum[(y2 + 1) * stride + cx] - gxColSum[y1 * stride + cx]) / h;
-      if (val > best) best = val;
+      const valT = (gxColSum[(ym + 1) * stride + cx] - gxColSum[y1 * stride + cx]) / hT;
+      const valB = (gxColSum[(y2 + 1) * stride + cx] - gxColSum[ym * stride + cx]) / hB;
+      if (valT > bestT) bestT = valT;
+      if (valB > bestB) bestB = valB;
     }
-    return best;
+    return (bestT + bestB) * 0.5;
   };
 
-  const minBoxW = Math.round(width * 0.28);
-  const maxBoxW = Math.round(width * 0.88);
-  const minBoxH = Math.round(height * 0.08);
-  const maxBoxH = Math.round(height * 0.72);
+  const minBoxW = Math.round(width * 0.30);
+  const maxBoxW = Math.round(width * 0.92);
+  const minBoxH = Math.round(height * 0.075);
+  const maxBoxH = Math.round(height * 0.78);
   const minSpacingY = Math.max(4, Math.round(height * 0.032));
 
   let bestDetected: DetectedTooltip | null = null;
@@ -234,205 +335,215 @@ export function detectTooltipInFrame(
       const boxW = x2 - x1;
       if (boxW < minBoxW || boxW > maxBoxW) continue;
 
-      // Center of candidate horizontally should be reasonably centered (avoids right-side inventory/passive panel)
       const cx = (x1 + x2) / 2 / width;
-      if (Math.abs(cx - 0.5) > 0.19) continue;
+      if (Math.abs(cx - 0.5) > 0.18) continue;
 
-      // Compute horizontal edge profile specifically between x1 and x2
       const rowProfile = new Float32Array(height);
-      for (let y = Math.round(height * 0.08); y < Math.round(height * 0.82); y++) {
+      const profStart = Math.round(height * 0.05);
+      const profEnd = Math.round(height * 0.90);
+      for (let y = profStart; y < profEnd; y++) {
         rowProfile[y] = hEdgeScore(y, x1, x2);
       }
 
       const topRows = pickLocalPeaks(
         rowProfile,
-        Math.round(height * 0.10),
-        Math.round(height * 0.52),
+        Math.round(height * 0.06),
+        Math.round(height * 0.56),
         8,
         minSpacingY
       );
       const botRows = pickLocalPeaks(
         rowProfile,
-        Math.round(height * 0.22),
-        Math.round(height * 0.80),
+        Math.round(height * 0.18),
+        Math.round(height * 0.88),
         8,
         minSpacingY
       );
 
       for (const rawY1 of topRows) {
-        for (const y2 of botRows) {
-          // If there is a parallel title-bar top border 2.5..8.5% above rawY1 (common on Currency/Notable/Unique),
-          // extend y1 upward so the title bar is ALWAYS inside the box!
-          let y1 = rawY1;
-          const minBarH = Math.max(4, Math.round(height * 0.025));
-          const maxBarH = Math.round(height * 0.085);
-          let bestAboveY = -1;
-          let bestAboveEdge = 0;
-          for (let ay = Math.max(Math.round(height * 0.08), rawY1 - maxBarH); ay <= rawY1 - minBarH; ay++) {
-            if (rowProfile[ay] >= 8 && rowProfile[ay] > bestAboveEdge) {
-              // Check that the strip [ay..rawY1] is a dark title bar (not bright cave)
-              let barSum = 0;
-              let barN = 0;
-              for (let by = ay + 1; by < rawY1; by++) {
-                const off = by * width;
-                for (let bx = x1 + 3; bx <= x2 - 3; bx += 2) {
-                  barSum += lum[off + bx];
-                  barN++;
-                }
-              }
-              if (barN > 8 && barSum / barN < 152) {
-                bestAboveEdge = rowProfile[ay];
-                bestAboveY = ay;
-              }
+        // Extend rawY1 upward if a parallel title-bar top border sits 3..7.5% above it
+        // AND the strip above is not brighter than the tooltip interior below (avoids pulling in inventory above Shark Fin!)
+        let extendedY1 = rawY1;
+        const minBarH = Math.max(4, Math.round(height * 0.03));
+        const maxBarH = Math.round(height * 0.075);
+        const belowSampleMean = rectMeanLum(
+          x1 + 2,
+          rawY1 + 1,
+          x2 - 2,
+          Math.min(height - 1, rawY1 + Math.round(height * 0.08))
+        );
+        let bestAboveEdge = 0;
+        for (
+          let ay = Math.max(Math.round(height * 0.05), rawY1 - maxBarH);
+          ay <= rawY1 - minBarH;
+          ay++
+        ) {
+          if (rowProfile[ay] >= 9 && rowProfile[ay] > bestAboveEdge) {
+            const barMean = rectMeanLum(x1 + 2, ay + 1, x2 - 2, rawY1 - 1);
+            const leftBarV = vEdgeScore(x1, ay, rawY1);
+            const rightBarV = vEdgeScore(x2, ay, rawY1);
+            if (
+              barMean < 146 &&
+              barMean <= belowSampleMean + 20 &&
+              Math.max(leftBarV, rightBarV) >= 5 &&
+              Math.min(leftBarV, rightBarV) >= 3
+            ) {
+              bestAboveEdge = rowProfile[ay];
+              extendedY1 = ay;
             }
           }
-          if (bestAboveY !== -1) {
-            y1 = bestAboveY;
-          }
+        }
 
+        const y1 = extendedY1;
+        const topE = rowProfile[y1];
+        if (topE < 6) continue;
+
+        for (const y2 of botRows) {
           const boxH = y2 - y1;
           if (boxH < minBoxH || boxH > maxBoxH) continue;
 
           const cy = (y1 + y2) / 2 / height;
-          if (cy < 0.20 || cy > 0.72) continue;
+          if (cy < 0.16 || cy > 0.78) continue;
 
-          const topE = rowProfile[y1];
-          const botE = rowProfile[y2];
           const leftE = vEdgeScore(x1, y1, y2);
           const rightE = vEdgeScore(x2, y1, y2);
+          if (leftE < 5 || rightE < 5) continue;
 
-          if (topE < 6 || leftE < 5 || rightE < 5) continue;
-
-          // Ensure BOTH left & right vertical borders actually exist in the top half of the box
-          // (prevents false merges with the TV top bezel above open game scenery!)
-          const midY = Math.round((y1 + y2) / 2);
+          const midY = (y1 + y2) >> 1;
           if (vEdgeScore(x1, y1, midY) < 4 || vEdgeScore(x2, y1, midY) < 4) continue;
 
-          // Tight title header band (1-2 title lines at top of tooltip)
+          const tiltedY1 = findTiltedTopY(y1, x1, x2);
+
           const headerH = Math.max(
             Math.round(height * 0.048),
-            Math.min(Math.round(boxH * 0.38), Math.round(height * 0.072))
+            Math.min(Math.round(boxH * 0.42), Math.round(height * 0.08))
           );
-          const hy1 = Math.min(height - 1, y1 + 1);
-          const hy2 = Math.min(y2 - 1, y1 + headerH);
+          const hy1 = Math.min(height - 1, tiltedY1 + 1);
+          const hy2 = Math.min(y2 - 1, tiltedY1 + headerH);
           if (hy2 <= hy1 + 2) continue;
 
-          let hLumSum = 0;
-          let hPix = 0;
-          let brightStrokePix = 0;
-          let uniqueOrange = 0;
-          let gemCyan = 0;
-          let rareYellow = 0;
-          let magicBlue = 0;
+          const headerMean = rectMeanLum(x1 + 2, hy1, x2 - 2, hy2);
+          if (headerMean > 158) continue;
 
-          for (let y = hy1; y <= hy2; y++) {
-            const off = y * width;
-            for (let x = x1 + 2; x <= x2 - 2; x++) {
-              hLumSum += lum[off + x];
-              hPix++;
-            }
-          }
-          if (hPix < 20) continue;
-          const headerMean = hLumSum / hPix;
-          if (headerMean > 152) continue;
-
-          // Physical TV-bezel rejection: a real PoE 2 tooltip sits OVER a brighter or comparable game screen,
-          // whereas a TV top bezel transitions from dark room wall ABOVE into bright game scenery BELOW!
-          if (y1 >= 4) {
-            let aboveSum = 0;
-            let aboveN = 0;
-            for (let ay = Math.max(0, y1 - 5); ay < y1 - 1; ay++) {
-              const off = ay * width;
-              for (let x = x1 + 3; x <= x2 - 3; x += 2) {
-                aboveSum += lum[off + x];
-                aboveN++;
-              }
-            }
-            if (aboveN > 8) {
-              const aboveMean = aboveSum / aboveN;
-              // Reject if the area above y1 is significantly darker than inside (dark wall -> bright TV screen)
-              if (aboveMean < headerMean - 10) continue;
-            }
+          // Physical TV-bezel rejection: only triggers near the top bezel (dark room wall above -> bright TV below)
+          if (tiltedY1 >= 4 && tiltedY1 < height * 0.24) {
+            const aboveMean = rectMeanLum(x1 + 3, Math.max(0, tiltedY1 - 5), x2 - 3, tiltedY1 - 2);
+            if (aboveMean < 65 && aboveMean < headerMean - 18) continue;
           }
 
-          const strokeThresh = Math.min(220, headerMean + 34);
-          for (let y = hy1; y <= hy2; y++) {
-            const off = y * width;
-            for (let x = x1 + 2; x <= x2 - 2; x++) {
-              const p = off + x;
-              const idx = p * 4;
-              const r = rgba[idx];
-              const g = rgba[idx + 1];
-              const b = rgba[idx + 2];
+          // O(1) tooltip body darkness (PoE 2 tooltips have dark translucent bodies below their header)
+          const bodyY1 = Math.min(y2 - 1, hy2 + 1);
+          const bodyMean = bodyY1 < y2 ? rectMeanLum(x1 + 3, bodyY1, x2 - 3, y2 - 1) : headerMean;
 
-              if (maxCh[p] >= strokeThresh) brightStrokePix++;
-              if (r > 125 && r > g * 1.22 && r > b * 1.52) uniqueOrange++;
-              else if (g > 115 && b > 115 && g + b > r * 1.8) gemCyan++;
-              else if (r > 150 && g > 140 && b < 110) rareYellow++;
-              else if (b > 140 && b > r * 1.35) magicBlue++;
-            }
-          }
-
-          const strokeRatio = brightStrokePix / hPix;
-          if (strokeRatio < 0.02 || strokeRatio > 0.48) continue;
-
+          const botE = rowProfile[y2];
           const normBorder =
             (Math.min(35, topE) / 35) * 0.28 +
             (Math.min(35, botE) / 35) * 0.16 +
             (Math.min(35, leftE) / 35) * 0.24 +
             (Math.min(35, rightE) / 35) * 0.24;
 
-          const textScore = Math.min(1, strokeRatio / 0.10);
-          const darkBonus = headerMean < 115 ? 1 : 0.72;
-          const centerBonus = Math.max(0, 1 - Math.hypot((cx - 0.5) * 2.4, (cy - 0.44) * 0.9));
+          const bodyDarkBonus = bodyMean < 85 ? 0.08 : 0;
+          const darkBonus = headerMean < 122 ? 1 : 0.72;
+          const centerBonus = Math.max(0, 1 - Math.hypot((cx - 0.5) * 2.2, (cy - 0.44) * 0.85));
           const heightCoverage = Math.min(1, boxH / (height * 0.24));
-          const accentBonus =
-            uniqueOrange > hPix * 0.015 || gemCyan > hPix * 0.015 ? 0.07 : 0;
 
-          const score =
-            normBorder * 0.42 +
-            textScore * 0.16 +
-            darkBonus * 0.08 +
-            centerBonus * 0.20 +
+          // O(1) branch-and-bound pruning: skip pixel loop if even max textScore + accentBonus can't beat bestScore!
+          const baseScore =
+            normBorder * 0.41 +
+            darkBonus * 0.07 +
+            centerBonus * 0.18 +
             heightCoverage * 0.14 +
-            accentBonus;
+            bodyDarkBonus;
+          if (baseScore + 0.15 + 0.08 <= bestScore) continue;
+
+          // Sample header pixels with step 2 horizontally for ultra-fast color & stroke density
+          let hPix = 0;
+          let brightStrokePix = 0;
+          let uniqueOrange = 0;
+          let questGreen = 0;
+          let gemCyan = 0;
+          let rareYellow = 0;
+          let magicBlue = 0;
+
+          const strokeThresh = Math.min(220, headerMean + 30);
+          for (let y = hy1; y <= hy2; y++) {
+            const off = y * width;
+            for (let x = x1 + 2; x <= x2 - 2; x += 2) {
+              const p = off + x;
+              const idx = p * 4;
+              const r = rgba[idx];
+              const g = rgba[idx + 1];
+              const b = rgba[idx + 2];
+
+              hPix++;
+              if (maxCh[p] >= strokeThresh) brightStrokePix++;
+              if (r > 120 && r > g * 1.2 && r > b * 1.48) uniqueOrange++;
+              else if (g > 95 && g > r * 1.28 && g > b * 1.22) questGreen++;
+              else if (g > 112 && b > 112 && g + b > r * 1.78 && b >= g * 0.82) gemCyan++;
+              else if (r > 150 && g > 140 && b < 110) rareYellow++;
+              else if (b > 140 && b > r * 1.35) magicBlue++;
+            }
+          }
+
+          if (hPix < 10) continue;
+          const strokeRatio = brightStrokePix / hPix;
+          if (strokeRatio < 0.018 || strokeRatio > 0.52) continue;
+
+          const textScore = Math.min(1, strokeRatio / 0.1);
+          const accentBonus =
+            uniqueOrange > hPix * 0.015 ||
+            questGreen > hPix * 0.02 ||
+            gemCyan > hPix * 0.02
+              ? 0.08
+              : 0;
+
+          const score = baseScore + textScore * 0.15 + accentBonus;
 
           if (score > bestScore && score >= 0.48) {
             bestScore = score;
 
             let rarityHint: DetectedTooltipHint = 'currency';
-            const accentMin = Math.max(5, hPix * 0.014);
-            if (uniqueOrange >= accentMin) rarityHint = 'unique';
-            else if (gemCyan >= accentMin) rarityHint = 'gem';
+            const accentMin = Math.max(3, hPix * 0.014);
+            if (uniqueOrange >= accentMin && uniqueOrange >= questGreen) rarityHint = 'unique';
+            else if (questGreen >= Math.max(4, hPix * 0.022)) rarityHint = 'quest';
+            else if (gemCyan >= Math.max(4, hPix * 0.02)) rarityHint = 'gem';
             else if (rareYellow >= accentMin) rarityHint = 'rare';
             else if (magicBlue >= accentMin) rarityHint = 'magic';
 
-            // Gentle horizontal trim for decorative jewels / socket circles without clipping title letters
             const trimLeftFrac = rarityHint === 'gem' ? 0.075 : 0.055;
             const trimRightFrac = rarityHint === 'gem' ? 0.16 : 0.055;
             const hx = x1 + Math.round(boxW * trimLeftFrac);
             const hw = Math.max(16, boxW - Math.round(boxW * (trimLeftFrac + trimRightFrac)));
-            const topPad = Math.max(1, Math.round(height * 0.008));
-            const ocrHeaderY = Math.max(0, y1 - topPad);
+
+            // Tight-enough top margin so background scenery above tilted borders isn't pulled in,
+            // while tiltedY1 already shifted up to the higher corner!
+            const topPad = Math.max(1, Math.round(height * 0.009));
+            const visualY1 = Math.max(0, tiltedY1 - Math.round(height * 0.005));
+            const visualH = Math.min(height - visualY1, y2 - visualY1);
+            const ocrHeaderY = Math.max(0, tiltedY1 - topPad);
             const ocrHeaderH =
               rarityHint === 'unique'
-                ? Math.round(height * 0.072)
+                ? Math.round(height * 0.088)
+                : rarityHint === 'quest'
+                ? Math.round(height * 0.095)
+                : rarityHint === 'rare' || rarityHint === 'magic'
+                ? Math.round(height * 0.082)
                 : rarityHint === 'gem'
-                ? Math.round(height * 0.06)
-                : Math.round(height * 0.064);
+                ? Math.round(height * 0.068)
+                : Math.round(height * 0.072);
 
             bestDetected = {
               box: {
                 x: x1 / width,
-                y: y1 / height,
+                y: visualY1 / height,
                 w: boxW / width,
-                h: boxH / height,
+                h: visualH / height,
               },
               headerBox: {
                 x: hx / width,
                 y: ocrHeaderY / height,
                 w: hw / width,
-                h: Math.min(boxH + topPad, ocrHeaderH) / height,
+                h: Math.min(visualH + topPad, ocrHeaderH) / height,
               },
               confidence: Math.min(0.99, Number(score.toFixed(2))),
               rarityHint,

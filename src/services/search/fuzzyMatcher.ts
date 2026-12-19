@@ -1,5 +1,35 @@
 import Fuse from 'fuse.js';
 import type { DictionaryCategory, DictionaryEntry } from '../../types/poe2';
+import type { DetectedTooltipHint } from '../ocr/tooltipDetector';
+
+const QUEST_TEXT_MARKERS = [
+  'item de missao',
+  'quest item',
+  'objeto de mision',
+  'questgegenstand',
+  'objet de quete',
+  'предмет задания',
+  'クエストアイテム',
+];
+
+const UI_NOISE_LINES = new Set([
+  'item de missao',
+  'quest item',
+  'objeto de mision',
+  'equipado',
+  'equipped',
+  'desequipar',
+  'unequip',
+  'inspecionar',
+  'inspect',
+  'jogo pausado',
+  'game paused',
+]);
+
+export function hasQuestTextMarker(text: string): boolean {
+  const norm = normalizeForOcrMatch(text);
+  return QUEST_TEXT_MARKERS.some((marker) => norm.includes(marker));
+}
 
 interface IndexedDictionaryEntry extends DictionaryEntry {
   localizedName: string;
@@ -176,17 +206,30 @@ export class BilingualFuzzyMatcher {
 
   /**
    * Matches multi-line TV OCR output against the PoE 2 multilingual dictionary.
-   * Extracts clean word sliding windows (1..4 words) from the top title lines so decorative
-   * border noise at the left/right edges never ruins a match (e.g. "VIE LANGA RELAMPEIANTE oo"
-   * cleanly extracts "langa relampejante" -> "Lightning Spear").
+   * - Accepts optional `rarityHint` from the visual border detector ('unique', 'quest', 'gem', etc.)
+   * - Extracts clean word sliding windows (1..4 words) from the top title lines so decorative
+   *   border noise at the left/right edges never ruins a match.
+   * - Prevents Quest Items from ever hallucinating random trade items.
+   * - Cross-matches Unique items via `baseTypeEn` when the copper Unique border is detected
+   *   alongside a recognizable base item line (e.g. "Sede de Viajar" + "Sandálias Amarradas" -> Wanderlust).
    */
-  public matchOcrOutput(rawText: string, lines: string[]): FuzzyMatchResult[] {
+  public matchOcrOutput(
+    rawText: string,
+    lines: string[],
+    rarityHint?: DetectedTooltipHint
+  ): FuzzyMatchResult[] {
+    const explicitQuestText = hasQuestTextMarker(rawText);
+    const isQuestHint = rarityHint === 'quest' || explicitQuestText;
+    const isUniqueTooltip = rarityHint === 'unique';
+
     const candidates: Array<{ text: string; lineRank: number }> = [];
     const seen = new Set<string>();
 
     const addCandidate = (text: string, lineRank: number) => {
       const norm = normalizeForOcrMatch(text);
-      if (norm.length < 4 || norm.length > 56 || seen.has(norm)) return;
+      if (norm.length < 4 || norm.length > 56 || seen.has(norm) || UI_NOISE_LINES.has(norm)) {
+        return;
+      }
       seen.add(norm);
       candidates.push({ text: norm, lineRank });
     };
@@ -194,7 +237,7 @@ export class BilingualFuzzyMatcher {
     const topLines = lines.slice(0, 5);
     topLines.forEach((line, idx) => {
       const norm = normalizeForOcrMatch(line);
-      if (!norm) return;
+      if (!norm || UI_NOISE_LINES.has(norm)) return;
       addCandidate(norm, idx);
 
       // Generate 1..4 word sliding windows to strip decorative border/icon artifacts
@@ -218,6 +261,10 @@ export class BilingualFuzzyMatcher {
       addCandidate(rawText, 0);
     }
 
+    const candidateEntries = explicitQuestText
+      ? this.entries.filter((e) => e.category === 'quest')
+      : this.entries;
+
     const bestById = new Map<string, FuzzyMatchResult>();
 
     for (const { text: candidate, lineRank } of candidates) {
@@ -225,8 +272,8 @@ export class BilingualFuzzyMatcher {
       const candCompact = toCompact(candSkel);
       const linePenalty = lineRank * 0.03;
 
-      // 1) Fast skeleton & bounded-Levenshtein pass across all PoE 2 entries (handles Ç->G, J->I, O->G, missing spaces)
-      for (const entry of this.entries) {
+      // 1) Fast skeleton & bounded-Levenshtein pass across PoE 2 entries (handles Ç->G, J->I, O->G, missing spaces)
+      for (const entry of candidateEntries) {
         const targets = [entry.locCompact, entry.enCompact];
         for (const target of targets) {
           if (target.length < 4) continue;
@@ -236,17 +283,17 @@ export class BilingualFuzzyMatcher {
 
           const dist = candCompact === target ? 0 : levenshtein(candCompact, target, maxEdits);
           if (dist <= maxEdits) {
-            // Normalize edit ratio; reward longer, specific item names over short coincidental words
             const editRatio = dist / Math.max(target.length, candCompact.length);
             const shortPenalty = target.length < 7 ? 0.08 : 0;
-            const score = Math.min(0.45, editRatio * 0.85 + linePenalty + shortPenalty);
+            const score = Math.min(0.36, editRatio * 0.85 + linePenalty + shortPenalty);
+            if (score > 0.34) continue;
             const prev = bestById.get(entry.id);
             if (!prev || score < prev.score) {
               bestById.set(entry.id, {
                 entry,
                 localizedName: entry.localizedName,
                 score,
-                confidence: Math.max(55, Math.min(99, Math.round((1 - score) * 100))),
+                confidence: Math.max(66, Math.min(99, Math.round((1 - score) * 100))),
                 matchedText: candidate,
               });
             }
@@ -254,20 +301,29 @@ export class BilingualFuzzyMatcher {
         }
       }
 
-      // 2) Fuse.js fallback on longer phrases if no near-exact hit was found yet
-      if (candidate.length >= 6) {
+      // 2) Tight Fuse.js fallback on longer phrases (never allowed to hallucinate weak or substring matches!)
+      if (!explicitQuestText && candidate.length >= 6) {
         const fuseHits = this.fuse.search(candidate, { limit: 3 });
         for (const hit of fuseHits) {
           const baseScore = hit.score ?? 0.6;
-          if (baseScore > 0.34) continue;
-          const score = Math.min(0.48, baseScore + linePenalty + 0.04);
+          if (baseScore > 0.24) continue;
+          // Reject short-word substring hallucinations (e.g. "ataque" matching "ataque-surpresa")
+          const bestLenRatio = Math.max(
+            Math.min(candCompact.length, hit.item.locCompact.length) /
+              Math.max(1, candCompact.length, hit.item.locCompact.length),
+            Math.min(candCompact.length, hit.item.enCompact.length) /
+              Math.max(1, candCompact.length, hit.item.enCompact.length)
+          );
+          if (bestLenRatio < 0.72) continue;
+          const score = Math.min(0.34, baseScore + linePenalty + 0.04);
+          if (score > 0.34) continue;
           const prev = bestById.get(hit.item.id);
           if (!prev || score < prev.score) {
             bestById.set(hit.item.id, {
               entry: hit.item,
               localizedName: hit.item.localizedName,
               score,
-              confidence: Math.max(52, Math.min(96, Math.round((1 - score) * 100))),
+              confidence: Math.max(66, Math.min(96, Math.round((1 - score) * 100))),
               matchedText: candidate,
             });
           }
@@ -275,10 +331,71 @@ export class BilingualFuzzyMatcher {
       }
     }
 
-    // Prefer Unique/Currency/Gem/Notable over generic Base when a Unique + its Base both appear in the tooltip header
-    // (e.g. "Tangletongue" + "Forked Spear" -> Tangletongue wins #1!)
+    // 3) Unique + BaseType cross-match:
+    // If we saw a copper Unique header AND matched a Base item (e.g. "Wrapped Sandals" on line 2),
+    // check all PoE 2 Uniques built on that base against any title text in the header!
+    const onMatchedBaseUniqueIds = new Set<string>();
+    if (isUniqueTooltip) {
+      const matchedBases = Array.from(bestById.values()).filter(
+        (m) => m.entry.category === 'base'
+      );
+      for (const baseHit of matchedBases) {
+        const baseEnLower = baseHit.entry.en.toLowerCase();
+        const uniquesOnBase = this.entries.filter(
+          (e) => e.category === 'unique' && e.baseTypeEn?.toLowerCase() === baseEnLower
+        );
+        if (uniquesOnBase.length === 0) continue;
+
+        for (const u of uniquesOnBase) {
+          onMatchedBaseUniqueIds.add(u.id);
+        }
+
+        // If only 1 unique exists on this PoE 2 base and no unique on it matched yet, promote it directly!
+        if (uniquesOnBase.length === 1 && !bestById.has(uniquesOnBase[0].id)) {
+          const u = uniquesOnBase[0];
+          const inferredScore = Math.min(0.2, baseHit.score + 0.06);
+          bestById.set(u.id, {
+            entry: u,
+            localizedName: u.localizedName,
+            score: inferredScore,
+            confidence: Math.max(80, Math.min(96, Math.round((1 - inferredScore) * 100))),
+            matchedText: baseHit.matchedText,
+          });
+        } else {
+          // Multiple uniques share this base: do a relaxed match against ALL header candidates
+          for (const u of uniquesOnBase) {
+            const targets = [u.locCompact, u.enCompact];
+            for (const { text: cand } of candidates) {
+              const candCompact = toCompact(toOcrSkeleton(cand));
+              for (const target of targets) {
+                if (target.length < 4) continue;
+                const maxEdits = Math.min(5, Math.ceil(target.length * 0.42));
+                const dist = levenshtein(candCompact, target, maxEdits);
+                if (dist <= maxEdits) {
+                  const ratio = dist / Math.max(target.length, candCompact.length);
+                  const score = Math.min(0.22, ratio * 0.6);
+                  const prev = bestById.get(u.id);
+                  if (!prev || score < prev.score) {
+                    bestById.set(u.id, {
+                      entry: u,
+                      localizedName: u.localizedName,
+                      score,
+                      confidence: Math.max(78, Math.min(98, Math.round((1 - score) * 100))),
+                      matchedText: cand,
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Prefer Unique/Quest/Currency/Gem/Notable over generic Base when both appear in the tooltip header
     const categoryPriority: Record<DictionaryCategory, number> = {
       unique: 0,
+      quest: 1,
       currency: 1,
       skill_gem: 2,
       support_gem: 2,
@@ -287,11 +404,21 @@ export class BilingualFuzzyMatcher {
       base: 3,
     };
 
+    const uniqueBonus = isUniqueTooltip ? 0.16 : 0.08;
+    const questBonus = isQuestHint ? 0.14 : 0;
+
     return Array.from(bestById.values())
       .sort((a, b) => {
-        // Give Uniques a strong bonus when both Unique name and its Base type matched in the same tooltip
-        const aAdj = a.score - (a.entry.category === 'unique' ? 0.08 : 0);
-        const bAdj = b.score - (b.entry.category === 'unique' ? 0.08 : 0);
+        const aAdj =
+          a.score -
+          (a.entry.category === 'unique' ? uniqueBonus : 0) -
+          (onMatchedBaseUniqueIds.has(a.entry.id) ? 0.14 : 0) -
+          (a.entry.category === 'quest' ? questBonus : 0);
+        const bAdj =
+          b.score -
+          (b.entry.category === 'unique' ? uniqueBonus : 0) -
+          (onMatchedBaseUniqueIds.has(b.entry.id) ? 0.14 : 0) -
+          (b.entry.category === 'quest' ? questBonus : 0);
         if (Math.abs(aAdj - bAdj) > 0.03) return aAdj - bAdj;
         return categoryPriority[a.entry.category] - categoryPriority[b.entry.category];
       })

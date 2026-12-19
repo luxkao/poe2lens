@@ -5,6 +5,7 @@ import {
   Dices,
   ExternalLink,
   RotateCcw,
+  Search,
   Sparkles,
   Square,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import {
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
 import type {
   CraftingDataset,
+  CraftingItemClass,
   GameLanguageCode,
   ModSlot,
 } from '../../types/poe2';
@@ -30,7 +32,13 @@ interface CraftingTabProps {
   preselectedBaseId?: string;
 }
 
-const ILVL_PRESETS = [50, 65, 75, 81, 82, 84];
+const ILVL_PRESETS = [45, 65, 75, 81, 82, 84];
+
+const SLOT_GROUPS: Array<{ id: CraftingItemClass['slotGroup']; label: string }> = [
+  { id: 'weapon', label: 'Weapons' },
+  { id: 'armour', label: 'Armour & Off-Hand' },
+  { id: 'jewellery', label: 'Jewellery & Flasks' },
+];
 
 export function CraftingTab({
   crafting,
@@ -40,8 +48,10 @@ export function CraftingTab({
   preselectedClassId,
   preselectedBaseId,
 }: CraftingTabProps) {
+  const [slotGroup, setSlotGroup] = useState<CraftingItemClass['slotGroup']>('weapon');
   const [selectedClassId, setSelectedClassId] = useState<string>('wand');
   const [selectedBaseId, setSelectedBaseId] = useState<string>('');
+  const [baseSearch, setBaseSearch] = useState('');
   const [ilvl, setIlvl] = useState<number>(82);
   const [activeSlot, setActiveSlot] = useState<ModSlot>('prefix');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -52,10 +62,12 @@ export function CraftingTab({
   useEffect(() => {
     if (!crafting) return;
     if (preselectedClassId) {
-      const exists = crafting.itemClasses.some((c) => c.id === preselectedClassId);
-      if (exists) {
-        setSelectedClassId(preselectedClassId);
+      const targetClass = crafting.itemClasses.find((c) => c.id === preselectedClassId);
+      if (targetClass) {
+        setSlotGroup(targetClass.slotGroup);
+        setSelectedClassId(targetClass.id);
         setSelectedTargets(new Set());
+        setBaseSearch('');
       }
     }
     if (preselectedBaseId) {
@@ -63,22 +75,58 @@ export function CraftingTab({
     }
   }, [crafting, preselectedClassId, preselectedBaseId]);
 
+  const classesInSlot = useMemo(() => {
+    if (!crafting) return [];
+    return crafting.itemClasses.filter((c) => c.slotGroup === slotGroup);
+  }, [crafting, slotGroup]);
+
   const activeClass = useMemo(() => {
     if (!crafting) return null;
     return (
-      crafting.itemClasses.find((c) => c.id === selectedClassId) ?? crafting.itemClasses[0] ?? null
+      crafting.itemClasses.find((c) => c.id === selectedClassId) ??
+      classesInSlot[0] ??
+      crafting.itemClasses[0] ??
+      null
     );
-  }, [crafting, selectedClassId]);
+  }, [crafting, selectedClassId, classesInSlot]);
+
+  const getBaseLocalized = (baseId: string, ptFallback: string, enName: string) => {
+    if (gameLang === 'en') return null;
+    const loc = localizedNames[baseId] ?? (gameLang === 'pt-BR' ? ptFallback : null);
+    if (!loc || loc.toLowerCase() === enName.toLowerCase()) return null;
+    return loc;
+  };
+
+  const filteredBases = useMemo(() => {
+    if (!activeClass) return [];
+    const q = baseSearch.trim().toLowerCase();
+    if (!q) return activeClass.bases;
+    return activeClass.bases.filter((b) => {
+      const loc = getBaseLocalized(b.id, b.pt, b.en) ?? '';
+      return b.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
+    });
+  }, [activeClass, baseSearch, gameLang, localizedNames]);
 
   const activeBase = useMemo(() => {
     if (!activeClass) return null;
-    return activeClass.bases.find((b) => b.id === selectedBaseId) ?? activeClass.bases[0] ?? null;
-  }, [activeClass, selectedBaseId]);
+    return (
+      filteredBases.find((b) => b.id === selectedBaseId) ??
+      filteredBases[0] ??
+      activeClass.bases[0] ??
+      null
+    );
+  }, [activeClass, filteredBases, selectedBaseId]);
 
   const allClassMods = useMemo(() => {
     if (!crafting || !activeClass) return [];
-    return getAvailableModsForClass(crafting.modGroups, activeClass.id, ilvl);
-  }, [crafting, activeClass, ilvl]);
+    return getAvailableModsForClass(
+      crafting.modGroups,
+      activeClass.id,
+      ilvl,
+      undefined,
+      activeBase?.tags
+    );
+  }, [crafting, activeClass, activeBase, ilvl]);
 
   const visibleMods = useMemo(() => {
     return allClassMods.filter(({ group }) => {
@@ -147,23 +195,52 @@ export function CraftingTab({
 
   const prefixCount = allClassMods.filter((m) => m.group.slot === 'prefix').length;
   const suffixCount = allClassMods.filter((m) => m.group.slot === 'suffix').length;
-
-  const getBaseLocalized = (baseId: string, ptFallback: string, enName: string) => {
-    if (gameLang === 'en') return null;
-    const loc = localizedNames[baseId] ?? (gameLang === 'pt-BR' ? ptFallback : null);
-    if (!loc || loc.toLowerCase() === enName.toLowerCase()) return null;
-    return loc;
-  };
+  const totalBaseCount = crafting.itemClasses.reduce((s, c) => s + c.bases.length, 0);
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Cascading Selection: Class -> Base -> ilvl */}
+      {/* Cascading Selection: Slot Group -> Class -> Base -> ilvl */}
       <section className="poe-card rounded-xl p-3.5">
-        <h2 className="poe-serif text-sm font-bold text-[#E5C682]">1. Item Class & Base</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="poe-serif text-sm font-bold text-[#E5C682]">1. Item Class & Base</h2>
+          <span className="text-[10px] text-[#8E867A]">
+            {crafting.itemClasses.length} classes • {totalBaseCount} bases
+          </span>
+        </div>
+
+        {/* Slot Group Tabs (Weapons / Armour / Jewellery) */}
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {SLOT_GROUPS.map((sg) => {
+            const active = sg.id === slotGroup;
+            return (
+              <button
+                key={sg.id}
+                type="button"
+                onClick={() => {
+                  setSlotGroup(sg.id);
+                  const first = crafting.itemClasses.find((c) => c.slotGroup === sg.id);
+                  if (first) {
+                    setSelectedClassId(first.id);
+                    setSelectedBaseId(first.bases[0]?.id ?? '');
+                    setBaseSearch('');
+                    setSelectedTargets(new Set());
+                  }
+                }}
+                className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-semibold transition ${
+                  active
+                    ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
+                    : 'border-[#2A2622] bg-[#0E0E12] text-[#9E9587]'
+                }`}
+              >
+                {sg.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Horizontal Item Class Chips with PoE 2 Icons */}
         <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {crafting.itemClasses.map((cls) => {
+          {classesInSlot.map((cls) => {
             const active = cls.id === activeClass.id;
             return (
               <button
@@ -172,6 +249,7 @@ export function CraftingTab({
                 onClick={() => {
                   setSelectedClassId(cls.id);
                   setSelectedBaseId(cls.bases[0]?.id ?? '');
+                  setBaseSearch('');
                   setSelectedTargets(new Set());
                 }}
                 className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border pl-1.5 pr-3 text-xs font-semibold transition active:scale-95 ${
@@ -182,23 +260,38 @@ export function CraftingTab({
               >
                 <GameItemIcon src={cls.iconUrl} alt={cls.en} category="base" size="xs" />
                 <span>{cls.en}</span>
+                <span className="text-[10px] opacity-65">({cls.bases.length})</span>
               </button>
             );
           })}
         </div>
 
-        {/* Specific Base Selector */}
-        <div className="mt-2.5">
-          <label htmlFor="crafting-base-select" className="text-[11px] text-[#9E9587]">
-            Base Item:
-          </label>
+        {/* Base Search + Specific Base Selector */}
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          {activeClass.bases.length > 12 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
+              <input
+                type="search"
+                value={baseSearch}
+                onChange={(e) => setBaseSearch(e.target.value)}
+                placeholder={`Filter ${activeClass.bases.length} ${activeClass.en} bases...`}
+                className="h-9 w-full rounded-lg border border-[#2A2622] bg-[#0B0B0D] pl-8 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+              />
+            </div>
+          )}
+
           <select
             id="crafting-base-select"
+            aria-label="Select Base Item"
             value={activeBase?.id ?? ''}
-            onChange={(e) => setSelectedBaseId(e.target.value)}
-            className="mt-1 h-11 w-full rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-3 text-sm font-medium text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+            onChange={(e) => {
+              setSelectedBaseId(e.target.value);
+              setSelectedTargets(new Set());
+            }}
+            className="h-11 w-full rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-3 text-sm font-medium text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
           >
-            {activeClass.bases.map((base) => {
+            {filteredBases.map((base) => {
               const loc = getBaseLocalized(base.id, base.pt, base.en);
               return (
                 <option key={base.id} value={base.id}>
@@ -220,7 +313,8 @@ export function CraftingTab({
               </div>
               {getBaseLocalized(activeBase.id, activeBase.pt, activeBase.en) && (
                 <div className="text-[11px] text-[#CFC7B8]">
-                  In-game ({gameLang}): {getBaseLocalized(activeBase.id, activeBase.pt, activeBase.en)}
+                  In-game ({gameLang}):{' '}
+                  {getBaseLocalized(activeBase.id, activeBase.pt, activeBase.en)}
                 </div>
               )}
               {activeBase.requirements && (
@@ -309,7 +403,7 @@ export function CraftingTab({
 
         <div className="mt-2.5 grid grid-cols-3 gap-2">
           <div className="rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Hit Chance</div>
+            <div className="text-[10px] text-[#9E9587]">Est. Chance</div>
             <div className="mt-0.5 text-base font-bold text-[#E5C682]">
               {odds.probabilityPercent > 0 ? `${odds.probabilityPercent}%` : '—'}
             </div>
@@ -328,7 +422,7 @@ export function CraftingTab({
           </div>
         </div>
 
-        {/* Omen & Essence Simulator with official PoE 2 icons */}
+        {/* Omen & Essence Simulator */}
         <div className="mt-3">
           <div className="flex items-center gap-1 text-[11px] text-[#9E9587]">
             <Sparkles className="h-3 w-3 text-[#C8A45D]" />
@@ -430,7 +524,7 @@ export function CraftingTab({
       <div className="flex flex-col gap-2">
         {visibleMods.length === 0 ? (
           <div className="poe-card rounded-xl p-5 text-center text-xs text-[#9E9587]">
-            No modifiers available for this class, ilvl, and tag filter combination.
+            No modifiers available for this base, ilvl, and tag filter combination.
           </div>
         ) : (
           visibleMods.map(({ group, availableTiers, totalGroupWeight }) => {

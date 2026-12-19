@@ -24,7 +24,8 @@ export type DictionaryCategory =
   | 'support_gem'
   | 'currency'
   | 'notable'
-  | 'keystone';
+  | 'keystone'
+  | 'quest';
 
 export type CurrencySubCategory =
   | 'orb'
@@ -109,6 +110,7 @@ export interface CraftingBaseItem {
   implicitPt?: string;
   requirements?: BaseItemRequirements;
   iconUrl?: string;
+  /** RePoE base tags used to filter exact spawnable mod pools (e.g. str_armour, int_armour, wand, boots) */
   tags: string[];
 }
 
@@ -141,6 +143,8 @@ export interface CraftingModGroup {
   labelPt: string;
   tags: string[];
   applicableClasses: string[];
+  /** Optional RePoE item tags that can spawn this mod (if present, matched against base.tags) */
+  spawnTags?: string[];
   tiers: ModTier[];
 }
 

@@ -793,6 +793,16 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     tags: ['notable', 'spear', 'melee', 'projectile'],
   },
 
+  // === QUEST ITEMS (PoE 2 Campaign) ===
+  {
+    id: 'quest-shark-fin',
+    en: 'Shark Fin',
+    pt: 'Barbatana de Tubarão',
+    category: 'quest',
+    descriptionEn: 'Path of Exile 2 Quest Item. Not tradeable — turn in to the corresponding Act NPC.',
+    tags: ['quest'],
+  },
+
   // === BASES — LINKED TO CRAFTING HELPER ===
   {
     id: 'base-attuned-wand',
@@ -1548,28 +1558,316 @@ function classifyEe2Item(row: Ee2ItemRow): DictionaryCategory | null {
   }
   if (row.namespace === 'ITEM') {
     const ref = row.refName.toLowerCase();
+    // Skip Runeforged / Runemastered alloy duplicate bases from currency bucket!
+    if (ref.startsWith('runeforged ') || ref.startsWith('runemastered ')) {
+      return 'base';
+    }
     const isCurrency =
-      ref.includes('orb') ||
+      /\borb\b/.test(ref) ||
       ref.includes('omen of') ||
-      ref.includes('rune') ||
+      /\brune\b/.test(ref) ||
       ref.includes('soul core') ||
-      ref.includes('essence') ||
+      /\bessence\b/.test(ref) ||
       ref.includes('scroll of') ||
-      ref.includes('prism') ||
-      ref.includes('etcher') ||
-      ref.includes('whetstone') ||
-      ref.includes('scrap') ||
-      ref.includes('bauble') ||
+      /\bprism\b/.test(ref) ||
+      /\betcher\b/.test(ref) ||
+      /\bwhetstone\b/.test(ref) ||
+      /\bscrap\b/.test(ref) ||
+      /\bbauble\b/.test(ref) ||
       ref.includes('mirror of') ||
-      ref.includes('catalyst') ||
+      /\bcatalyst\b/.test(ref) ||
       ref.includes('distilled') ||
-      ref.includes('uncut ') ||
-      ref.includes('shard') ||
-      ref.includes('splinter') ||
-      ref.includes('fragment');
+      ref.startsWith('uncut ') ||
+      /\bshard\b/.test(ref) ||
+      /\bsplinter\b/.test(ref) ||
+      /\bfragment\b/.test(ref);
     return isCurrency ? 'currency' : 'base';
   }
   return null;
+}
+
+interface RePoEBaseItem {
+  name?: string;
+  item_class?: string;
+  release_state?: string;
+  domain?: string;
+  drop_level?: number;
+  implicits?: string[];
+  tags?: string[];
+  requirements?: {
+    level?: number;
+    strength?: number;
+    dexterity?: number;
+    intelligence?: number;
+  } | null;
+}
+
+interface RePoEMod {
+  domain?: string;
+  generation_type?: string;
+  groups?: string[];
+  implicit_tags?: string[];
+  is_essence_only?: boolean | null;
+  name?: string;
+  required_level?: number;
+  spawn_weights?: Array<{ tag: string; weight: number }>;
+  text?: string;
+}
+
+const REPOE_CLASS_CONFIG: Array<{
+  repoeClass: string;
+  id: string;
+  en: string;
+  pt: string;
+  slotGroup: 'weapon' | 'armour' | 'jewellery';
+}> = [
+  // Weapons
+  { repoeClass: 'Wand', id: 'wand', en: 'Wand', pt: 'Varinha', slotGroup: 'weapon' },
+  { repoeClass: 'Staff', id: 'staff', en: 'Staff', pt: 'Cajado', slotGroup: 'weapon' },
+  { repoeClass: 'Sceptre', id: 'sceptre', en: 'Sceptre', pt: 'Cetro', slotGroup: 'weapon' },
+  { repoeClass: 'Warstaff', id: 'quarterstaff', en: 'Quarterstaff', pt: 'Bordão', slotGroup: 'weapon' },
+  { repoeClass: 'Bow', id: 'bow', en: 'Bow', pt: 'Arco', slotGroup: 'weapon' },
+  { repoeClass: 'Crossbow', id: 'crossbow', en: 'Crossbow', pt: 'Besta', slotGroup: 'weapon' },
+  { repoeClass: 'Spear', id: 'spear', en: 'Spear', pt: 'Lança', slotGroup: 'weapon' },
+  { repoeClass: 'One Hand Mace', id: 'one_hand_mace', en: 'One-Hand Mace', pt: 'Maça 1M', slotGroup: 'weapon' },
+  { repoeClass: 'Two Hand Mace', id: 'two_hand_mace', en: 'Two-Hand Mace', pt: 'Maça 2M', slotGroup: 'weapon' },
+  { repoeClass: 'One Hand Sword', id: 'one_hand_sword', en: 'One-Hand Sword', pt: 'Espada 1M', slotGroup: 'weapon' },
+  { repoeClass: 'Two Hand Sword', id: 'two_hand_sword', en: 'Two-Hand Sword', pt: 'Espada 2M', slotGroup: 'weapon' },
+  { repoeClass: 'One Hand Axe', id: 'one_hand_axe', en: 'One-Hand Axe', pt: 'Machado 1M', slotGroup: 'weapon' },
+  { repoeClass: 'Two Hand Axe', id: 'two_hand_axe', en: 'Two-Hand Axe', pt: 'Machado 2M', slotGroup: 'weapon' },
+  { repoeClass: 'Flail', id: 'flail', en: 'Flail', pt: 'Mangual', slotGroup: 'weapon' },
+  { repoeClass: 'Claw', id: 'claw', en: 'Claw', pt: 'Garra', slotGroup: 'weapon' },
+  { repoeClass: 'Talisman', id: 'talisman', en: 'Talisman', pt: 'Talismã', slotGroup: 'weapon' },
+  // Armour & Off-Hand
+  { repoeClass: 'Body Armour', id: 'body_armour', en: 'Body Armour', pt: 'Armadura Peitoral', slotGroup: 'armour' },
+  { repoeClass: 'Helmet', id: 'helmet', en: 'Helmet', pt: 'Elmo', slotGroup: 'armour' },
+  { repoeClass: 'Gloves', id: 'gloves', en: 'Gloves', pt: 'Luvas', slotGroup: 'armour' },
+  { repoeClass: 'Boots', id: 'boots', en: 'Boots', pt: 'Botas', slotGroup: 'armour' },
+  { repoeClass: 'Focus', id: 'focus', en: 'Focus', pt: 'Foco', slotGroup: 'armour' },
+  { repoeClass: 'Buckler', id: 'buckler', en: 'Buckler', pt: 'Broquel', slotGroup: 'armour' },
+  { repoeClass: 'TowerShield', id: 'tower_shield', en: 'Tower Shield', pt: 'Escudo Torre', slotGroup: 'armour' },
+  { repoeClass: 'CrestShield', id: 'crest_shield', en: 'Crest Shield', pt: 'Escudo Brasão', slotGroup: 'armour' },
+  { repoeClass: 'Targe', id: 'targe', en: 'Targe', pt: 'Targe', slotGroup: 'armour' },
+  { repoeClass: 'Quiver', id: 'quiver', en: 'Quiver', pt: 'Aljava', slotGroup: 'armour' },
+  // Jewellery & Utility
+  { repoeClass: 'Ring', id: 'ring', en: 'Ring', pt: 'Anel', slotGroup: 'jewellery' },
+  { repoeClass: 'Amulet', id: 'amulet', en: 'Amulet', pt: 'Amuleto', slotGroup: 'jewellery' },
+  { repoeClass: 'Belt', id: 'belt', en: 'Belt', pt: 'Cinto', slotGroup: 'jewellery' },
+  { repoeClass: 'Jewel', id: 'jewel', en: 'Jewel', pt: 'Joia', slotGroup: 'jewellery' },
+  { repoeClass: 'UtilityFlask', id: 'charm', en: 'Charm', pt: 'Amuleto de Cinto', slotGroup: 'jewellery' },
+  { repoeClass: 'LifeFlask', id: 'life_flask', en: 'Life Flask', pt: 'Frasco de Vida', slotGroup: 'jewellery' },
+  { repoeClass: 'ManaFlask', id: 'mana_flask', en: 'Mana Flask', pt: 'Frasco de Mana', slotGroup: 'jewellery' },
+];
+
+function cleanRePoEText(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\[[^\]|]+\|([^\]]+)\]/g, '$1')
+    .replace(/\[([^\]]+)\]/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function mapRePoECraftingTags(implicitTags: string[], text: string): string[] {
+  const tags = new Set<string>();
+  const lower = text.toLowerCase();
+  for (const t of implicitTags) {
+    const tl = t.toLowerCase();
+    if (tl === 'life') tags.add('Life');
+    else if (tl === 'fire') tags.add('Fire');
+    else if (tl === 'cold') tags.add('Cold');
+    else if (tl === 'lightning') tags.add('Lightning');
+    else if (tl === 'chaos') tags.add('Chaos');
+    else if (tl === 'caster' || tl === 'mana') tags.add('Caster');
+    else if (tl === 'attack' || tl === 'physical_damage') tags.add('Attack');
+    else if (tl === 'defences' || tl === 'resistance') tags.add('Defence');
+    else if (tl === 'speed') tags.add('Speed');
+    else if (tl === 'attribute') tags.add('Attributes');
+    else if (tl === 'critical') tags.add('Critical');
+  }
+  if (lower.includes('spirit')) tags.add('Caster');
+  if (lower.includes('movement speed') || lower.includes('attack speed') || lower.includes('cast speed')) {
+    tags.add('Speed');
+  }
+  if (lower.includes('critical')) tags.add('Critical');
+  if (lower.includes('maximum life')) tags.add('Life');
+  if (lower.includes('armour') || lower.includes('evasion') || lower.includes('energy shield') || lower.includes('resistance')) {
+    tags.add('Defence');
+  }
+  return Array.from(tags);
+}
+
+function estimateTierWeight(tierIndexFromBest: number, totalTiers: number, groupName: string, text: string): number {
+  const lower = `${groupName} ${text}`.toLowerCase();
+  const isRareMod =
+    lower.includes('level of all') ||
+    lower.includes('spirit') ||
+    lower.includes('movement speed') ||
+    lower.includes('additional arrow') ||
+    lower.includes('rarity');
+  const base = isRareMod ? 450 : 1000;
+  if (totalTiers <= 1) return base;
+  // Higher tiers (T1) are scarcer than mid/low tiers
+  const tierFactor = tierIndexFromBest === 0 ? 0.35 : tierIndexFromBest === 1 ? 0.65 : 1.0;
+  return Math.round(base * tierFactor);
+}
+
+function buildCraftingFromRePoE(
+  repoeBases: Record<string, RePoEBaseItem>,
+  repoeMods: Record<string, RePoEMod>,
+  iconByEn: Map<string, string>,
+  ptByEn: Map<string, string>
+): { itemClasses: CraftingItemClass[]; modGroups: CraftingModGroup[] } {
+  const itemClasses: CraftingItemClass[] = [];
+
+  for (const cfg of REPOE_CLASS_CONFIG) {
+    const seenNames = new Set<string>();
+    const bases: CraftingItemClass['bases'] = [];
+
+    for (const raw of Object.values(repoeBases)) {
+      if (raw.release_state !== 'released' || raw.item_class !== cfg.repoeClass || !raw.name) {
+        continue;
+      }
+      const name = raw.name.trim();
+      const lower = name.toLowerCase();
+      // Filter duplicate alloy variants so the picker stays crisp & authentic
+      if (lower.startsWith('runeforged ') || lower.startsWith('runemastered ')) continue;
+      if (seenNames.has(lower)) continue;
+      seenNames.add(lower);
+
+      const implicitTexts = (raw.implicits ?? [])
+        .map((impId) => cleanRePoEText(repoeMods[impId]?.text))
+        .filter(Boolean);
+
+      const req = raw.requirements;
+      const requirements =
+        req && (req.level || req.strength || req.dexterity || req.intelligence)
+          ? {
+              ...(req.level ? { level: req.level } : {}),
+              ...(req.strength ? { str: req.strength } : {}),
+              ...(req.dexterity ? { dex: req.dexterity } : {}),
+              ...(req.intelligence ? { int: req.intelligence } : {}),
+            }
+          : undefined;
+
+      bases.push({
+        id: slugifyId('b', name),
+        en: name,
+        pt: ptByEn.get(lower) ?? name,
+        dropLevel: raw.drop_level ?? 1,
+        ...(implicitTexts.length > 0 ? { implicitEn: implicitTexts.join(' • ') } : {}),
+        ...(requirements ? { requirements } : {}),
+        iconUrl: iconByEn.get(lower),
+        tags: raw.tags ?? [],
+      });
+    }
+
+    if (bases.length === 0) continue;
+    // Highest-level endgame bases first
+    bases.sort((a, b) => b.dropLevel - a.dropLevel || a.en.localeCompare(b.en));
+
+    const classIcon = bases.find((b) => b.iconUrl)?.iconUrl;
+    itemClasses.push({
+      id: cfg.id,
+      en: cfg.en,
+      pt: cfg.pt,
+      slotGroup: cfg.slotGroup,
+      iconUrl: classIcon,
+      bases,
+    });
+  }
+
+  // Build real PoE 2 Prefix & Suffix Mod Groups from RePoE mods.json
+  const grouped = new Map<
+    string,
+    {
+      slot: 'prefix' | 'suffix';
+      modGroup: string;
+      spawnTags: Set<string>;
+      tags: Set<string>;
+      rawTiers: Array<{ nameEn: string; minIlvl: number; statEn: string }>;
+    }
+  >();
+
+  for (const mod of Object.values(repoeMods)) {
+    if (mod.domain !== 'item') continue;
+    if (mod.generation_type !== 'prefix' && mod.generation_type !== 'suffix') continue;
+    if (mod.is_essence_only) continue;
+    const text = cleanRePoEText(mod.text);
+    if (!text || text.length > 140) continue;
+
+    const positiveTags = (mod.spawn_weights ?? [])
+      .filter((sw) => sw.weight > 0 && sw.tag !== 'default')
+      .map((sw) => sw.tag);
+    if (positiveTags.length === 0) continue;
+
+    const groupKey = mod.groups?.[0] ?? text.replace(/[0-9().+-]+/g, '#');
+    const bucketKey = `${mod.generation_type}:${groupKey}`;
+
+    let bucket = grouped.get(bucketKey);
+    if (!bucket) {
+      bucket = {
+        slot: mod.generation_type,
+        modGroup: groupKey,
+        spawnTags: new Set<string>(),
+        tags: new Set<string>(),
+        rawTiers: [],
+      };
+      grouped.set(bucketKey, bucket);
+    }
+
+    for (const t of positiveTags) bucket.spawnTags.add(t);
+    for (const ct of mapRePoECraftingTags(mod.implicit_tags ?? [], text)) {
+      bucket.tags.add(ct);
+    }
+
+    bucket.rawTiers.push({
+      nameEn: mod.name?.trim() || groupKey,
+      minIlvl: mod.required_level ?? 1,
+      statEn: text,
+    });
+  }
+
+  const modGroups: CraftingModGroup[] = [];
+  for (const [bucketKey, bucket] of grouped.entries()) {
+    // Sort highest ilvl first (Tier 1 = highest ilvl) and deduplicate identical stat+ilvl
+    bucket.rawTiers.sort((a, b) => b.minIlvl - a.minIlvl || b.statEn.localeCompare(a.statEn));
+    const uniqueTiers: Array<{ nameEn: string; minIlvl: number; statEn: string }> = [];
+    const seenTierKeys = new Set<string>();
+    for (const rt of bucket.rawTiers) {
+      const k = `${rt.minIlvl}:${rt.statEn}`;
+      if (seenTierKeys.has(k)) continue;
+      seenTierKeys.add(k);
+      uniqueTiers.push(rt);
+    }
+    if (uniqueTiers.length === 0) continue;
+
+    const sampleStat = uniqueTiers[0].statEn;
+    const labelEn = sampleStat.replace(/\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g, '#');
+
+    modGroups.push({
+      id: slugifyId('m', bucketKey),
+      modGroup: bucket.modGroup,
+      slot: bucket.slot,
+      labelEn,
+      labelPt: labelEn,
+      tags: Array.from(bucket.tags),
+      applicableClasses: [],
+      spawnTags: Array.from(bucket.spawnTags),
+      tiers: uniqueTiers.map((t, idx) => ({
+        tier: idx + 1,
+        nameEn: t.nameEn,
+        namePt: t.nameEn,
+        minIlvl: t.minIlvl,
+        weight: estimateTierWeight(idx, uniqueTiers.length, bucket.modGroup, t.statEn),
+        statEn: t.statEn,
+        statPt: t.statEn,
+      })),
+    });
+  }
+
+  modGroups.sort((a, b) => a.labelEn.localeCompare(b.labelEn));
+  return { itemClasses, modGroups };
 }
 
 async function fetchSupplementaryIcons(): Promise<Map<string, string>> {
@@ -1622,13 +1920,15 @@ async function run(): Promise<void> {
   await fs.mkdir(PUBLIC_DATA_DIR, { recursive: true });
   await fs.mkdir(LOCALES_DIR, { recursive: true });
 
-  // 1) Fetch supplementary icons + Exiled-Exchange-2 exact items/stats for all 6 localized languages
+  // 1) Fetch supplementary icons + Exiled-Exchange-2 exact items/stats + RePoE PoE 2 crafting bases & mods
   const [
     iconByEn,
     ee2ItemsByLocale,
     ee2StatsByLocale,
     gggStatsEn,
     gggStatsLocalized,
+    repoeBases,
+    repoeMods,
   ] = await Promise.all([
     fetchSupplementaryIcons(),
     Promise.all(
@@ -1654,6 +1954,10 @@ async function run(): Promise<void> {
         res: await tryFetchJson<Trade2StatsResponse>(`${cfg.gggHost}/api/trade2/data/stats`),
       }))
     ),
+    tryFetchJson<Record<string, RePoEBaseItem>>(
+      'https://repoe-fork.github.io/poe2/base_items.json'
+    ),
+    tryFetchJson<Record<string, RePoEMod>>('https://repoe-fork.github.io/poe2/mods.json'),
   ]);
 
   const now = new Date().toISOString();
@@ -1853,26 +2157,60 @@ async function run(): Promise<void> {
     }
   }
 
-  // 5) Enrich Crafting Classes, Bases & Special Modifiers with exact official icons
-  const classFallbackIcon: Record<string, string | undefined> = {
-    wand: iconByEn.get('attuned wand') ?? iconByEn.get('siphoning wand'),
-    quarterstaff: iconByEn.get('expert gothic quarterstaff') ?? iconByEn.get('pillar of the caged god'),
-    bow: iconByEn.get('expert dualstring bow') ?? iconByEn.get('widowhail'),
-    crossbow: iconByEn.get('expert dyad crossbow') ?? iconByEn.get('iron rune'),
-    body_armour: iconByEn.get("expert hexer's robe") ?? iconByEn.get('morior invictus'),
-    focus: iconByEn.get('expert plumed focus') ?? iconByEn.get('soul core of azcapa'),
-    ring: iconByEn.get('breach ring') ?? iconByEn.get('dream fragments'),
-    amulet: iconByEn.get('stellar amulet') ?? iconByEn.get('astramentis'),
-  };
+  // 5) Build full PoE 2 Crafting Classes, Bases & Mod Pools from RePoE PoE 2 (fallback to curated if offline)
+  const ptByEn = new Map<string, string>();
+  for (const e of entriesByKey.values()) {
+    const ptName = localeMaps['pt-BR'][e.id] ?? e.pt;
+    if (ptName) ptByEn.set(e.en.toLowerCase(), ptName);
+  }
 
-  const enrichedItemClasses: CraftingItemClass[] = CRAFTING_ITEM_CLASSES.map((cls) => ({
-    ...cls,
-    iconUrl: classFallbackIcon[cls.id],
-    bases: cls.bases.map((base) => ({
-      ...base,
-      iconUrl: iconByEn.get(base.en.toLowerCase()) ?? classFallbackIcon[cls.id],
-    })),
-  }));
+  let finalItemClasses: CraftingItemClass[];
+  let finalModGroups: CraftingModGroup[];
+
+  if (repoeBases && repoeMods) {
+    const repoeBuilt = buildCraftingFromRePoE(repoeBases, repoeMods, iconByEn, ptByEn);
+    finalItemClasses = repoeBuilt.itemClasses;
+    finalModGroups = repoeBuilt.modGroups;
+
+    // Link dictionary base items to their exact Crafting Helper itemClassId so "Open in Crafting" preloads them!
+    const classIdByBaseLower = new Map<string, { classId: string; baseId: string }>();
+    for (const cls of finalItemClasses) {
+      for (const b of cls.bases) {
+        classIdByBaseLower.set(b.en.toLowerCase(), { classId: cls.id, baseId: b.id });
+      }
+    }
+    for (const e of entriesByKey.values()) {
+      if (e.category === 'base') {
+        const hit = classIdByBaseLower.get(e.en.toLowerCase());
+        if (hit) e.itemClass = hit.classId;
+      }
+    }
+
+    const totalBases = finalItemClasses.reduce((sum, c) => sum + c.bases.length, 0);
+    console.log(
+      `[sync-gamedata] Built full RePoE PoE 2 crafting DB: ${finalItemClasses.length} item classes, ${totalBases} real bases, ${finalModGroups.length} mod groups.`
+    );
+  } else {
+    const classFallbackIcon: Record<string, string | undefined> = {
+      wand: iconByEn.get('attuned wand') ?? iconByEn.get('siphoning wand'),
+      quarterstaff: iconByEn.get('expert gothic quarterstaff') ?? iconByEn.get('pillar of the caged god'),
+      bow: iconByEn.get('expert dualstring bow') ?? iconByEn.get('widowhail'),
+      crossbow: iconByEn.get('expert dyad crossbow') ?? iconByEn.get('iron rune'),
+      body_armour: iconByEn.get("expert hexer's robe") ?? iconByEn.get('morior invictus'),
+      focus: iconByEn.get('expert plumed focus') ?? iconByEn.get('soul core of azcapa'),
+      ring: iconByEn.get('breach ring') ?? iconByEn.get('dream fragments'),
+      amulet: iconByEn.get('stellar amulet') ?? iconByEn.get('astramentis'),
+    };
+    finalItemClasses = CRAFTING_ITEM_CLASSES.map((cls) => ({
+      ...cls,
+      iconUrl: classFallbackIcon[cls.id],
+      bases: cls.bases.map((base) => ({
+        ...base,
+        iconUrl: iconByEn.get(base.en.toLowerCase()) ?? classFallbackIcon[cls.id],
+      })),
+    }));
+    finalModGroups = CRAFTING_MOD_GROUPS;
+  }
 
   const enrichedSpecialMods: CraftingSpecialModifier[] = CRAFTING_SPECIAL_MODIFIERS.map((mod) => ({
     ...mod,
@@ -1904,10 +2242,11 @@ async function run(): Promise<void> {
       'Attack',
       'Defence',
       'Speed',
+      'Critical',
       'Attributes',
     ],
-    itemClasses: enrichedItemClasses,
-    modGroups: CRAFTING_MOD_GROUPS,
+    itemClasses: finalItemClasses,
+    modGroups: finalModGroups,
     specialModifiers: enrichedSpecialMods,
   };
 
@@ -1957,7 +2296,7 @@ async function run(): Promise<void> {
     ),
     fs.writeFile(
       path.join(PUBLIC_DATA_DIR, 'crafting-mods.json'),
-      JSON.stringify(crafting, null, 2) + '\n',
+      JSON.stringify(crafting) + '\n',
       'utf-8'
     ),
     fs.writeFile(metaPath, JSON.stringify(meta, null, 2) + '\n', 'utf-8'),
