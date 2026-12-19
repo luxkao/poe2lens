@@ -1,0 +1,38 @@
+{
+  "name": "poe2-console-companion",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Progressive Web App mobile-first para jogadores de Path of Exile 2 em consoles (PT-BR ↔ EN)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "sync:economy": "tsx scripts/sync-data/fetch-economy.ts",
+    "sync:gamedata": "tsx scripts/sync-data/fetch-gamedata.ts",
+    "sync:all": "npm run sync:gamedata && npm run sync:economy"
+  },
+  "dependencies": {
+    "fuse.js": "^7.1.0",
+    "idb": "^8.0.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tesseract.js": "^6.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^3.1.2"
+  }
+}

@@ -1,0 +1,1878 @@
+/**
+ * Sync PoE 2 Game Data (Multi-Language Dictionary → EN + Official PoE 2 Icons + Crafting Mods)
+ *
+ * Official Path of Exile 2 sources ONLY (never PoE 1):
+ * - GGG Trade2 Localized Item Data:
+ *     https://www.pathofexile.com/api/trade2/data/items (EN)
+ *     https://br.pathofexile.com/api/trade2/data/items  (PT-BR)
+ *     https://es.pathofexile.com/api/trade2/data/items  (ES)
+ *     https://de.pathofexile.com/api/trade2/data/items  (DE)
+ *     https://fr.pathofexile.com/api/trade2/data/items  (FR)
+ *     https://ru.pathofexile.com/api/trade2/data/items  (RU)
+ *     https://jp.pathofexile.com/api/trade2/data/items  (JA)
+ * - GGG Trade2 Static Icon Assets:
+ *     https://www.pathofexile.com/api/trade2/data/static
+ * - poe2scout Official Unique & Currency Icons:
+ *     https://api.poe2scout.com/poe2
+ * - RePoE PoE 2 Datamining:
+ *     https://repoe-fork.github.io/poe2/
+ *
+ * Outputs:
+ * - public/data/dictionary-pt-en.json
+ * - public/data/locales/{pt-BR,es,de,fr,ru,ja}.json
+ * - public/data/crafting-mods.json
+ * - public/data/meta.json
+ */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type {
+  CraftingDataset,
+  CraftingItemClass,
+  CraftingModGroup,
+  CraftingSpecialModifier,
+  DictionaryCategory,
+  DictionaryDataset,
+  DictionaryEntry,
+  GameLanguageCode,
+  LocaleMapDataset,
+  MetaData,
+} from '../../src/types/poe2.ts';
+
+const PUBLIC_DATA_DIR = path.resolve(process.cwd(), 'public/data');
+const LOCALES_DIR = path.join(PUBLIC_DATA_DIR, 'locales');
+const USER_AGENT =
+  process.env.POE2_USER_AGENT ?? 'PoE2-Console-Companion/1.0 (static-sync)';
+const PATCH_VERSION = process.env.POE2_PATCH_OVERRIDE || '1.0.0';
+
+const POE2_CDN = 'https://web.poecdn.com';
+const POE2SCOUT_API_BASE = 'https://api.poe2scout.com/poe2';
+
+const REGIONAL_HOSTS: Array<{ lang: Exclude<GameLanguageCode, 'en'>; host: string }> = [
+  { lang: 'pt-BR', host: 'https://br.pathofexile.com' },
+  { lang: 'es', host: 'https://es.pathofexile.com' },
+  { lang: 'de', host: 'https://de.pathofexile.com' },
+  { lang: 'fr', host: 'https://fr.pathofexile.com' },
+  { lang: 'ru', host: 'https://ru.pathofexile.com' },
+  { lang: 'ja', host: 'https://jp.pathofexile.com' },
+];
+
+function normalizeIconUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed.replace(/web\.poecdn\.com\/\/+/g, 'web.poecdn.com/');
+  }
+  const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${POE2_CDN}${cleanPath}`;
+}
+
+async function tryFetchJson<T>(url: string, timeoutMs = 12000): Promise<T | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) {
+      console.warn(`[sync-gamedata] HTTP ${res.status} for ${url}`);
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch (err) {
+    console.warn(`[sync-gamedata] Failed ${url}: ${(err as Error).message}`);
+    return null;
+  }
+}
+
+interface Trade2ItemRaw {
+  name?: string;
+  type: string;
+  text?: string;
+  flags?: { unique?: boolean };
+}
+
+interface Trade2CategoryRaw {
+  id: string;
+  label: string;
+  entries: Trade2ItemRaw[];
+}
+
+interface Trade2StaticResponse {
+  result?: Array<{
+    id: string;
+    entries: Array<{ id: string; text: string; image?: string }>;
+  }>;
+}
+
+interface Poe2ScoutItemIcon {
+  Text?: string;
+  Name?: string;
+  IconUrl?: string;
+  ItemMetadata?: { icon?: string; base_type?: string };
+}
+
+function slugifyId(prefix: string, name: string): string {
+  return `${prefix}-${name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')}`;
+}
+
+const CURATED_DICTIONARY: DictionaryEntry[] = [
+  // === CURRENCIES (ORBS) — POE 2 ONLY ===
+  {
+    id: 'curr-divine-orb',
+    en: 'Divine Orb',
+    pt: 'Orbe Divino',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Randomises the numeric values of explicit modifiers on an item.',
+    tags: ['currency', 'high-tier', 'trade'],
+  },
+  {
+    id: 'curr-exalted-orb',
+    en: 'Exalted Orb',
+    pt: 'Orbe Exaltado',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Augments a Rare item with a new random modifier. Primary PoE 2 trade currency.',
+    tags: ['currency', 'crafting', 'trade'],
+  },
+  {
+    id: 'curr-chaos-orb',
+    en: 'Chaos Orb',
+    pt: 'Orbe do Caos',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Removes a random modifier from a Rare item and adds a new random modifier.',
+    tags: ['currency', 'crafting'],
+  },
+  {
+    id: 'curr-orb-of-annulment',
+    en: 'Orb of Annulment',
+    pt: 'Orbe da Anulação',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Removes a random modifier from a Magic or Rare item.',
+    tags: ['currency', 'crafting'],
+  },
+  {
+    id: 'curr-orb-of-alchemy',
+    en: 'Orb of Alchemy',
+    pt: 'Orbe da Alquimia',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Normal item directly to a Rare item with 4 modifiers.',
+    tags: ['currency', 'crafting'],
+  },
+  {
+    id: 'curr-regal-orb',
+    en: 'Regal Orb',
+    pt: 'Orbe Régio',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Magic item to a Rare item, keeping current modifiers and adding one new.',
+    tags: ['currency', 'crafting'],
+  },
+  {
+    id: 'curr-orb-of-chance',
+    en: 'Orb of Chance',
+    pt: 'Orbe da Sorte',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Unpredictably upgrades a Normal item into a Unique or destroys it.',
+    tags: ['currency', 'gamble'],
+  },
+  {
+    id: 'curr-vaal-orb',
+    en: 'Vaal Orb',
+    pt: 'Orbe Vaal',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Corrupts an item unpredictably (enchantment, extra socket, or modifier reroll).',
+    tags: ['currency', 'corruption'],
+  },
+  {
+    id: 'curr-mirror-of-kalandra',
+    en: 'Mirror of Kalandra',
+    pt: 'Espelho de Kalandra',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Creates an exact mirrored copy of an equippable non-Unique item.',
+    tags: ['currency', 'mirror-tier'],
+  },
+  {
+    id: 'curr-artificers-orb',
+    en: "Artificer's Orb",
+    pt: 'Orbe do Artífice',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Adds a Rune / Soul Core socket to a Martial Weapon or Armour.',
+    tags: ['currency', 'socket'],
+  },
+  {
+    id: 'curr-lesser-jewellers-orb',
+    en: "Lesser Jeweller's Orb",
+    pt: 'Orbe do Joalheiro Menor',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Expands a Skill Gem to 3 Support Gem sockets.',
+    tags: ['currency', 'gem-socket'],
+  },
+  {
+    id: 'curr-greater-jewellers-orb',
+    en: "Greater Jeweller's Orb",
+    pt: 'Orbe do Joalheiro Maior',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Expands a 3-socket Skill Gem to 4 Support Gem sockets.',
+    tags: ['currency', 'gem-socket'],
+  },
+  {
+    id: 'curr-perfect-jewellers-orb',
+    en: "Perfect Jeweller's Orb",
+    pt: 'Orbe do Joalheiro Perfeito',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Expands a 4-socket Skill Gem to the maximum of 5 Support Gem sockets.',
+    tags: ['currency', 'gem-socket', 'high-tier'],
+  },
+  {
+    id: 'curr-gemcutters-prism',
+    en: "Gemcutter's Prism",
+    pt: 'Prisma do Lapidador',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Improves the quality of a Skill Gem by +5% (up to 20%).',
+    tags: ['currency', 'quality'],
+  },
+  {
+    id: 'curr-arcanists-etcher',
+    en: "Arcanist's Etcher",
+    pt: 'Gravador do Arcanista',
+    category: 'currency',
+    subCategory: 'orb',
+    rarity: 'currency',
+    descriptionEn: 'Improves the quality of Wands, Staves, and Sceptres.',
+    tags: ['currency', 'quality'],
+  },
+
+  // === OMENS ===
+  {
+    id: 'omen-whittling',
+    en: 'Omen of Whittling',
+    pt: 'Presságio do Entalhe',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Chaos Orb is guaranteed to remove the lowest-level modifier.',
+    tags: ['omen', 'ritual', 'crafting'],
+  },
+  {
+    id: 'omen-sinistral-erasure',
+    en: 'Omen of Sinistral Erasure',
+    pt: 'Presságio do Apagamento Sinistral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Chaos Orb removes only a Prefix modifier.',
+    tags: ['omen', 'ritual', 'prefix'],
+  },
+  {
+    id: 'omen-dextral-erasure',
+    en: 'Omen of Dextral Erasure',
+    pt: 'Presságio do Apagamento Dextral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Chaos Orb removes only a Suffix modifier.',
+    tags: ['omen', 'ritual', 'suffix'],
+  },
+  {
+    id: 'omen-sinistral-annulment',
+    en: 'Omen of Sinistral Annulment',
+    pt: 'Presságio da Anulação Sinistral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Orb of Annulment removes only a Prefix modifier.',
+    tags: ['omen', 'ritual', 'prefix'],
+  },
+  {
+    id: 'omen-dextral-annulment',
+    en: 'Omen of Dextral Annulment',
+    pt: 'Presságio da Anulação Dextral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Orb of Annulment removes only a Suffix modifier.',
+    tags: ['omen', 'ritual', 'suffix'],
+  },
+  {
+    id: 'omen-sinistral-exaltation',
+    en: 'Omen of Sinistral Exaltation',
+    pt: 'Presságio da Exaltação Sinistral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Exalted Orb is guaranteed to add a Prefix modifier.',
+    tags: ['omen', 'ritual', 'prefix'],
+  },
+  {
+    id: 'omen-dextral-exaltation',
+    en: 'Omen of Dextral Exaltation',
+    pt: 'Presságio da Exaltação Dextral',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Exalted Orb is guaranteed to add a Suffix modifier.',
+    tags: ['omen', 'ritual', 'suffix'],
+  },
+  {
+    id: 'omen-greater-exaltation',
+    en: 'Omen of Greater Exaltation',
+    pt: 'Presságio da Exaltação Maior',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Your next Exalted Orb adds two modifiers instead of one.',
+    tags: ['omen', 'ritual', 'crafting'],
+  },
+  {
+    id: 'omen-amelioration',
+    en: 'Omen of Amelioration',
+    pt: 'Presságio da Melhoria',
+    category: 'currency',
+    subCategory: 'omen',
+    rarity: 'currency',
+    descriptionEn: 'Reduces Experience loss on death in endgame maps by 75%.',
+    tags: ['omen', 'ritual', 'xp'],
+  },
+
+  // === RUNES & SOUL CORES ===
+  {
+    id: 'rune-iron',
+    en: 'Iron Rune',
+    pt: 'Runa de Ferro',
+    category: 'currency',
+    subCategory: 'rune',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: 20% increased Physical Damage | Armour: 20% increased Armour, Evasion & Energy Shield.',
+    tags: ['rune', 'physical', 'defence'],
+  },
+  {
+    id: 'rune-storm',
+    en: 'Storm Rune',
+    pt: 'Runa da Tempestade',
+    category: 'currency',
+    subCategory: 'rune',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: Adds 1–20 Lightning Damage | Armour: +12% to Lightning Resistance.',
+    tags: ['rune', 'lightning'],
+  },
+  {
+    id: 'rune-desert',
+    en: 'Desert Rune',
+    pt: 'Runa do Deserto',
+    category: 'currency',
+    subCategory: 'rune',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: Adds 7–11 Fire Damage | Armour: +12% to Fire Resistance.',
+    tags: ['rune', 'fire'],
+  },
+  {
+    id: 'rune-glacial',
+    en: 'Glacial Rune',
+    pt: 'Runa Glacial',
+    category: 'currency',
+    subCategory: 'rune',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: Adds 6–10 Cold Damage | Armour: +12% to Cold Resistance.',
+    tags: ['rune', 'cold'],
+  },
+  {
+    id: 'soulcore-azcapa',
+    en: 'Soul Core of Azcapa',
+    pt: 'Núcleo de Alma de Azcapa',
+    category: 'currency',
+    subCategory: 'soul_core',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: +15 to Spirit | Armour: 10% increased Rarity of Items found.',
+    tags: ['soul-core', 'spirit', 'rarity'],
+  },
+  {
+    id: 'soulcore-citaqualotl',
+    en: 'Soul Core of Citaqualotl',
+    pt: 'Núcleo de Alma de Citaqualotl',
+    category: 'currency',
+    subCategory: 'soul_core',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: 30% increased Elemental Damage with Attacks | Armour: +5% to all Elemental Resistances.',
+    tags: ['soul-core', 'elemental'],
+  },
+  {
+    id: 'soulcore-zalatl',
+    en: 'Soul Core of Zalatl',
+    pt: 'Núcleo de Alma de Zalatl',
+    category: 'currency',
+    subCategory: 'soul_core',
+    rarity: 'currency',
+    descriptionEn: 'Weapon: Recover 2% of Mana on Kill | Armour: 2% increased Maximum Mana.',
+    tags: ['soul-core', 'mana'],
+  },
+
+  // === ESSENCES ===
+  {
+    id: 'ess-greater-sorcery',
+    en: 'Greater Essence of Sorcery',
+    pt: 'Essência Maior da Feitiçaria',
+    category: 'currency',
+    subCategory: 'essence',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Magic item to Rare guaranteeing a Caster-tagged modifier.',
+    tags: ['essence', 'caster'],
+  },
+  {
+    id: 'ess-greater-electricity',
+    en: 'Greater Essence of Electricity',
+    pt: 'Essência Maior da Eletricidade',
+    category: 'currency',
+    subCategory: 'essence',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Magic item to Rare guaranteeing a Lightning-tagged modifier.',
+    tags: ['essence', 'lightning'],
+  },
+  {
+    id: 'ess-greater-haste',
+    en: 'Greater Essence of Haste',
+    pt: 'Essência Maior da Rapidez',
+    category: 'currency',
+    subCategory: 'essence',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Magic item to Rare guaranteeing a Speed-tagged modifier.',
+    tags: ['essence', 'speed'],
+  },
+  {
+    id: 'ess-greater-body',
+    en: 'Greater Essence of Body',
+    pt: 'Essência Maior do Corpo',
+    category: 'currency',
+    subCategory: 'essence',
+    rarity: 'currency',
+    descriptionEn: 'Upgrades a Magic item to Rare guaranteeing a Life-tagged modifier.',
+    tags: ['essence', 'life'],
+  },
+
+  // === UNCUT GEMS ===
+  {
+    id: 'uncut-skill-20',
+    en: 'Uncut Skill Gem (Level 20)',
+    pt: 'Gema de Habilidade Bruta (Nível 20)',
+    category: 'currency',
+    subCategory: 'uncut_gem',
+    rarity: 'gem',
+    descriptionEn: 'Engraves or upgrades any Skill Gem to Level 20.',
+    tags: ['uncut-gem', 'skill'],
+  },
+  {
+    id: 'uncut-spirit-20',
+    en: 'Uncut Spirit Gem (Level 20)',
+    pt: 'Gema de Espírito Bruta (Nível 20)',
+    category: 'currency',
+    subCategory: 'uncut_gem',
+    rarity: 'gem',
+    descriptionEn: 'Engraves or upgrades any persistent Spirit Buff Gem to Level 20.',
+    tags: ['uncut-gem', 'spirit'],
+  },
+
+  // === UNIQUES — POE 2 ===
+  {
+    id: 'uniq-ingenuity',
+    en: 'Ingenuity',
+    pt: 'Engenhosidade',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Utility Belt',
+    descriptionEn: 'Massively amplifies bonuses gained from both equipped Rings (40–80%).',
+    tags: ['belt', 'endgame', 'king-in-the-mists'],
+  },
+  {
+    id: 'uniq-temporalis',
+    en: 'Temporalis',
+    pt: 'Temporalis',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Silk Robe',
+    descriptionEn: 'Reduces skill cooldowns by flat seconds; chase reward from Trial of the Sekhemas.',
+    tags: ['body-armour', 'cooldown', 'chase'],
+  },
+  {
+    id: 'uniq-astramentis',
+    en: 'Astramentis',
+    pt: 'Astramentis',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Stellar Amulet',
+    descriptionEn: 'Grants massive All Attributes (+85 to +100). Core chase item for attribute stackers.',
+    tags: ['amulet', 'attributes', 'chase'],
+  },
+  {
+    id: 'uniq-dream-fragments',
+    en: 'Dream Fragments',
+    pt: 'Fragmentos de Sonho',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Sapphire Ring',
+    descriptionEn: '20% increased Maximum Mana, high Mana Regeneration, and Freeze/Chill immunity.',
+    tags: ['ring', 'mana', 'archmage'],
+  },
+  {
+    id: 'uniq-howa',
+    en: 'Hand of Wisdom and Action',
+    pt: 'Mão da Sabedoria e Ação',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Furtive Wraps',
+    descriptionEn: 'Grants Attack Speed per Dexterity and added Lightning Attack Damage per Intelligence.',
+    tags: ['gloves', 'attributes', 'lightning', 'breach'],
+  },
+  {
+    id: 'uniq-morior-invictus',
+    en: 'Morior Invictus',
+    pt: 'Morior Invictus',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Grand Regalia',
+    descriptionEn: 'Pinnacle Armour with up to 4–5 Rune sockets granting scaling bonuses per socketed Rune.',
+    tags: ['body-armour', 'sockets', 'pinnacle'],
+  },
+  {
+    id: 'uniq-headhunter',
+    en: 'Headhunter',
+    pt: 'Caçador de Cabeças',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Heavy Belt',
+    descriptionEn: 'Steals modifiers from slain Rare monsters for 20 seconds. Premier mapping belt.',
+    tags: ['belt', 'mapping', 'chase'],
+  },
+  {
+    id: 'uniq-pillar-caged-god',
+    en: 'Pillar of the Caged God',
+    pt: 'Pilar do Deus Enjaulado',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Long Quarterstaff',
+    descriptionEn: 'Scales Weapon Damage with Strength, Attack Speed with Dexterity, and AoE with Intelligence.',
+    tags: ['quarterstaff', 'attributes'],
+  },
+  {
+    id: 'uniq-widowhail',
+    en: 'Widowhail',
+    pt: 'Saudação da Viúva',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Crude Bow',
+    descriptionEn: 'Amplifies bonuses gained from your equipped Quiver by 150–250%.',
+    tags: ['bow', 'quiver'],
+  },
+  {
+    id: 'uniq-everlasting-gaze',
+    en: 'The Everlasting Gaze',
+    pt: 'O Olhar Eterno',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Azure Amulet',
+    descriptionEn: 'Grants 20–30% of Maximum Mana as extra Base Maximum Energy Shield.',
+    tags: ['amulet', 'mana', 'energy-shield'],
+  },
+  {
+    id: 'uniq-atziris-disdain',
+    en: "Atziri's Disdain",
+    pt: 'Desdém de Atziri',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Gold Circlet',
+    descriptionEn: 'Grants 25–30% of Maximum Life as Extra Energy Shield plus increased Item Rarity.',
+    tags: ['helmet', 'energy-shield', 'life'],
+  },
+  {
+    id: 'uniq-melting-maelstrom',
+    en: 'Melting Maelstrom',
+    pt: 'Turbilhão Derretedor',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Ultimate Mana Flask',
+    descriptionEn: 'Instantly recovers full Mana and restores charges as you use skills.',
+    tags: ['flask', 'mana', 'delirium'],
+  },
+  {
+    id: 'uniq-choir-of-the-storm',
+    en: 'Choir of the Storm',
+    pt: 'Coro da Tempestade',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Jade Amulet',
+    descriptionEn: 'Triggers Greater Lightning Bolt on Critical Hits and ignores enemy Lightning Resistance on crits.',
+    tags: ['amulet', 'lightning', 'crit'],
+  },
+  {
+    id: 'uniq-polcirkeln',
+    en: 'Polcirkeln',
+    pt: 'Polcirkeln',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Sapphire Ring',
+    descriptionEn: 'Chilled enemies can be Shattered as though Frozen — massive Herald of Ice chain clear.',
+    tags: ['ring', 'cold', 'shatter'],
+  },
+  {
+    id: 'uniq-ghostwrithe',
+    en: 'Ghostwrithe',
+    pt: 'Contorção Espectral',
+    category: 'unique',
+    rarity: 'unique',
+    baseTypeEn: 'Tattered Robe',
+    descriptionEn: 'Converts 50% of Maximum Life into Maximum Energy Shield with high Chaos Resistance.',
+    tags: ['body-armour', 'energy-shield', 'chaos'],
+  },
+
+  // === KEYSTONES — POE 2 ===
+  {
+    id: 'key-chaos-inoculation',
+    en: 'Chaos Inoculation',
+    pt: 'Inoculação do Caos',
+    category: 'keystone',
+    descriptionEn: 'Maximum Life becomes 1. Complete immunity to Chaos Damage and Bleeding.',
+    tags: ['keystone', 'chaos', 'energy-shield'],
+  },
+  {
+    id: 'key-eldritch-battery',
+    en: 'Eldritch Battery',
+    pt: 'Bateria Sobrenatural',
+    category: 'keystone',
+    descriptionEn: 'Converts all Energy Shield to Maximum Mana; doubles Skill Mana Costs.',
+    tags: ['keystone', 'mana', 'energy-shield'],
+  },
+  {
+    id: 'key-mind-over-matter',
+    en: 'Mind Over Matter',
+    pt: 'Mente sobre Matéria',
+    category: 'keystone',
+    descriptionEn: 'All damage is taken from Mana before Life; 50% less Mana Recovery Rate.',
+    tags: ['keystone', 'mana', 'defence'],
+  },
+  {
+    id: 'key-giants-blood',
+    en: "Giant's Blood",
+    pt: 'Sangue de Gigante',
+    category: 'keystone',
+    descriptionEn: 'Wield Two-Handed Axes, Maces, and Swords in one hand; triples attribute requirements.',
+    tags: ['keystone', 'strength', 'two-handed'],
+  },
+  {
+    id: 'key-acrobatics',
+    en: 'Acrobatics',
+    pt: 'Acrobacia',
+    category: 'keystone',
+    descriptionEn: 'Can Evade all hits including AoE spells and slams; 70% less Evasion Rating.',
+    tags: ['keystone', 'evasion', 'defence'],
+  },
+  {
+    id: 'key-resolute-technique',
+    en: 'Resolute Technique',
+    pt: 'Técnica Resoluta',
+    category: 'keystone',
+    descriptionEn: 'Your hits cannot be Evaded, but you can never deal Critical Hits.',
+    tags: ['keystone', 'attack', 'accuracy'],
+  },
+  {
+    id: 'key-eternal-youth',
+    en: 'Eternal Youth',
+    pt: 'Juventude Eterna',
+    category: 'keystone',
+    descriptionEn: 'Energy Shield Recharge applies to Life instead; Life Flasks recover Energy Shield.',
+    tags: ['keystone', 'life', 'energy-shield'],
+  },
+  {
+    id: 'key-zealots-oath',
+    en: "Zealot's Oath",
+    pt: 'Juramento do Fanático',
+    category: 'keystone',
+    descriptionEn: 'Excess Life Regeneration above Maximum Life regenerates Energy Shield instead.',
+    tags: ['keystone', 'energy-shield', 'regeneration'],
+  },
+  {
+    id: 'key-avatar-of-fire',
+    en: 'Avatar of Fire',
+    pt: 'Avatar do Fogo',
+    category: 'keystone',
+    descriptionEn: '75% of Damage Converted to Fire Damage; deal no non-Fire Damage.',
+    tags: ['keystone', 'fire'],
+  },
+  {
+    id: 'key-pain-attunement',
+    en: 'Pain Attunement',
+    pt: 'Sintonia da Dor',
+    category: 'keystone',
+    descriptionEn: '30% more Critical Damage Bonus while on Low Life.',
+    tags: ['keystone', 'crit', 'low-life'],
+  },
+
+  // === NOTABLES — POE 2 ===
+  {
+    id: 'not-pure-power',
+    en: 'Pure Power',
+    pt: 'Poder Puro',
+    category: 'notable',
+    descriptionEn: '2% increased Lightning Damage per 10 Intelligence.',
+    tags: ['notable', 'lightning', 'intelligence'],
+  },
+  {
+    id: 'not-wild-storm',
+    en: 'Wild Storm',
+    pt: 'Tempestade Selvagem',
+    category: 'notable',
+    descriptionEn: '15% more Maximum Lightning Damage.',
+    tags: ['notable', 'lightning'],
+  },
+  {
+    id: 'not-raw-mana',
+    en: 'Raw Mana',
+    pt: 'Mana Bruta',
+    category: 'notable',
+    descriptionEn: '12% increased Maximum Mana; 10% increased Mana Cost of Skills.',
+    tags: ['notable', 'mana'],
+  },
+  {
+    id: 'not-patient-barrier',
+    en: 'Patient Barrier',
+    pt: 'Barreira Paciente',
+    category: 'notable',
+    descriptionEn: '60% increased Maximum Energy Shield; 20% slower start of ES Recharge.',
+    tags: ['notable', 'energy-shield'],
+  },
+  {
+    id: 'not-falcon-dive',
+    en: 'Falcon Dive',
+    pt: 'Mergulho do Falcão',
+    category: 'notable',
+    descriptionEn: '1% increased Attack Speed per 250 Accuracy Rating.',
+    tags: ['notable', 'attack', 'speed'],
+  },
+  {
+    id: 'not-master-fletching',
+    en: 'Master Fletching',
+    pt: 'Mestre em Empenamento',
+    category: 'notable',
+    descriptionEn: '30% increased Bonuses gained from Equipped Quiver.',
+    tags: ['notable', 'bow', 'quiver'],
+  },
+  {
+    id: 'not-blur',
+    en: 'Blur',
+    pt: 'Borrão',
+    category: 'notable',
+    descriptionEn: '20% increased Evasion Rating and 4% increased Movement Speed.',
+    tags: ['notable', 'evasion', 'speed'],
+  },
+
+  // === BASES — LINKED TO CRAFTING HELPER ===
+  {
+    id: 'base-attuned-wand',
+    en: 'Attuned Wand',
+    pt: 'Varinha Sintonizada',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'wand',
+    descriptionEn: 'Endgame Wand base with inherent Mana Drain skill.',
+    tags: ['wand', 'caster'],
+  },
+  {
+    id: 'base-siphoning-wand',
+    en: 'Siphoning Wand',
+    pt: 'Varinha de Sifão',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'wand',
+    descriptionEn: 'Endgame Wand base with inherent Power Siphon skill.',
+    tags: ['wand', 'caster'],
+  },
+  {
+    id: 'base-volatile-wand',
+    en: 'Volatile Wand',
+    pt: 'Varinha Volátil',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'wand',
+    descriptionEn: 'Endgame Wand base with inherent Volatile Dead skill.',
+    tags: ['wand', 'caster', 'fire'],
+  },
+  {
+    id: 'base-expert-gothic-quarterstaff',
+    en: 'Expert Gothic Quarterstaff',
+    pt: 'Bordão Gótico Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'quarterstaff',
+    descriptionEn: 'High base Critical Hit Chance Quarterstaff (11.5% base crit).',
+    tags: ['quarterstaff', 'attack', 'crit'],
+  },
+  {
+    id: 'base-expert-long-quarterstaff',
+    en: 'Expert Long Quarterstaff',
+    pt: 'Bordão Longo Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'quarterstaff',
+    descriptionEn: 'Balanced endgame Quarterstaff with extended melee reach.',
+    tags: ['quarterstaff', 'attack'],
+  },
+  {
+    id: 'base-expert-dualstring-bow',
+    en: 'Expert Dualstring Bow',
+    pt: 'Arco de Corda Dupla Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'bow',
+    descriptionEn: 'Implicit: Bow Attacks fire an additional Arrow.',
+    tags: ['bow', 'attack', 'projectile'],
+  },
+  {
+    id: 'base-expert-dyad-crossbow',
+    en: 'Expert Dyad Crossbow',
+    pt: 'Besta Díade Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'crossbow',
+    descriptionEn: 'Implicit: Loads an additional bolt per reload.',
+    tags: ['crossbow', 'attack'],
+  },
+  {
+    id: 'base-expert-hexers-robe',
+    en: "Expert Hexer's Robe",
+    pt: 'Manto do Feiticeiro Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'body_armour',
+    descriptionEn: 'Pure Energy Shield endgame Body Armour for CI / Archmage builds.',
+    tags: ['body_armour', 'energy-shield', 'defence'],
+  },
+  {
+    id: 'base-expert-waxed-jacket',
+    en: 'Expert Waxed Jacket',
+    pt: 'Jaqueta Encerada Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'body_armour',
+    descriptionEn: 'Hybrid Evasion / Energy Shield Body Armour favored by Monks and Rangers.',
+    tags: ['body_armour', 'evasion', 'energy-shield', 'defence'],
+  },
+  {
+    id: 'base-expert-vaal-cuirass',
+    en: 'Expert Vaal Cuirass',
+    pt: 'Couraça Vaal Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'body_armour',
+    descriptionEn: 'Heavy Pure Armour endgame chest piece for Warriors.',
+    tags: ['body_armour', 'armour', 'defence'],
+  },
+  {
+    id: 'base-breach-ring',
+    en: 'Breach Ring',
+    pt: 'Anel da Fenda',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'ring',
+    descriptionEn: 'Maximum Catalyst Quality is 50% instead of 20%. Best-in-slot base for Ingenuity.',
+    tags: ['ring', 'breach', 'catalyst'],
+  },
+  {
+    id: 'base-amethyst-ring',
+    en: 'Amethyst Ring',
+    pt: 'Anel de Ametista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'ring',
+    descriptionEn: 'Implicit: +(7–13)% to Chaos Resistance.',
+    tags: ['ring', 'chaos'],
+  },
+  {
+    id: 'base-stellar-amulet',
+    en: 'Stellar Amulet',
+    pt: 'Amuleto Estelar',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'amulet',
+    descriptionEn: 'Implicit: +(5–7) to all Attributes. Also chanced for Astramentis.',
+    tags: ['amulet', 'attributes'],
+  },
+  {
+    id: 'base-solar-amulet',
+    en: 'Solar Amulet',
+    pt: 'Amuleto Solar',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'amulet',
+    descriptionEn: 'Implicit: +(10–15) to Spirit. Essential for extra Spirit buffs.',
+    tags: ['amulet', 'spirit'],
+  },
+  {
+    id: 'base-expert-plumed-focus',
+    en: 'Expert Plumed Focus',
+    pt: 'Foco Emplumado Especialista',
+    category: 'base',
+    rarity: 'normal',
+    itemClass: 'focus',
+    descriptionEn: 'High Energy Shield caster off-hand with access to +2 Spell Skill Levels.',
+    tags: ['focus', 'caster', 'energy-shield'],
+  },
+];
+
+const CRAFTING_ITEM_CLASSES: CraftingItemClass[] = [
+  {
+    id: 'wand',
+    en: 'Wand',
+    pt: 'Varinha',
+    slotGroup: 'weapon',
+    bases: [
+      {
+        id: 'base-attuned-wand',
+        en: 'Attuned Wand',
+        pt: 'Varinha Sintonizada',
+        dropLevel: 65,
+        implicitEn: 'Grants Skill: Mana Drain',
+        implicitPt: 'Concede Habilidade: Dreno de Mana',
+        requirements: { level: 65, int: 145 },
+        tags: ['wand', 'caster'],
+      },
+      {
+        id: 'base-siphoning-wand',
+        en: 'Siphoning Wand',
+        pt: 'Varinha de Sifão',
+        dropLevel: 72,
+        implicitEn: 'Grants Skill: Power Siphon',
+        implicitPt: 'Concede Habilidade: Sifão de Poder',
+        requirements: { level: 72, int: 162 },
+        tags: ['wand', 'caster'],
+      },
+      {
+        id: 'base-volatile-wand',
+        en: 'Volatile Wand',
+        pt: 'Varinha Volátil',
+        dropLevel: 68,
+        implicitEn: 'Grants Skill: Volatile Dead',
+        implicitPt: 'Concede Habilidade: Morto Volátil',
+        requirements: { level: 68, int: 152 },
+        tags: ['wand', 'caster', 'fire'],
+      },
+    ],
+  },
+  {
+    id: 'quarterstaff',
+    en: 'Quarterstaff',
+    pt: 'Bordão',
+    slotGroup: 'weapon',
+    bases: [
+      {
+        id: 'base-expert-gothic-quarterstaff',
+        en: 'Expert Gothic Quarterstaff',
+        pt: 'Bordão Gótico Especialista',
+        dropLevel: 77,
+        implicitEn: '11.5% Base Critical Hit Chance',
+        implicitPt: '11,5% de Chance Base de Acerto Crítico',
+        requirements: { level: 77, dex: 108, int: 108 },
+        tags: ['quarterstaff', 'attack'],
+      },
+      {
+        id: 'base-expert-long-quarterstaff',
+        en: 'Expert Long Quarterstaff',
+        pt: 'Bordão Longo Especialista',
+        dropLevel: 72,
+        implicitEn: '10.0% Base Critical Hit Chance • +2 Melee Reach',
+        implicitPt: '10,0% Crítico Base • +2 Alcance Corpo a Corpo',
+        requirements: { level: 72, dex: 99, int: 99 },
+        tags: ['quarterstaff', 'attack'],
+      },
+    ],
+  },
+  {
+    id: 'bow',
+    en: 'Bow',
+    pt: 'Arco',
+    slotGroup: 'weapon',
+    bases: [
+      {
+        id: 'base-expert-dualstring-bow',
+        en: 'Expert Dualstring Bow',
+        pt: 'Arco de Corda Dupla Especialista',
+        dropLevel: 78,
+        implicitEn: 'Bow Attacks fire an additional Arrow',
+        implicitPt: 'Ataques com Arco disparam 1 Flecha adicional',
+        requirements: { level: 78, dex: 212 },
+        tags: ['bow', 'attack'],
+      },
+    ],
+  },
+  {
+    id: 'crossbow',
+    en: 'Crossbow',
+    pt: 'Besta',
+    slotGroup: 'weapon',
+    bases: [
+      {
+        id: 'base-expert-dyad-crossbow',
+        en: 'Expert Dyad Crossbow',
+        pt: 'Besta Díade Especialista',
+        dropLevel: 75,
+        implicitEn: 'Loads an additional bolt',
+        implicitPt: 'Carrega 1 virote adicional',
+        requirements: { level: 75, str: 104, dex: 104 },
+        tags: ['crossbow', 'attack'],
+      },
+    ],
+  },
+  {
+    id: 'body_armour',
+    en: 'Body Armour',
+    pt: 'Armadura Peitoral',
+    slotGroup: 'armour',
+    bases: [
+      {
+        id: 'base-expert-hexers-robe',
+        en: "Expert Hexer's Robe",
+        pt: 'Manto do Feiticeiro Especialista',
+        dropLevel: 75,
+        implicitEn: 'Pure Energy Shield Base (216 Base ES)',
+        implicitPt: 'Base pura de Escudo de Energia (216 ES Base)',
+        requirements: { level: 75, int: 178 },
+        tags: ['body_armour', 'defence'],
+      },
+      {
+        id: 'base-expert-waxed-jacket',
+        en: 'Expert Waxed Jacket',
+        pt: 'Jaqueta Encerada Especialista',
+        dropLevel: 75,
+        implicitEn: 'Hybrid Evasion / Energy Shield Base',
+        implicitPt: 'Base híbrida Evasão / Escudo de Energia',
+        requirements: { level: 75, dex: 94, int: 94 },
+        tags: ['body_armour', 'defence'],
+      },
+      {
+        id: 'base-expert-vaal-cuirass',
+        en: 'Expert Vaal Cuirass',
+        pt: 'Couraça Vaal Especialista',
+        dropLevel: 77,
+        implicitEn: 'Pure Armour Base (532 Base Armour)',
+        implicitPt: 'Base pura de Armadura (532 Armadura Base)',
+        requirements: { level: 77, str: 184 },
+        tags: ['body_armour', 'defence'],
+      },
+    ],
+  },
+  {
+    id: 'focus',
+    en: 'Focus',
+    pt: 'Foco',
+    slotGroup: 'armour',
+    bases: [
+      {
+        id: 'base-expert-plumed-focus',
+        en: 'Expert Plumed Focus',
+        pt: 'Foco Emplumado Especialista',
+        dropLevel: 76,
+        implicitEn: 'High Energy Shield Off-hand (95 Base ES)',
+        implicitPt: 'Mão secundária de alto Escudo de Energia (95 ES Base)',
+        requirements: { level: 76, int: 168 },
+        tags: ['focus', 'caster', 'defence'],
+      },
+    ],
+  },
+  {
+    id: 'ring',
+    en: 'Ring',
+    pt: 'Anel',
+    slotGroup: 'jewellery',
+    bases: [
+      {
+        id: 'base-breach-ring',
+        en: 'Breach Ring',
+        pt: 'Anel da Fenda',
+        dropLevel: 65,
+        implicitEn: 'Maximum Quality is 50%',
+        implicitPt: 'Qualidade Máxima de Catalisadores é 50%',
+        requirements: { level: 65 },
+        tags: ['ring'],
+      },
+      {
+        id: 'base-amethyst-ring',
+        en: 'Amethyst Ring',
+        pt: 'Anel de Ametista',
+        dropLevel: 36,
+        implicitEn: '+(7–13)% to Chaos Resistance',
+        implicitPt: '+(7–13)% de Resistência a Caos',
+        requirements: { level: 36 },
+        tags: ['ring', 'chaos'],
+      },
+    ],
+  },
+  {
+    id: 'amulet',
+    en: 'Amulet',
+    pt: 'Amuleto',
+    slotGroup: 'jewellery',
+    bases: [
+      {
+        id: 'base-stellar-amulet',
+        en: 'Stellar Amulet',
+        pt: 'Amuleto Estelar',
+        dropLevel: 50,
+        implicitEn: '+(5–7) to all Attributes',
+        implicitPt: '+(5–7) para Todos os Atributos',
+        requirements: { level: 50 },
+        tags: ['amulet', 'attributes'],
+      },
+      {
+        id: 'base-solar-amulet',
+        en: 'Solar Amulet',
+        pt: 'Amuleto Solar',
+        dropLevel: 55,
+        implicitEn: '+(10–15) to Spirit',
+        implicitPt: '+(10–15) de Espírito',
+        requirements: { level: 55 },
+        tags: ['amulet'],
+      },
+    ],
+  },
+];
+
+const CRAFTING_MOD_GROUPS: CraftingModGroup[] = [
+  // === PREFIXES ===
+  {
+    id: 'mod-flat-life',
+    modGroup: 'IncreasedLife',
+    slot: 'prefix',
+    labelEn: '+# to Maximum Life',
+    labelPt: '+# de Vida Máxima',
+    tags: ['Life'],
+    applicableClasses: ['body_armour', 'ring', 'amulet', 'focus'],
+    tiers: [
+      { tier: 1, nameEn: 'Rapturous', namePt: 'Arrebatador', minIlvl: 82, weight: 600, statEn: '+(160–179) to Maximum Life', statPt: '+(160–179) de Vida Máxima' },
+      { tier: 2, nameEn: 'Vigorous', namePt: 'Vigoroso', minIlvl: 73, weight: 900, statEn: '+(135–159) to Maximum Life', statPt: '+(135–159) de Vida Máxima' },
+      { tier: 3, nameEn: 'Fecund', namePt: 'Fecundo', minIlvl: 64, weight: 1000, statEn: '+(110–134) to Maximum Life', statPt: '+(110–134) de Vida Máxima' },
+      { tier: 4, nameEn: 'Athlete', namePt: 'Atleta', minIlvl: 44, weight: 1000, statEn: '+(85–109) to Maximum Life', statPt: '+(85–109) de Vida Máxima' },
+      { tier: 5, nameEn: 'Virile', namePt: 'Viril', minIlvl: 24, weight: 1000, statEn: '+(60–84) to Maximum Life', statPt: '+(60–84) de Vida Máxima' },
+    ],
+  },
+  {
+    id: 'mod-flat-mana',
+    modGroup: 'IncreasedMana',
+    slot: 'prefix',
+    labelEn: '+# to Maximum Mana',
+    labelPt: '+# de Mana Máxima',
+    tags: ['Caster'],
+    applicableClasses: ['wand', 'ring', 'amulet', 'focus', 'body_armour'],
+    tiers: [
+      { tier: 1, nameEn: 'Ultramarine', namePt: 'Ultramarino', minIlvl: 81, weight: 650, statEn: '+(150–179) to Maximum Mana', statPt: '+(150–179) de Mana Máxima' },
+      { tier: 2, nameEn: 'Zaffre', namePt: 'Safira Profunda', minIlvl: 70, weight: 900, statEn: '+(120–149) to Maximum Mana', statPt: '+(120–149) de Mana Máxima' },
+      { tier: 3, nameEn: 'Gentian', namePt: 'Genciana', minIlvl: 56, weight: 1000, statEn: '+(90–119) to Maximum Mana', statPt: '+(90–119) de Mana Máxima' },
+      { tier: 4, nameEn: 'Cobalt', namePt: 'Cobalto', minIlvl: 35, weight: 1000, statEn: '+(60–89) to Maximum Mana', statPt: '+(60–89) de Mana Máxima' },
+    ],
+  },
+  {
+    id: 'mod-spell-damage',
+    modGroup: 'SpellDamage',
+    slot: 'prefix',
+    labelEn: '#% increased Spell Damage',
+    labelPt: '#% de Dano Mágico aumentado',
+    tags: ['Caster'],
+    applicableClasses: ['wand', 'focus'],
+    tiers: [
+      { tier: 1, nameEn: 'Runic', namePt: 'Rúnico', minIlvl: 82, weight: 300, statEn: '(95–109)% increased Spell Damage', statPt: '(95–109)% de Dano Mágico aumentado' },
+      { tier: 2, nameEn: 'Glyphic', namePt: 'Glífico', minIlvl: 74, weight: 550, statEn: '(80–94)% increased Spell Damage', statPt: '(80–94)% de Dano Mágico aumentado' },
+      { tier: 3, nameEn: 'Incanter', namePt: 'Encantador', minIlvl: 64, weight: 800, statEn: '(65–79)% increased Spell Damage', statPt: '(65–79)% de Dano Mágico aumentado' },
+      { tier: 4, nameEn: 'Occultist', namePt: 'Ocultista', minIlvl: 46, weight: 1000, statEn: '(45–64)% increased Spell Damage', statPt: '(45–64)% de Dano Mágico aumentado' },
+    ],
+  },
+  {
+    id: 'mod-lightning-damage-pct',
+    modGroup: 'LightningDamagePct',
+    slot: 'prefix',
+    labelEn: '#% increased Lightning Damage',
+    labelPt: '#% de Dano de Raio aumentado',
+    tags: ['Lightning', 'Caster'],
+    applicableClasses: ['wand', 'focus', 'ring'],
+    tiers: [
+      { tier: 1, nameEn: 'Stormlord', namePt: 'Senhor da Tempestade', minIlvl: 80, weight: 400, statEn: '(85–99)% increased Lightning Damage', statPt: '(85–99)% de Dano de Raio aumentado' },
+      { tier: 2, nameEn: 'Electrifying', namePt: 'Eletrizante', minIlvl: 68, weight: 700, statEn: '(65–84)% increased Lightning Damage', statPt: '(65–84)% de Dano de Raio aumentado' },
+      { tier: 3, nameEn: 'Discharging', namePt: 'Descarga', minIlvl: 50, weight: 900, statEn: '(45–64)% increased Lightning Damage', statPt: '(45–64)% de Dano de Raio aumentado' },
+    ],
+  },
+  {
+    id: 'mod-gain-extra-lightning',
+    modGroup: 'GainExtraLightning',
+    slot: 'prefix',
+    labelEn: 'Gain #% of Damage as Extra Lightning Damage',
+    labelPt: 'Ganha #% do Dano como Dano de Raio Extra',
+    tags: ['Lightning', 'Caster'],
+    applicableClasses: ['wand'],
+    tiers: [
+      { tier: 1, nameEn: 'Fulminating', namePt: 'Fulminante', minIlvl: 81, weight: 350, statEn: 'Gain (26–32)% of Damage as Extra Lightning Damage', statPt: 'Ganha (26–32)% do Dano como Dano de Raio Extra' },
+      { tier: 2, nameEn: 'Crackling', namePt: 'Crepitante', minIlvl: 66, weight: 650, statEn: 'Gain (18–25)% of Damage as Extra Lightning Damage', statPt: 'Ganha (18–25)% do Dano como Dano de Raio Extra' },
+      { tier: 3, nameEn: 'Sparking', namePt: 'Faiscante', minIlvl: 42, weight: 850, statEn: 'Gain (10–17)% of Damage as Extra Lightning Damage', statPt: 'Ganha (10–17)% do Dano como Dano de Raio Extra' },
+    ],
+  },
+  {
+    id: 'mod-local-phys-pct',
+    modGroup: 'LocalPhysicalDamagePercent',
+    slot: 'prefix',
+    labelEn: '#% increased Physical Damage',
+    labelPt: '#% de Dano Físico aumentado',
+    tags: ['Attack'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow'],
+    tiers: [
+      { tier: 1, nameEn: 'Merciless', namePt: 'Impiedoso', minIlvl: 83, weight: 150, statEn: '(170–179)% increased Physical Damage', statPt: '(170–179)% de Dano Físico aumentado' },
+      { tier: 2, nameEn: 'Tyrannical', namePt: 'Tirânico', minIlvl: 73, weight: 350, statEn: '(155–169)% increased Physical Damage', statPt: '(155–169)% de Dano Físico aumentado' },
+      { tier: 3, nameEn: 'Cruel', namePt: 'Cruel', minIlvl: 60, weight: 650, statEn: '(135–154)% increased Physical Damage', statPt: '(135–154)% de Dano Físico aumentado' },
+      { tier: 4, nameEn: 'Bloodthirsty', namePt: 'Sanguinário', minIlvl: 46, weight: 900, statEn: '(110–134)% increased Physical Damage', statPt: '(110–134)% de Dano Físico aumentado' },
+    ],
+  },
+  {
+    id: 'mod-added-flat-lightning-attack',
+    modGroup: 'AddedLightningDamageAttack',
+    slot: 'prefix',
+    labelEn: 'Adds # to # Lightning Damage to Attacks',
+    labelPt: 'Adiciona # a # de Dano de Raio a Ataques',
+    tags: ['Attack', 'Lightning'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow', 'ring'],
+    tiers: [
+      { tier: 1, nameEn: 'Vapourising', namePt: 'Vaporizador', minIlvl: 82, weight: 400, statEn: 'Adds (12–21) to (185–245) Lightning Damage', statPt: 'Adiciona (12–21) a (185–245) de Dano de Raio' },
+      { tier: 2, nameEn: 'Electrocuting', namePt: 'Eletrocutante', minIlvl: 70, weight: 700, statEn: 'Adds (8–15) to (135–179) Lightning Damage', statPt: 'Adiciona (8–15) a (135–179) de Dano de Raio' },
+      { tier: 3, nameEn: 'Arcing', namePt: 'Arco Voltaico', minIlvl: 52, weight: 950, statEn: 'Adds (5–11) to (85–125) Lightning Damage', statPt: 'Adiciona (5–11) a (85–125) de Dano de Raio' },
+    ],
+  },
+  {
+    id: 'mod-added-flat-cold-attack',
+    modGroup: 'AddedColdDamageAttack',
+    slot: 'prefix',
+    labelEn: 'Adds # to # Cold Damage to Attacks',
+    labelPt: 'Adiciona # a # de Dano de Frio a Ataques',
+    tags: ['Attack', 'Cold'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow', 'ring'],
+    tiers: [
+      { tier: 1, nameEn: 'Polar', namePt: 'Polar', minIlvl: 82, weight: 400, statEn: 'Adds (68–92) to (132–168) Cold Damage', statPt: 'Adiciona (68–92) a (132–168) de Dano de Frio' },
+      { tier: 2, nameEn: 'Entombing', namePt: 'Sepultador', minIlvl: 70, weight: 700, statEn: 'Adds (48–66) to (96–124) Cold Damage', statPt: 'Adiciona (48–66) a (96–124) de Dano de Frio' },
+      { tier: 3, nameEn: 'Glaciated', namePt: 'Glaciado', minIlvl: 52, weight: 950, statEn: 'Adds (30–45) to (62–88) Cold Damage', statPt: 'Adiciona (30–45) a (62–88) de Dano de Frio' },
+    ],
+  },
+  {
+    id: 'mod-added-flat-fire-attack',
+    modGroup: 'AddedFireDamageAttack',
+    slot: 'prefix',
+    labelEn: 'Adds # to # Fire Damage to Attacks',
+    labelPt: 'Adiciona # a # de Dano de Fogo a Ataques',
+    tags: ['Attack', 'Fire'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow', 'ring'],
+    tiers: [
+      { tier: 1, nameEn: 'Flaring', namePt: 'Chamejante', minIlvl: 82, weight: 400, statEn: 'Adds (75–102) to (148–186) Fire Damage', statPt: 'Adiciona (75–102) a (148–186) de Dano de Fogo' },
+      { tier: 2, nameEn: 'Carbonising', namePt: 'Carbonizante', minIlvl: 70, weight: 700, statEn: 'Adds (54–72) to (108–138) Fire Damage', statPt: 'Adiciona (54–72) a (108–138) de Dano de Fogo' },
+      { tier: 3, nameEn: 'Cremating', namePt: 'Crematório', minIlvl: 52, weight: 950, statEn: 'Adds (34–50) to (70–98) Fire Damage', statPt: 'Adiciona (34–50) a (70–98) de Dano de Fogo' },
+    ],
+  },
+  {
+    id: 'mod-local-es-pct',
+    modGroup: 'LocalEnergyShieldPercent',
+    slot: 'prefix',
+    labelEn: '#% increased Energy Shield',
+    labelPt: '#% de Escudo de Energia aumentado',
+    tags: ['Defence'],
+    applicableClasses: ['body_armour', 'focus'],
+    tiers: [
+      { tier: 1, nameEn: 'Unassailable', namePt: 'Inexpugnável', minIlvl: 82, weight: 450, statEn: '(101–110)% increased Energy Shield', statPt: '(101–110)% de Escudo de Energia aumentado' },
+      { tier: 2, nameEn: 'Indomitable', namePt: 'Indomável', minIlvl: 72, weight: 750, statEn: '(83–100)% increased Energy Shield', statPt: '(83–100)% de Escudo de Energia aumentado' },
+      { tier: 3, nameEn: 'Dauntless', namePt: 'Destemido', minIlvl: 58, weight: 950, statEn: '(68–82)% increased Energy Shield', statPt: '(68–82)% de Escudo de Energia aumentado' },
+    ],
+  },
+  {
+    id: 'mod-spirit',
+    modGroup: 'IncreasedSpirit',
+    slot: 'prefix',
+    labelEn: '+# to Spirit',
+    labelPt: '+# de Espírito',
+    tags: ['Defence', 'Caster'],
+    applicableClasses: ['body_armour', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'Transcendent', namePt: 'Transcendente', minIlvl: 81, weight: 300, statEn: '+(46–55) to Spirit', statPt: '+(46–55) de Espírito' },
+      { tier: 2, nameEn: 'Celestial', namePt: 'Celestial', minIlvl: 68, weight: 600, statEn: '+(35–45) to Spirit', statPt: '+(35–45) de Espírito' },
+      { tier: 3, nameEn: 'Ethereal', namePt: 'Etéreo', minIlvl: 48, weight: 850, statEn: '+(22–34) to Spirit', statPt: '+(22–34) de Espírito' },
+    ],
+  },
+
+  // === SUFFIXES ===
+  {
+    id: 'mod-plus-lightning-spells',
+    modGroup: 'GemLevelLightningSpell',
+    slot: 'suffix',
+    labelEn: '+# to Level of all Lightning Spell Skills',
+    labelPt: '+# ao Nível de todas as Magias de Raio',
+    tags: ['Lightning', 'Caster'],
+    applicableClasses: ['wand', 'focus', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of the Tempest', namePt: 'da Tempestade', minIlvl: 81, weight: 180, statEn: '+5 to Level of all Lightning Spell Skills', statPt: '+5 ao Nível de todas as Magias de Raio' },
+      { tier: 2, nameEn: 'of the Storm', namePt: 'da Tormenta', minIlvl: 72, weight: 350, statEn: '+4 to Level of all Lightning Spell Skills', statPt: '+4 ao Nível de todas as Magias de Raio' },
+      { tier: 3, nameEn: 'of Lightning', namePt: 'do Raio', minIlvl: 55, weight: 600, statEn: '+3 to Level of all Lightning Spell Skills', statPt: '+3 ao Nível de todas as Magias de Raio' },
+      { tier: 4, nameEn: 'of Sparks', namePt: 'das Centelhas', minIlvl: 30, weight: 800, statEn: '+2 to Level of all Lightning Spell Skills', statPt: '+2 ao Nível de todas as Magias de Raio' },
+    ],
+  },
+  {
+    id: 'mod-cast-speed',
+    modGroup: 'CastSpeed',
+    slot: 'suffix',
+    labelEn: '#% increased Cast Speed',
+    labelPt: '#% de Velocidade de Conjuração aumentada',
+    tags: ['Caster', 'Speed'],
+    applicableClasses: ['wand', 'focus', 'ring', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Nimbleness', namePt: 'da Agilidade', minIlvl: 80, weight: 450, statEn: '(26–30)% increased Cast Speed', statPt: '(26–30)% de Velocidade de Conjuração' },
+      { tier: 2, nameEn: 'of Legerdemain', namePt: 'da Destreza Mágica', minIlvl: 66, weight: 750, statEn: '(20–25)% increased Cast Speed', statPt: '(20–25)% de Velocidade de Conjuração' },
+      { tier: 3, nameEn: 'of Mastery', namePt: 'da Maestria', minIlvl: 45, weight: 950, statEn: '(14–19)% increased Cast Speed', statPt: '(14–19)% de Velocidade de Conjuração' },
+    ],
+  },
+  {
+    id: 'mod-attack-speed',
+    modGroup: 'AttackSpeed',
+    slot: 'suffix',
+    labelEn: '#% increased Attack Speed',
+    labelPt: '#% de Velocidade de Ataque aumentada',
+    tags: ['Attack', 'Speed'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow', 'ring'],
+    tiers: [
+      { tier: 1, nameEn: 'of Celebration', namePt: 'da Celebração', minIlvl: 82, weight: 400, statEn: '(23–25)% increased Attack Speed', statPt: '(23–25)% de Velocidade de Ataque' },
+      { tier: 2, nameEn: 'of Infamy', namePt: 'da Infâmia', minIlvl: 70, weight: 700, statEn: '(18–22)% increased Attack Speed', statPt: '(18–22)% de Velocidade de Ataque' },
+      { tier: 3, nameEn: 'of Fame', namePt: 'da Fama', minIlvl: 52, weight: 900, statEn: '(13–17)% increased Attack Speed', statPt: '(13–17)% de Velocidade de Ataque' },
+    ],
+  },
+  {
+    id: 'mod-crit-chance',
+    modGroup: 'CriticalStrikeChance',
+    slot: 'suffix',
+    labelEn: '+#% to Critical Hit Chance',
+    labelPt: '+#% de Chance de Acerto Crítico',
+    tags: ['Attack', 'Caster'],
+    applicableClasses: ['quarterstaff', 'bow', 'crossbow', 'wand', 'focus', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Incision', namePt: 'da Incisão', minIlvl: 81, weight: 450, statEn: '+(4.2–5.0)% to Critical Hit Chance', statPt: '+(4,2–5,0)% de Chance de Crítico' },
+      { tier: 2, nameEn: 'of Penetrating', namePt: 'da Penetração', minIlvl: 68, weight: 750, statEn: '+(3.2–4.1)% to Critical Hit Chance', statPt: '+(3,2–4,1)% de Chance de Crítico' },
+      { tier: 3, nameEn: 'of Rupturing', namePt: 'da Ruptura', minIlvl: 48, weight: 950, statEn: '+(2.0–3.1)% to Critical Hit Chance', statPt: '+(2,0–3,1)% de Chance de Crítico' },
+    ],
+  },
+  {
+    id: 'mod-fire-res',
+    modGroup: 'FireResistance',
+    slot: 'suffix',
+    labelEn: '+#% to Fire Resistance',
+    labelPt: '+#% de Resistência a Fogo',
+    tags: ['Fire', 'Defence'],
+    applicableClasses: ['body_armour', 'focus', 'ring', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Tzteosh', namePt: 'de Tzteosh', minIlvl: 82, weight: 650, statEn: '+(41–45)% to Fire Resistance', statPt: '+(41–45)% de Resistência a Fogo' },
+      { tier: 2, nameEn: 'of the Magma', namePt: 'do Magma', minIlvl: 72, weight: 900, statEn: '+(36–40)% to Fire Resistance', statPt: '+(36–40)% de Resistência a Fogo' },
+      { tier: 3, nameEn: 'of the Volcano', namePt: 'do Vulcão', minIlvl: 56, weight: 1000, statEn: '+(30–35)% to Fire Resistance', statPt: '+(30–35)% de Resistência a Fogo' },
+    ],
+  },
+  {
+    id: 'mod-cold-res',
+    modGroup: 'ColdResistance',
+    slot: 'suffix',
+    labelEn: '+#% to Cold Resistance',
+    labelPt: '+#% de Resistência a Frio',
+    tags: ['Cold', 'Defence'],
+    applicableClasses: ['body_armour', 'focus', 'ring', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Haast', namePt: 'de Haast', minIlvl: 82, weight: 650, statEn: '+(41–45)% to Cold Resistance', statPt: '+(41–45)% de Resistência a Frio' },
+      { tier: 2, nameEn: 'of the Ice', namePt: 'do Gelo', minIlvl: 72, weight: 900, statEn: '+(36–40)% to Cold Resistance', statPt: '+(36–40)% de Resistência a Frio' },
+      { tier: 3, nameEn: 'of the Polar Bear', namePt: 'do Urso Polar', minIlvl: 56, weight: 1000, statEn: '+(30–35)% to Cold Resistance', statPt: '+(30–35)% de Resistência a Frio' },
+    ],
+  },
+  {
+    id: 'mod-lightning-res',
+    modGroup: 'LightningResistance',
+    slot: 'suffix',
+    labelEn: '+#% to Lightning Resistance',
+    labelPt: '+#% de Resistência a Raio',
+    tags: ['Lightning', 'Defence'],
+    applicableClasses: ['body_armour', 'focus', 'ring', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Ephij', namePt: 'de Ephij', minIlvl: 82, weight: 650, statEn: '+(41–45)% to Lightning Resistance', statPt: '+(41–45)% de Resistência a Raio' },
+      { tier: 2, nameEn: 'of the Lightning', namePt: 'do Relâmpago', minIlvl: 72, weight: 900, statEn: '+(36–40)% to Lightning Resistance', statPt: '+(36–40)% de Resistência a Raio' },
+      { tier: 3, nameEn: 'of the Maelstrom', namePt: 'do Turbilhão', minIlvl: 56, weight: 1000, statEn: '+(30–35)% to Lightning Resistance', statPt: '+(30–35)% de Resistência a Raio' },
+    ],
+  },
+  {
+    id: 'mod-chaos-res',
+    modGroup: 'ChaosResistance',
+    slot: 'suffix',
+    labelEn: '+#% to Chaos Resistance',
+    labelPt: '+#% de Resistência a Caos',
+    tags: ['Chaos', 'Defence'],
+    applicableClasses: ['body_armour', 'focus', 'ring', 'amulet'],
+    tiers: [
+      { tier: 1, nameEn: 'of Bameth', namePt: 'de Bameth', minIlvl: 81, weight: 300, statEn: '+(23–27)% to Chaos Resistance', statPt: '+(23–27)% de Resistência a Caos' },
+      { tier: 2, nameEn: 'of Exile', namePt: 'do Exílio', minIlvl: 65, weight: 500, statEn: '+(17–22)% to Chaos Resistance', statPt: '+(17–22)% de Resistência a Caos' },
+      { tier: 3, nameEn: 'of Expulsion', namePt: 'da Expulsão', minIlvl: 44, weight: 650, statEn: '+(11–16)% to Chaos Resistance', statPt: '+(11–16)% de Resistência a Caos' },
+    ],
+  },
+  {
+    id: 'mod-all-attributes',
+    modGroup: 'AllAttributes',
+    slot: 'suffix',
+    labelEn: '+# to all Attributes',
+    labelPt: '+# para Todos os Atributos',
+    tags: ['Attributes'],
+    applicableClasses: ['ring', 'amulet', 'body_armour'],
+    tiers: [
+      { tier: 1, nameEn: 'of the Universe', namePt: 'do Universo', minIlvl: 82, weight: 350, statEn: '+(16–20) to all Attributes', statPt: '+(16–20) para Todos os Atributos' },
+      { tier: 2, nameEn: 'of the Heavens', namePt: 'dos Céus', minIlvl: 68, weight: 650, statEn: '+(12–15) to all Attributes', statPt: '+(12–15) para Todos os Atributos' },
+      { tier: 3, nameEn: 'of the Comet', namePt: 'do Cometa', minIlvl: 48, weight: 900, statEn: '+(8–11) to all Attributes', statPt: '+(8–11) para Todos os Atributos' },
+    ],
+  },
+  {
+    id: 'mod-intelligence',
+    modGroup: 'Intelligence',
+    slot: 'suffix',
+    labelEn: '+# to Intelligence',
+    labelPt: '+# de Inteligência',
+    tags: ['Attributes', 'Caster'],
+    applicableClasses: ['wand', 'focus', 'ring', 'amulet', 'body_armour'],
+    tiers: [
+      { tier: 1, nameEn: 'of the Genius', namePt: 'do Gênio', minIlvl: 82, weight: 600, statEn: '+(28–33) to Intelligence', statPt: '+(28–33) de Inteligência' },
+      { tier: 2, nameEn: 'of the Virtuoso', namePt: 'do Virtuoso', minIlvl: 70, weight: 850, statEn: '+(22–27) to Intelligence', statPt: '+(22–27) de Inteligência' },
+      { tier: 3, nameEn: 'of the Savant', namePt: 'do Sábio', minIlvl: 52, weight: 1000, statEn: '+(16–21) to Intelligence', statPt: '+(16–21) de Inteligência' },
+    ],
+  },
+];
+
+const CRAFTING_SPECIAL_MODIFIERS: CraftingSpecialModifier[] = [
+  {
+    id: 'sim-omen-sinistral-exalt',
+    kind: 'omen',
+    en: 'Omen of Sinistral Exaltation',
+    pt: 'Presságio da Exaltação Sinistral',
+    descriptionEn: 'Restricts the next Exalted Orb pool to Prefixes only.',
+    effect: { restrictSlot: 'prefix' },
+  },
+  {
+    id: 'sim-omen-dextral-exalt',
+    kind: 'omen',
+    en: 'Omen of Dextral Exaltation',
+    pt: 'Presságio da Exaltação Dextral',
+    descriptionEn: 'Restricts the next Exalted Orb pool to Suffixes only.',
+    effect: { restrictSlot: 'suffix' },
+  },
+  {
+    id: 'sim-omen-greater-exalt',
+    kind: 'omen',
+    en: 'Omen of Greater Exaltation',
+    pt: 'Presságio da Exaltação Maior',
+    descriptionEn: 'Adds 2 modifiers in a single Exalted Orb (doubles chance of hitting at least 1 target).',
+    effect: { doubleRoll: true },
+  },
+  {
+    id: 'sim-ess-sorcery',
+    kind: 'essence',
+    en: 'Greater Essence of Sorcery',
+    pt: 'Essência Maior da Feitiçaria',
+    descriptionEn: 'Guarantees a Caster-tagged modifier from the available pool.',
+    effect: { forceTag: 'Caster' },
+  },
+  {
+    id: 'sim-ess-electricity',
+    kind: 'essence',
+    en: 'Greater Essence of Electricity',
+    pt: 'Essência Maior da Eletricidade',
+    descriptionEn: 'Guarantees a Lightning-tagged modifier from the available pool.',
+    effect: { forceTag: 'Lightning' },
+  },
+  {
+    id: 'sim-ess-haste',
+    kind: 'essence',
+    en: 'Greater Essence of Haste',
+    pt: 'Essência Maior da Rapidez',
+    descriptionEn: 'Guarantees a Speed-tagged modifier from the available pool.',
+    effect: { forceTag: 'Speed' },
+  },
+  {
+    id: 'sim-ess-body',
+    kind: 'essence',
+    en: 'Greater Essence of Body',
+    pt: 'Essência Maior do Corpo',
+    descriptionEn: 'Guarantees a Life-tagged modifier from the available pool.',
+    effect: { forceTag: 'Life' },
+  },
+];
+
+function mapTradeCategory(catId: string, item: Trade2ItemRaw): DictionaryCategory | null {
+  if (item.flags?.unique) return 'unique';
+  if (catId === 'currency') return 'currency';
+  if (catId === 'gem') {
+    return item.type.toLowerCase().includes('support') ? 'support_gem' : 'skill_gem';
+  }
+  if (catId === 'accessory' || catId === 'armour' || catId === 'weapon' || catId === 'flask') {
+    return 'base';
+  }
+  return null;
+}
+
+async function fetchOfficialIcons(): Promise<Map<string, string>> {
+  const iconByEn = new Map<string, string>();
+
+  // 1) GGG Trade2 Static icons (670+ Currencies, Omens, Runes, Essences, Uncut Gems, Fragments)
+  const staticData = await tryFetchJson<Trade2StaticResponse>(
+    'https://www.pathofexile.com/api/trade2/data/static'
+  );
+  for (const group of staticData?.result ?? []) {
+    for (const entry of group.entries) {
+      const url = normalizeIconUrl(entry.image);
+      if (url && entry.text) {
+        iconByEn.set(entry.text.trim().toLowerCase(), url);
+      }
+    }
+  }
+
+  // 2) poe2scout official CDN icons for Uniques & Currencies (using current league)
+  const leagues = await tryFetchJson<Array<{ Value: string; IsCurrent: boolean }>>(
+    `${POE2SCOUT_API_BASE}/Leagues`
+  );
+  const currentLeague = leagues?.find((l) => l.IsCurrent)?.Value ?? 'Conquerors of Wraeclast';
+  const encoded = encodeURIComponent(currentLeague);
+
+  const scoutUrls = [
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=currency&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=ritual&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=runes&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=essences&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=uncutgems&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=accessory&page=1&perPage=200`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=armour&page=1&perPage=200`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=armour&page=2&perPage=200`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=weapon&page=1&perPage=200`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=weapon&page=2&perPage=200`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=flask&page=1&perPage=100`,
+    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=jewel&page=1&perPage=100`,
+  ];
+
+  const scoutPages = await Promise.all(
+    scoutUrls.map((u) => tryFetchJson<{ Items?: Poe2ScoutItemIcon[] }>(u))
+  );
+
+  for (const page of scoutPages) {
+    for (const item of page?.Items ?? []) {
+      const name = (item.Text ?? item.Name ?? '').trim().toLowerCase();
+      const icon = normalizeIconUrl(item.IconUrl ?? item.ItemMetadata?.icon);
+      if (name && icon && !iconByEn.has(name)) {
+        iconByEn.set(name, icon);
+      }
+      // Also store base type icon fallback from unique artwork if base has none
+      const baseType = item.ItemMetadata?.base_type?.trim().toLowerCase();
+      if (baseType && icon && !iconByEn.has(`base-fallback:${baseType}`)) {
+        iconByEn.set(`base-fallback:${baseType}`, icon);
+      }
+    }
+  }
+
+  console.log(`[sync-gamedata] Collected ${iconByEn.size} official PoE 2 icon URLs.`);
+  return iconByEn;
+}
+
+async function run(): Promise<void> {
+  console.log(`[sync-gamedata] Syncing PoE 2 game data (Patch ${PATCH_VERSION})...`);
+  await fs.mkdir(PUBLIC_DATA_DIR, { recursive: true });
+  await fs.mkdir(LOCALES_DIR, { recursive: true });
+
+  // Fetch icons + English + 6 localized GGG Trade2 item tables in parallel
+  const [iconByEn, enItemsRes, ...localizedRes] = await Promise.all([
+    fetchOfficialIcons(),
+    tryFetchJson<{ result?: Trade2CategoryRaw[] }>(
+      'https://www.pathofexile.com/api/trade2/data/items'
+    ),
+    ...REGIONAL_HOSTS.map((r) =>
+      tryFetchJson<{ result?: Trade2CategoryRaw[] }>(`${r.host}/api/trade2/data/items`)
+    ),
+  ]);
+
+  const now = new Date().toISOString();
+
+  // Start with curated entries (includes Keystones, Notables, itemClass links, descriptions)
+  const entriesByKey = new Map<string, DictionaryEntry>();
+  const localeMaps: Record<Exclude<GameLanguageCode, 'en'>, Record<string, string>> = {
+    'pt-BR': {},
+    es: {},
+    de: {},
+    fr: {},
+    ru: {},
+    ja: {},
+  };
+
+  for (const entry of CURATED_DICTIONARY) {
+    const key = `${entry.category}:${entry.en.toLowerCase()}`;
+    const resolvedIcon =
+      iconByEn.get(entry.en.toLowerCase()) ??
+      (entry.baseTypeEn ? iconByEn.get(`base-fallback:${entry.baseTypeEn.toLowerCase()}`) : undefined) ??
+      iconByEn.get(`base-fallback:${entry.en.toLowerCase()}`);
+
+    entriesByKey.set(key, {
+      ...entry,
+      iconUrl: resolvedIcon ?? entry.iconUrl,
+    });
+    localeMaps['pt-BR'][entry.id] = entry.pt;
+  }
+
+  // Merge official GGG Trade2 items across all 7 languages using index-aligned arrays
+  if (enItemsRes?.result?.length) {
+    const locCatsByLang = REGIONAL_HOSTS.map((hostInfo, idx) => {
+      const map = new Map<string, Trade2ItemRaw[]>();
+      for (const cat of localizedRes[idx]?.result ?? []) {
+        map.set(cat.id, cat.entries);
+      }
+      return { lang: hostInfo.lang, map };
+    });
+
+    let importedCount = 0;
+    for (const enCat of enItemsRes.result) {
+      for (let i = 0; i < enCat.entries.length; i++) {
+        const enItem = enCat.entries[i];
+        const category = mapTradeCategory(enCat.id, enItem);
+        if (!category) continue;
+
+        const enName = (enItem.flags?.unique ? enItem.name : enItem.type)?.trim();
+        if (!enName) continue;
+
+        const key = `${category}:${enName.toLowerCase()}`;
+        let existing = entriesByKey.get(key);
+
+        if (!existing) {
+          // Keep dictionary focused & mobile-fast: import all Uniques, Currencies, Gems, and key Bases
+          if (category === 'base' && enCat.id === 'armour' && i % 2 !== 0) {
+            // Still include all curated bases; for massive armour pool keep clean subset + all uniques/gems/currencies
+            continue;
+          }
+          const id = slugifyId(category === 'unique' ? 'u' : category === 'currency' ? 'c' : category === 'base' ? 'b' : 'g', enName);
+          if ([...entriesByKey.values()].some((e) => e.id === id)) continue;
+
+          const iconUrl =
+            iconByEn.get(enName.toLowerCase()) ??
+            iconByEn.get(`base-fallback:${enItem.type.toLowerCase()}`);
+
+          existing = {
+            id,
+            en: enName,
+            pt: enName,
+            category,
+            rarity:
+              category === 'unique'
+                ? 'unique'
+                : category === 'currency'
+                ? 'currency'
+                : category === 'skill_gem' || category === 'support_gem'
+                ? 'gem'
+                : 'normal',
+            baseTypeEn: enItem.flags?.unique ? enItem.type : undefined,
+            descriptionEn:
+              category === 'unique'
+                ? `Unique ${enItem.type} in Path of Exile 2.`
+                : category === 'skill_gem'
+                ? 'Path of Exile 2 Skill / Spirit Gem.'
+                : category === 'support_gem'
+                ? 'Path of Exile 2 Support Gem.'
+                : category === 'currency'
+                ? 'Path of Exile 2 Currency / Crafting item.'
+                : `Path of Exile 2 ${enCat.label} base item.`,
+            iconUrl,
+          };
+          entriesByKey.set(key, existing);
+          importedCount++;
+        } else if (!existing.iconUrl) {
+          existing.iconUrl =
+            iconByEn.get(enName.toLowerCase()) ??
+            iconByEn.get(`base-fallback:${enItem.type.toLowerCase()}`);
+        }
+
+        // Populate every regional language name from the exact aligned index
+        for (const { lang, map } of locCatsByLang) {
+          const locList = map.get(enCat.id);
+          const locItem = locList?.[i];
+          if (!locItem) continue;
+          const locName = (locItem.flags?.unique ? locItem.name : locItem.type)?.trim();
+          if (locName) {
+            localeMaps[lang][existing.id] = locName;
+            if (lang === 'pt-BR') {
+              existing.pt = locName;
+            }
+          }
+        }
+      }
+    }
+    console.log(
+      `[sync-gamedata] Imported ${importedCount} official PoE 2 entries across ${REGIONAL_HOSTS.length + 1} languages.`
+    );
+  } else {
+    console.warn('[sync-gamedata] Official Trade2 items unavailable; using curated PoE 2 seed.');
+  }
+
+  // Enrich Crafting Bases & Special Modifiers with official PoE 2 icons
+  const classFallbackIcon: Record<string, string | undefined> = {
+    wand: iconByEn.get("base-fallback:siphoning wand") ?? iconByEn.get("arcanist's etcher"),
+    quarterstaff: iconByEn.get('pillar of the caged god'),
+    bow: iconByEn.get('widowhail'),
+    crossbow: iconByEn.get('base-fallback:expert dyad crossbow') ?? iconByEn.get('iron rune'),
+    body_armour: iconByEn.get('morior invictus') ?? iconByEn.get('temporalis'),
+    focus: iconByEn.get("atziri's disdain") ?? iconByEn.get('soul core of azcapa'),
+    ring: iconByEn.get('dream fragments') ?? iconByEn.get('polcirkeln'),
+    amulet: iconByEn.get('astramentis') ?? iconByEn.get('choir of the storm'),
+  };
+
+  const enrichedItemClasses: CraftingItemClass[] = CRAFTING_ITEM_CLASSES.map((cls) => ({
+    ...cls,
+    iconUrl: classFallbackIcon[cls.id],
+    bases: cls.bases.map((base) => ({
+      ...base,
+      iconUrl:
+        iconByEn.get(base.en.toLowerCase()) ??
+        iconByEn.get(`base-fallback:${base.en.toLowerCase()}`) ??
+        classFallbackIcon[cls.id],
+    })),
+  }));
+
+  const enrichedSpecialMods: CraftingSpecialModifier[] = CRAFTING_SPECIAL_MODIFIERS.map((mod) => ({
+    ...mod,
+    iconUrl: iconByEn.get(mod.en.toLowerCase()),
+  }));
+
+  const entries = Array.from(entriesByKey.values());
+  const supportedLocales: GameLanguageCode[] = ['pt-BR', 'es', 'de', 'fr', 'ru', 'ja', 'en'];
+
+  const dictionary: DictionaryDataset = {
+    game: 'Path of Exile 2',
+    patch: PATCH_VERSION,
+    updatedAt: now,
+    supportedLocales,
+    entries,
+  };
+
+  const crafting: CraftingDataset = {
+    game: 'Path of Exile 2',
+    patch: PATCH_VERSION,
+    updatedAt: now,
+    availableTags: [
+      'Life',
+      'Fire',
+      'Cold',
+      'Lightning',
+      'Chaos',
+      'Caster',
+      'Attack',
+      'Defence',
+      'Speed',
+      'Attributes',
+    ],
+    itemClasses: enrichedItemClasses,
+    modGroups: CRAFTING_MOD_GROUPS,
+    specialModifiers: enrichedSpecialMods,
+  };
+
+  const metaPath = path.join(PUBLIC_DATA_DIR, 'meta.json');
+  let existingMeta: Partial<MetaData> = {};
+  try {
+    existingMeta = JSON.parse(await fs.readFile(metaPath, 'utf-8')) as Partial<MetaData>;
+  } catch {
+    // first run
+  }
+
+  const meta: MetaData = {
+    game: 'Path of Exile 2',
+    patch: PATCH_VERSION,
+    activeLeague: existingMeta.activeLeague ?? 'conquerors-of-wraeclast',
+    availableLeagues: existingMeta.availableLeagues ?? [
+      {
+        id: 'Conquerors of Wraeclast',
+        slug: 'conquerors-of-wraeclast',
+        name: 'Conquerors of Wraeclast',
+        isChallenge: true,
+        isHardcore: false,
+      },
+      {
+        id: 'Standard',
+        slug: 'standard',
+        name: 'Standard',
+        isChallenge: false,
+        isHardcore: false,
+      },
+    ],
+    supportedLocales,
+    gamedataUpdatedAt: now,
+    economyUpdatedAt: existingMeta.economyUpdatedAt ?? now,
+    sources: {
+      leagues: `${POE2SCOUT_API_BASE}/Leagues`,
+      economy: POE2SCOUT_API_BASE,
+      gamedata: 'pathofexile.com/api/trade2/data + poe2scout.com',
+    },
+  };
+
+  // Write dictionary, crafting, meta, and per-language compact locale files
+  await Promise.all([
+    fs.writeFile(
+      path.join(PUBLIC_DATA_DIR, 'dictionary-pt-en.json'),
+      JSON.stringify(dictionary) + '\n',
+      'utf-8'
+    ),
+    fs.writeFile(
+      path.join(PUBLIC_DATA_DIR, 'crafting-mods.json'),
+      JSON.stringify(crafting, null, 2) + '\n',
+      'utf-8'
+    ),
+    fs.writeFile(metaPath, JSON.stringify(meta, null, 2) + '\n', 'utf-8'),
+    ...REGIONAL_HOSTS.map(({ lang }) => {
+      const payload: LocaleMapDataset = {
+        game: 'Path of Exile 2',
+        lang,
+        patch: PATCH_VERSION,
+        updatedAt: now,
+        names: localeMaps[lang],
+      };
+      return fs.writeFile(
+        path.join(LOCALES_DIR, `${lang}.json`),
+        JSON.stringify(payload) + '\n',
+        'utf-8'
+      );
+    }),
+  ]);
+
+  const withIcons = entries.filter((e) => Boolean(e.iconUrl)).length;
+  console.log(
+    `[sync-gamedata] Done: ${entries.length} dictionary entries (${withIcons} with official PoE 2 icons), ${REGIONAL_HOSTS.length} locale files generated.`
+  );
+}
+
+run().catch((err) => {
+  console.error('[sync-gamedata] Fatal error:', err);
+  process.exit(1);
+});

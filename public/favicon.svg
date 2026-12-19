@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#1E1A16"/>
+      <stop offset="100%" stop-color="#0B0B0D"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E7C882"/>
+      <stop offset="50%" stop-color="#C8A45D"/>
+      <stop offset="100%" stop-color="#8A6B32"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="url(#gold)" stroke-width="10" opacity="0.7"/>
+  <polygon points="256,74 402,256 256,438 110,256" fill="none" stroke="url(#gold)" stroke-width="16"/>
+  <polygon points="256,126 356,256 256,386 156,256" fill="#C8A45D" fill-opacity="0.14" stroke="url(#gold)" stroke-width="8"/>
+  <circle cx="256" cy="256" r="44" fill="url(#gold)"/>
+  <circle cx="256" cy="256" r="22" fill="#0B0B0D"/>
+  <text x="256" y="472" text-anchor="middle" font-family="serif" font-weight="bold" font-size="42" fill="#C8A45D" letter-spacing="6">POE 2</text>
+</svg>

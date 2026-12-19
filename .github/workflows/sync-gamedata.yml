@@ -1,0 +1,53 @@
+name: Sync PoE 2 Game Data
+
+on:
+  schedule:
+    # Executa semanalmente às segundas 06:00 UTC (ou manualmente a cada novo patch do PoE 2)
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      patch_override:
+        description: 'Versão opcional do patch do PoE 2 (ex: 1.0.0)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-poe2-gamedata
+  cancel-in-progress: false
+
+jobs:
+  sync-gamedata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch PoE 2 game data (dictionary + crafting mods)
+        run: npm run sync:gamedata
+        env:
+          POE2_PATCH_OVERRIDE: ${{ github.event.inputs.patch_override }}
+          POE2_USER_AGENT: 'PoE2-Console-Companion/1.0 (github-actions)'
+
+      - name: Commit updated game data JSONs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/dictionary-pt-en.json public/data/crafting-mods.json public/data/locales/ public/data/meta.json
+          if git diff --cached --quiet; then
+            echo "No game data changes to commit."
+          else
+            git commit -m "chore(data): sync PoE 2 gamedata & PT-BR/EN dictionary"
+            git push
+          fi

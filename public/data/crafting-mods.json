@@ -1,0 +1,1419 @@
+{
+  "game": "Path of Exile 2",
+  "patch": "1.0.0",
+  "updatedAt": "2026-12-19T01:14:30.488Z",
+  "availableTags": [
+    "Life",
+    "Fire",
+    "Cold",
+    "Lightning",
+    "Chaos",
+    "Caster",
+    "Attack",
+    "Defence",
+    "Speed",
+    "Attributes"
+  ],
+  "itemClasses": [
+    {
+      "id": "wand",
+      "en": "Wand",
+      "pt": "Varinha",
+      "slotGroup": "weapon",
+      "bases": [
+        {
+          "id": "base-attuned-wand",
+          "en": "Attuned Wand",
+          "pt": "Varinha Sintonizada",
+          "dropLevel": 65,
+          "implicitEn": "Grants Skill: Mana Drain",
+          "implicitPt": "Concede Habilidade: Dreno de Mana",
+          "requirements": {
+            "level": 65,
+            "int": 145
+          },
+          "tags": [
+            "wand",
+            "caster"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL0xpZmVzcHJpZyIsInciOjEsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/cbe8c8c6dd/Lifesprig.png"
+        },
+        {
+          "id": "base-siphoning-wand",
+          "en": "Siphoning Wand",
+          "pt": "Varinha de Sifão",
+          "dropLevel": 72,
+          "implicitEn": "Grants Skill: Power Siphon",
+          "implicitPt": "Concede Habilidade: Sifão de Poder",
+          "requirements": {
+            "level": 72,
+            "int": 162
+          },
+          "tags": [
+            "wand",
+            "caster"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL0NvdXJ0bHlEaXNjb3JkIiwidyI6MSwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/761ae3ed19/CourtlyDiscord.png"
+        },
+        {
+          "id": "base-volatile-wand",
+          "en": "Volatile Wand",
+          "pt": "Varinha Volátil",
+          "dropLevel": 68,
+          "implicitEn": "Grants Skill: Volatile Dead",
+          "implicitPt": "Concede Habilidade: Morto Volátil",
+          "requirements": {
+            "level": 68,
+            "int": 152
+          },
+          "tags": [
+            "wand",
+            "caster",
+            "fire"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL0VuZXp1bnNDaGFyZ2UiLCJ3IjoxLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/0c8063f72c/EnezunsCharge.png"
+        }
+      ],
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL0NvdXJ0bHlEaXNjb3JkIiwidyI6MSwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/761ae3ed19/CourtlyDiscord.png"
+    },
+    {
+      "id": "quarterstaff",
+      "en": "Quarterstaff",
+      "pt": "Bordão",
+      "slotGroup": "weapon",
+      "bases": [
+        {
+          "id": "base-expert-gothic-quarterstaff",
+          "en": "Expert Gothic Quarterstaff",
+          "pt": "Bordão Gótico Especialista",
+          "dropLevel": 77,
+          "implicitEn": "11.5% Base Critical Hit Chance",
+          "implicitPt": "11,5% de Chance Base de Acerto Crítico",
+          "requirements": {
+            "level": 77,
+            "dex": 108,
+            "int": 108
+          },
+          "tags": [
+            "quarterstaff",
+            "attack"
+          ]
+        },
+        {
+          "id": "base-expert-long-quarterstaff",
+          "en": "Expert Long Quarterstaff",
+          "pt": "Bordão Longo Especialista",
+          "dropLevel": 72,
+          "implicitEn": "10.0% Base Critical Hit Chance • +2 Melee Reach",
+          "implicitPt": "10,0% Crítico Base • +2 Alcance Corpo a Corpo",
+          "requirements": {
+            "level": 72,
+            "dex": 99,
+            "int": 99
+          },
+          "tags": [
+            "quarterstaff",
+            "attack"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bow",
+      "en": "Bow",
+      "pt": "Arco",
+      "slotGroup": "weapon",
+      "bases": [
+        {
+          "id": "base-expert-dualstring-bow",
+          "en": "Expert Dualstring Bow",
+          "pt": "Arco de Corda Dupla Especialista",
+          "dropLevel": 78,
+          "implicitEn": "Bow Attacks fire an additional Arrow",
+          "implicitPt": "Ataques com Arco disparam 1 Flecha adicional",
+          "requirements": {
+            "level": 78,
+            "dex": 212
+          },
+          "tags": [
+            "bow",
+            "attack"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crossbow",
+      "en": "Crossbow",
+      "pt": "Besta",
+      "slotGroup": "weapon",
+      "bases": [
+        {
+          "id": "base-expert-dyad-crossbow",
+          "en": "Expert Dyad Crossbow",
+          "pt": "Besta Díade Especialista",
+          "dropLevel": 75,
+          "implicitEn": "Loads an additional bolt",
+          "implicitPt": "Carrega 1 virote adicional",
+          "requirements": {
+            "level": 75,
+            "str": 104,
+            "dex": 104
+          },
+          "tags": [
+            "crossbow",
+            "attack"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cfeb426ee0/EnhanceRune.png"
+        }
+      ],
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cfeb426ee0/EnhanceRune.png"
+    },
+    {
+      "id": "body_armour",
+      "en": "Body Armour",
+      "pt": "Armadura Peitoral",
+      "slotGroup": "armour",
+      "bases": [
+        {
+          "id": "base-expert-hexers-robe",
+          "en": "Expert Hexer's Robe",
+          "pt": "Manto do Feiticeiro Especialista",
+          "dropLevel": 75,
+          "implicitEn": "Pure Energy Shield Base (216 Base ES)",
+          "implicitPt": "Base pura de Escudo de Energia (216 ES Base)",
+          "requirements": {
+            "level": 75,
+            "int": 178
+          },
+          "tags": [
+            "body_armour",
+            "defence"
+          ]
+        },
+        {
+          "id": "base-expert-waxed-jacket",
+          "en": "Expert Waxed Jacket",
+          "pt": "Jaqueta Encerada Especialista",
+          "dropLevel": 75,
+          "implicitEn": "Hybrid Evasion / Energy Shield Base",
+          "implicitPt": "Base híbrida Evasão / Escudo de Energia",
+          "requirements": {
+            "level": 75,
+            "dex": 94,
+            "int": 94
+          },
+          "tags": [
+            "body_armour",
+            "defence"
+          ]
+        },
+        {
+          "id": "base-expert-vaal-cuirass",
+          "en": "Expert Vaal Cuirass",
+          "pt": "Couraça Vaal Especialista",
+          "dropLevel": 77,
+          "implicitEn": "Pure Armour Base (532 Base Armour)",
+          "implicitPt": "Base pura de Armadura (532 Armadura Base)",
+          "requirements": {
+            "level": 77,
+            "str": 184
+          },
+          "tags": [
+            "body_armour",
+            "defence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "en": "Focus",
+      "pt": "Foco",
+      "slotGroup": "armour",
+      "bases": [
+        {
+          "id": "base-expert-plumed-focus",
+          "en": "Expert Plumed Focus",
+          "pt": "Foco Emplumado Especialista",
+          "dropLevel": 76,
+          "implicitEn": "High Energy Shield Off-hand (95 Base ES)",
+          "implicitPt": "Mão secundária de alto Escudo de Energia (95 ES Base)",
+          "requirements": {
+            "level": 76,
+            "int": 168
+          },
+          "tags": [
+            "focus",
+            "caster",
+            "defence"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVdlYWx0aFJhcml0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6a69033a04/GreaterSoulCoreWealthRarity.png"
+        }
+      ],
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVdlYWx0aFJhcml0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6a69033a04/GreaterSoulCoreWealthRarity.png"
+    },
+    {
+      "id": "ring",
+      "en": "Ring",
+      "pt": "Anel",
+      "slotGroup": "jewellery",
+      "bases": [
+        {
+          "id": "base-breach-ring",
+          "en": "Breach Ring",
+          "pt": "Anel da Fenda",
+          "dropLevel": 65,
+          "implicitEn": "Maximum Quality is 50%",
+          "implicitPt": "Qualidade Máxima de Catalisadores é 50%",
+          "requirements": {
+            "level": 65
+          },
+          "tags": [
+            "ring"
+          ]
+        },
+        {
+          "id": "base-amethyst-ring",
+          "en": "Amethyst Ring",
+          "pt": "Anel de Ametista",
+          "dropLevel": 36,
+          "implicitEn": "+(7–13)% to Chaos Resistance",
+          "implicitPt": "+(7–13)% de Resistência a Caos",
+          "requirements": {
+            "level": 36
+          },
+          "tags": [
+            "ring",
+            "chaos"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9PcmlnaW5hbFNpbiIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b911400c32/OriginalSin.png"
+        }
+      ]
+    },
+    {
+      "id": "amulet",
+      "en": "Amulet",
+      "pt": "Amuleto",
+      "slotGroup": "jewellery",
+      "bases": [
+        {
+          "id": "base-stellar-amulet",
+          "en": "Stellar Amulet",
+          "pt": "Amuleto Estelar",
+          "dropLevel": 50,
+          "implicitEn": "+(5–7) to all Attributes",
+          "implicitPt": "+(5–7) para Todos os Atributos",
+          "requirements": {
+            "level": 50
+          },
+          "tags": [
+            "amulet",
+            "attributes"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0FzdHJhbWVudGlzIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/541d1c98f9/Astramentis.png"
+        },
+        {
+          "id": "base-solar-amulet",
+          "en": "Solar Amulet",
+          "pt": "Amuleto Solar",
+          "dropLevel": 55,
+          "implicitEn": "+(10–15) to Spirit",
+          "implicitPt": "+(10–15) de Espírito",
+          "requirements": {
+            "level": 55
+          },
+          "tags": [
+            "amulet"
+          ],
+          "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0NoYWluc09mQWRoZXJlbmNlIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/643b0dc269/ChainsOfAdherence.png"
+        }
+      ]
+    }
+  ],
+  "modGroups": [
+    {
+      "id": "mod-flat-life",
+      "modGroup": "IncreasedLife",
+      "slot": "prefix",
+      "labelEn": "+# to Maximum Life",
+      "labelPt": "+# de Vida Máxima",
+      "tags": [
+        "Life"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "ring",
+        "amulet",
+        "focus"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Rapturous",
+          "namePt": "Arrebatador",
+          "minIlvl": 82,
+          "weight": 600,
+          "statEn": "+(160–179) to Maximum Life",
+          "statPt": "+(160–179) de Vida Máxima"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Vigorous",
+          "namePt": "Vigoroso",
+          "minIlvl": 73,
+          "weight": 900,
+          "statEn": "+(135–159) to Maximum Life",
+          "statPt": "+(135–159) de Vida Máxima"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Fecund",
+          "namePt": "Fecundo",
+          "minIlvl": 64,
+          "weight": 1000,
+          "statEn": "+(110–134) to Maximum Life",
+          "statPt": "+(110–134) de Vida Máxima"
+        },
+        {
+          "tier": 4,
+          "nameEn": "Athlete",
+          "namePt": "Atleta",
+          "minIlvl": 44,
+          "weight": 1000,
+          "statEn": "+(85–109) to Maximum Life",
+          "statPt": "+(85–109) de Vida Máxima"
+        },
+        {
+          "tier": 5,
+          "nameEn": "Virile",
+          "namePt": "Viril",
+          "minIlvl": 24,
+          "weight": 1000,
+          "statEn": "+(60–84) to Maximum Life",
+          "statPt": "+(60–84) de Vida Máxima"
+        }
+      ]
+    },
+    {
+      "id": "mod-flat-mana",
+      "modGroup": "IncreasedMana",
+      "slot": "prefix",
+      "labelEn": "+# to Maximum Mana",
+      "labelPt": "+# de Mana Máxima",
+      "tags": [
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand",
+        "ring",
+        "amulet",
+        "focus",
+        "body_armour"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Ultramarine",
+          "namePt": "Ultramarino",
+          "minIlvl": 81,
+          "weight": 650,
+          "statEn": "+(150–179) to Maximum Mana",
+          "statPt": "+(150–179) de Mana Máxima"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Zaffre",
+          "namePt": "Safira Profunda",
+          "minIlvl": 70,
+          "weight": 900,
+          "statEn": "+(120–149) to Maximum Mana",
+          "statPt": "+(120–149) de Mana Máxima"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Gentian",
+          "namePt": "Genciana",
+          "minIlvl": 56,
+          "weight": 1000,
+          "statEn": "+(90–119) to Maximum Mana",
+          "statPt": "+(90–119) de Mana Máxima"
+        },
+        {
+          "tier": 4,
+          "nameEn": "Cobalt",
+          "namePt": "Cobalto",
+          "minIlvl": 35,
+          "weight": 1000,
+          "statEn": "+(60–89) to Maximum Mana",
+          "statPt": "+(60–89) de Mana Máxima"
+        }
+      ]
+    },
+    {
+      "id": "mod-spell-damage",
+      "modGroup": "SpellDamage",
+      "slot": "prefix",
+      "labelEn": "#% increased Spell Damage",
+      "labelPt": "#% de Dano Mágico aumentado",
+      "tags": [
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand",
+        "focus"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Runic",
+          "namePt": "Rúnico",
+          "minIlvl": 82,
+          "weight": 300,
+          "statEn": "(95–109)% increased Spell Damage",
+          "statPt": "(95–109)% de Dano Mágico aumentado"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Glyphic",
+          "namePt": "Glífico",
+          "minIlvl": 74,
+          "weight": 550,
+          "statEn": "(80–94)% increased Spell Damage",
+          "statPt": "(80–94)% de Dano Mágico aumentado"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Incanter",
+          "namePt": "Encantador",
+          "minIlvl": 64,
+          "weight": 800,
+          "statEn": "(65–79)% increased Spell Damage",
+          "statPt": "(65–79)% de Dano Mágico aumentado"
+        },
+        {
+          "tier": 4,
+          "nameEn": "Occultist",
+          "namePt": "Ocultista",
+          "minIlvl": 46,
+          "weight": 1000,
+          "statEn": "(45–64)% increased Spell Damage",
+          "statPt": "(45–64)% de Dano Mágico aumentado"
+        }
+      ]
+    },
+    {
+      "id": "mod-lightning-damage-pct",
+      "modGroup": "LightningDamagePct",
+      "slot": "prefix",
+      "labelEn": "#% increased Lightning Damage",
+      "labelPt": "#% de Dano de Raio aumentado",
+      "tags": [
+        "Lightning",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand",
+        "focus",
+        "ring"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Stormlord",
+          "namePt": "Senhor da Tempestade",
+          "minIlvl": 80,
+          "weight": 400,
+          "statEn": "(85–99)% increased Lightning Damage",
+          "statPt": "(85–99)% de Dano de Raio aumentado"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Electrifying",
+          "namePt": "Eletrizante",
+          "minIlvl": 68,
+          "weight": 700,
+          "statEn": "(65–84)% increased Lightning Damage",
+          "statPt": "(65–84)% de Dano de Raio aumentado"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Discharging",
+          "namePt": "Descarga",
+          "minIlvl": 50,
+          "weight": 900,
+          "statEn": "(45–64)% increased Lightning Damage",
+          "statPt": "(45–64)% de Dano de Raio aumentado"
+        }
+      ]
+    },
+    {
+      "id": "mod-gain-extra-lightning",
+      "modGroup": "GainExtraLightning",
+      "slot": "prefix",
+      "labelEn": "Gain #% of Damage as Extra Lightning Damage",
+      "labelPt": "Ganha #% do Dano como Dano de Raio Extra",
+      "tags": [
+        "Lightning",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Fulminating",
+          "namePt": "Fulminante",
+          "minIlvl": 81,
+          "weight": 350,
+          "statEn": "Gain (26–32)% of Damage as Extra Lightning Damage",
+          "statPt": "Ganha (26–32)% do Dano como Dano de Raio Extra"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Crackling",
+          "namePt": "Crepitante",
+          "minIlvl": 66,
+          "weight": 650,
+          "statEn": "Gain (18–25)% of Damage as Extra Lightning Damage",
+          "statPt": "Ganha (18–25)% do Dano como Dano de Raio Extra"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Sparking",
+          "namePt": "Faiscante",
+          "minIlvl": 42,
+          "weight": 850,
+          "statEn": "Gain (10–17)% of Damage as Extra Lightning Damage",
+          "statPt": "Ganha (10–17)% do Dano como Dano de Raio Extra"
+        }
+      ]
+    },
+    {
+      "id": "mod-local-phys-pct",
+      "modGroup": "LocalPhysicalDamagePercent",
+      "slot": "prefix",
+      "labelEn": "#% increased Physical Damage",
+      "labelPt": "#% de Dano Físico aumentado",
+      "tags": [
+        "Attack"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Merciless",
+          "namePt": "Impiedoso",
+          "minIlvl": 83,
+          "weight": 150,
+          "statEn": "(170–179)% increased Physical Damage",
+          "statPt": "(170–179)% de Dano Físico aumentado"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Tyrannical",
+          "namePt": "Tirânico",
+          "minIlvl": 73,
+          "weight": 350,
+          "statEn": "(155–169)% increased Physical Damage",
+          "statPt": "(155–169)% de Dano Físico aumentado"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Cruel",
+          "namePt": "Cruel",
+          "minIlvl": 60,
+          "weight": 650,
+          "statEn": "(135–154)% increased Physical Damage",
+          "statPt": "(135–154)% de Dano Físico aumentado"
+        },
+        {
+          "tier": 4,
+          "nameEn": "Bloodthirsty",
+          "namePt": "Sanguinário",
+          "minIlvl": 46,
+          "weight": 900,
+          "statEn": "(110–134)% increased Physical Damage",
+          "statPt": "(110–134)% de Dano Físico aumentado"
+        }
+      ]
+    },
+    {
+      "id": "mod-added-flat-lightning-attack",
+      "modGroup": "AddedLightningDamageAttack",
+      "slot": "prefix",
+      "labelEn": "Adds # to # Lightning Damage to Attacks",
+      "labelPt": "Adiciona # a # de Dano de Raio a Ataques",
+      "tags": [
+        "Attack",
+        "Lightning"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow",
+        "ring"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Vapourising",
+          "namePt": "Vaporizador",
+          "minIlvl": 82,
+          "weight": 400,
+          "statEn": "Adds (12–21) to (185–245) Lightning Damage",
+          "statPt": "Adiciona (12–21) a (185–245) de Dano de Raio"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Electrocuting",
+          "namePt": "Eletrocutante",
+          "minIlvl": 70,
+          "weight": 700,
+          "statEn": "Adds (8–15) to (135–179) Lightning Damage",
+          "statPt": "Adiciona (8–15) a (135–179) de Dano de Raio"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Arcing",
+          "namePt": "Arco Voltaico",
+          "minIlvl": 52,
+          "weight": 950,
+          "statEn": "Adds (5–11) to (85–125) Lightning Damage",
+          "statPt": "Adiciona (5–11) a (85–125) de Dano de Raio"
+        }
+      ]
+    },
+    {
+      "id": "mod-added-flat-cold-attack",
+      "modGroup": "AddedColdDamageAttack",
+      "slot": "prefix",
+      "labelEn": "Adds # to # Cold Damage to Attacks",
+      "labelPt": "Adiciona # a # de Dano de Frio a Ataques",
+      "tags": [
+        "Attack",
+        "Cold"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow",
+        "ring"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Polar",
+          "namePt": "Polar",
+          "minIlvl": 82,
+          "weight": 400,
+          "statEn": "Adds (68–92) to (132–168) Cold Damage",
+          "statPt": "Adiciona (68–92) a (132–168) de Dano de Frio"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Entombing",
+          "namePt": "Sepultador",
+          "minIlvl": 70,
+          "weight": 700,
+          "statEn": "Adds (48–66) to (96–124) Cold Damage",
+          "statPt": "Adiciona (48–66) a (96–124) de Dano de Frio"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Glaciated",
+          "namePt": "Glaciado",
+          "minIlvl": 52,
+          "weight": 950,
+          "statEn": "Adds (30–45) to (62–88) Cold Damage",
+          "statPt": "Adiciona (30–45) a (62–88) de Dano de Frio"
+        }
+      ]
+    },
+    {
+      "id": "mod-added-flat-fire-attack",
+      "modGroup": "AddedFireDamageAttack",
+      "slot": "prefix",
+      "labelEn": "Adds # to # Fire Damage to Attacks",
+      "labelPt": "Adiciona # a # de Dano de Fogo a Ataques",
+      "tags": [
+        "Attack",
+        "Fire"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow",
+        "ring"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Flaring",
+          "namePt": "Chamejante",
+          "minIlvl": 82,
+          "weight": 400,
+          "statEn": "Adds (75–102) to (148–186) Fire Damage",
+          "statPt": "Adiciona (75–102) a (148–186) de Dano de Fogo"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Carbonising",
+          "namePt": "Carbonizante",
+          "minIlvl": 70,
+          "weight": 700,
+          "statEn": "Adds (54–72) to (108–138) Fire Damage",
+          "statPt": "Adiciona (54–72) a (108–138) de Dano de Fogo"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Cremating",
+          "namePt": "Crematório",
+          "minIlvl": 52,
+          "weight": 950,
+          "statEn": "Adds (34–50) to (70–98) Fire Damage",
+          "statPt": "Adiciona (34–50) a (70–98) de Dano de Fogo"
+        }
+      ]
+    },
+    {
+      "id": "mod-local-es-pct",
+      "modGroup": "LocalEnergyShieldPercent",
+      "slot": "prefix",
+      "labelEn": "#% increased Energy Shield",
+      "labelPt": "#% de Escudo de Energia aumentado",
+      "tags": [
+        "Defence"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "focus"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Unassailable",
+          "namePt": "Inexpugnável",
+          "minIlvl": 82,
+          "weight": 450,
+          "statEn": "(101–110)% increased Energy Shield",
+          "statPt": "(101–110)% de Escudo de Energia aumentado"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Indomitable",
+          "namePt": "Indomável",
+          "minIlvl": 72,
+          "weight": 750,
+          "statEn": "(83–100)% increased Energy Shield",
+          "statPt": "(83–100)% de Escudo de Energia aumentado"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Dauntless",
+          "namePt": "Destemido",
+          "minIlvl": 58,
+          "weight": 950,
+          "statEn": "(68–82)% increased Energy Shield",
+          "statPt": "(68–82)% de Escudo de Energia aumentado"
+        }
+      ]
+    },
+    {
+      "id": "mod-spirit",
+      "modGroup": "IncreasedSpirit",
+      "slot": "prefix",
+      "labelEn": "+# to Spirit",
+      "labelPt": "+# de Espírito",
+      "tags": [
+        "Defence",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "Transcendent",
+          "namePt": "Transcendente",
+          "minIlvl": 81,
+          "weight": 300,
+          "statEn": "+(46–55) to Spirit",
+          "statPt": "+(46–55) de Espírito"
+        },
+        {
+          "tier": 2,
+          "nameEn": "Celestial",
+          "namePt": "Celestial",
+          "minIlvl": 68,
+          "weight": 600,
+          "statEn": "+(35–45) to Spirit",
+          "statPt": "+(35–45) de Espírito"
+        },
+        {
+          "tier": 3,
+          "nameEn": "Ethereal",
+          "namePt": "Etéreo",
+          "minIlvl": 48,
+          "weight": 850,
+          "statEn": "+(22–34) to Spirit",
+          "statPt": "+(22–34) de Espírito"
+        }
+      ]
+    },
+    {
+      "id": "mod-plus-lightning-spells",
+      "modGroup": "GemLevelLightningSpell",
+      "slot": "suffix",
+      "labelEn": "+# to Level of all Lightning Spell Skills",
+      "labelPt": "+# ao Nível de todas as Magias de Raio",
+      "tags": [
+        "Lightning",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand",
+        "focus",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of the Tempest",
+          "namePt": "da Tempestade",
+          "minIlvl": 81,
+          "weight": 180,
+          "statEn": "+5 to Level of all Lightning Spell Skills",
+          "statPt": "+5 ao Nível de todas as Magias de Raio"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Storm",
+          "namePt": "da Tormenta",
+          "minIlvl": 72,
+          "weight": 350,
+          "statEn": "+4 to Level of all Lightning Spell Skills",
+          "statPt": "+4 ao Nível de todas as Magias de Raio"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of Lightning",
+          "namePt": "do Raio",
+          "minIlvl": 55,
+          "weight": 600,
+          "statEn": "+3 to Level of all Lightning Spell Skills",
+          "statPt": "+3 ao Nível de todas as Magias de Raio"
+        },
+        {
+          "tier": 4,
+          "nameEn": "of Sparks",
+          "namePt": "das Centelhas",
+          "minIlvl": 30,
+          "weight": 800,
+          "statEn": "+2 to Level of all Lightning Spell Skills",
+          "statPt": "+2 ao Nível de todas as Magias de Raio"
+        }
+      ]
+    },
+    {
+      "id": "mod-cast-speed",
+      "modGroup": "CastSpeed",
+      "slot": "suffix",
+      "labelEn": "#% increased Cast Speed",
+      "labelPt": "#% de Velocidade de Conjuração aumentada",
+      "tags": [
+        "Caster",
+        "Speed"
+      ],
+      "applicableClasses": [
+        "wand",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Nimbleness",
+          "namePt": "da Agilidade",
+          "minIlvl": 80,
+          "weight": 450,
+          "statEn": "(26–30)% increased Cast Speed",
+          "statPt": "(26–30)% de Velocidade de Conjuração"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of Legerdemain",
+          "namePt": "da Destreza Mágica",
+          "minIlvl": 66,
+          "weight": 750,
+          "statEn": "(20–25)% increased Cast Speed",
+          "statPt": "(20–25)% de Velocidade de Conjuração"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of Mastery",
+          "namePt": "da Maestria",
+          "minIlvl": 45,
+          "weight": 950,
+          "statEn": "(14–19)% increased Cast Speed",
+          "statPt": "(14–19)% de Velocidade de Conjuração"
+        }
+      ]
+    },
+    {
+      "id": "mod-attack-speed",
+      "modGroup": "AttackSpeed",
+      "slot": "suffix",
+      "labelEn": "#% increased Attack Speed",
+      "labelPt": "#% de Velocidade de Ataque aumentada",
+      "tags": [
+        "Attack",
+        "Speed"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow",
+        "ring"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Celebration",
+          "namePt": "da Celebração",
+          "minIlvl": 82,
+          "weight": 400,
+          "statEn": "(23–25)% increased Attack Speed",
+          "statPt": "(23–25)% de Velocidade de Ataque"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of Infamy",
+          "namePt": "da Infâmia",
+          "minIlvl": 70,
+          "weight": 700,
+          "statEn": "(18–22)% increased Attack Speed",
+          "statPt": "(18–22)% de Velocidade de Ataque"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of Fame",
+          "namePt": "da Fama",
+          "minIlvl": 52,
+          "weight": 900,
+          "statEn": "(13–17)% increased Attack Speed",
+          "statPt": "(13–17)% de Velocidade de Ataque"
+        }
+      ]
+    },
+    {
+      "id": "mod-crit-chance",
+      "modGroup": "CriticalStrikeChance",
+      "slot": "suffix",
+      "labelEn": "+#% to Critical Hit Chance",
+      "labelPt": "+#% de Chance de Acerto Crítico",
+      "tags": [
+        "Attack",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "quarterstaff",
+        "bow",
+        "crossbow",
+        "wand",
+        "focus",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Incision",
+          "namePt": "da Incisão",
+          "minIlvl": 81,
+          "weight": 450,
+          "statEn": "+(4.2–5.0)% to Critical Hit Chance",
+          "statPt": "+(4,2–5,0)% de Chance de Crítico"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of Penetrating",
+          "namePt": "da Penetração",
+          "minIlvl": 68,
+          "weight": 750,
+          "statEn": "+(3.2–4.1)% to Critical Hit Chance",
+          "statPt": "+(3,2–4,1)% de Chance de Crítico"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of Rupturing",
+          "namePt": "da Ruptura",
+          "minIlvl": 48,
+          "weight": 950,
+          "statEn": "+(2.0–3.1)% to Critical Hit Chance",
+          "statPt": "+(2,0–3,1)% de Chance de Crítico"
+        }
+      ]
+    },
+    {
+      "id": "mod-fire-res",
+      "modGroup": "FireResistance",
+      "slot": "suffix",
+      "labelEn": "+#% to Fire Resistance",
+      "labelPt": "+#% de Resistência a Fogo",
+      "tags": [
+        "Fire",
+        "Defence"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Tzteosh",
+          "namePt": "de Tzteosh",
+          "minIlvl": 82,
+          "weight": 650,
+          "statEn": "+(41–45)% to Fire Resistance",
+          "statPt": "+(41–45)% de Resistência a Fogo"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Magma",
+          "namePt": "do Magma",
+          "minIlvl": 72,
+          "weight": 900,
+          "statEn": "+(36–40)% to Fire Resistance",
+          "statPt": "+(36–40)% de Resistência a Fogo"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of the Volcano",
+          "namePt": "do Vulcão",
+          "minIlvl": 56,
+          "weight": 1000,
+          "statEn": "+(30–35)% to Fire Resistance",
+          "statPt": "+(30–35)% de Resistência a Fogo"
+        }
+      ]
+    },
+    {
+      "id": "mod-cold-res",
+      "modGroup": "ColdResistance",
+      "slot": "suffix",
+      "labelEn": "+#% to Cold Resistance",
+      "labelPt": "+#% de Resistência a Frio",
+      "tags": [
+        "Cold",
+        "Defence"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Haast",
+          "namePt": "de Haast",
+          "minIlvl": 82,
+          "weight": 650,
+          "statEn": "+(41–45)% to Cold Resistance",
+          "statPt": "+(41–45)% de Resistência a Frio"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Ice",
+          "namePt": "do Gelo",
+          "minIlvl": 72,
+          "weight": 900,
+          "statEn": "+(36–40)% to Cold Resistance",
+          "statPt": "+(36–40)% de Resistência a Frio"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of the Polar Bear",
+          "namePt": "do Urso Polar",
+          "minIlvl": 56,
+          "weight": 1000,
+          "statEn": "+(30–35)% to Cold Resistance",
+          "statPt": "+(30–35)% de Resistência a Frio"
+        }
+      ]
+    },
+    {
+      "id": "mod-lightning-res",
+      "modGroup": "LightningResistance",
+      "slot": "suffix",
+      "labelEn": "+#% to Lightning Resistance",
+      "labelPt": "+#% de Resistência a Raio",
+      "tags": [
+        "Lightning",
+        "Defence"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Ephij",
+          "namePt": "de Ephij",
+          "minIlvl": 82,
+          "weight": 650,
+          "statEn": "+(41–45)% to Lightning Resistance",
+          "statPt": "+(41–45)% de Resistência a Raio"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Lightning",
+          "namePt": "do Relâmpago",
+          "minIlvl": 72,
+          "weight": 900,
+          "statEn": "+(36–40)% to Lightning Resistance",
+          "statPt": "+(36–40)% de Resistência a Raio"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of the Maelstrom",
+          "namePt": "do Turbilhão",
+          "minIlvl": 56,
+          "weight": 1000,
+          "statEn": "+(30–35)% to Lightning Resistance",
+          "statPt": "+(30–35)% de Resistência a Raio"
+        }
+      ]
+    },
+    {
+      "id": "mod-chaos-res",
+      "modGroup": "ChaosResistance",
+      "slot": "suffix",
+      "labelEn": "+#% to Chaos Resistance",
+      "labelPt": "+#% de Resistência a Caos",
+      "tags": [
+        "Chaos",
+        "Defence"
+      ],
+      "applicableClasses": [
+        "body_armour",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of Bameth",
+          "namePt": "de Bameth",
+          "minIlvl": 81,
+          "weight": 300,
+          "statEn": "+(23–27)% to Chaos Resistance",
+          "statPt": "+(23–27)% de Resistência a Caos"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of Exile",
+          "namePt": "do Exílio",
+          "minIlvl": 65,
+          "weight": 500,
+          "statEn": "+(17–22)% to Chaos Resistance",
+          "statPt": "+(17–22)% de Resistência a Caos"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of Expulsion",
+          "namePt": "da Expulsão",
+          "minIlvl": 44,
+          "weight": 650,
+          "statEn": "+(11–16)% to Chaos Resistance",
+          "statPt": "+(11–16)% de Resistência a Caos"
+        }
+      ]
+    },
+    {
+      "id": "mod-all-attributes",
+      "modGroup": "AllAttributes",
+      "slot": "suffix",
+      "labelEn": "+# to all Attributes",
+      "labelPt": "+# para Todos os Atributos",
+      "tags": [
+        "Attributes"
+      ],
+      "applicableClasses": [
+        "ring",
+        "amulet",
+        "body_armour"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of the Universe",
+          "namePt": "do Universo",
+          "minIlvl": 82,
+          "weight": 350,
+          "statEn": "+(16–20) to all Attributes",
+          "statPt": "+(16–20) para Todos os Atributos"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Heavens",
+          "namePt": "dos Céus",
+          "minIlvl": 68,
+          "weight": 650,
+          "statEn": "+(12–15) to all Attributes",
+          "statPt": "+(12–15) para Todos os Atributos"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of the Comet",
+          "namePt": "do Cometa",
+          "minIlvl": 48,
+          "weight": 900,
+          "statEn": "+(8–11) to all Attributes",
+          "statPt": "+(8–11) para Todos os Atributos"
+        }
+      ]
+    },
+    {
+      "id": "mod-intelligence",
+      "modGroup": "Intelligence",
+      "slot": "suffix",
+      "labelEn": "+# to Intelligence",
+      "labelPt": "+# de Inteligência",
+      "tags": [
+        "Attributes",
+        "Caster"
+      ],
+      "applicableClasses": [
+        "wand",
+        "focus",
+        "ring",
+        "amulet",
+        "body_armour"
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "nameEn": "of the Genius",
+          "namePt": "do Gênio",
+          "minIlvl": 82,
+          "weight": 600,
+          "statEn": "+(28–33) to Intelligence",
+          "statPt": "+(28–33) de Inteligência"
+        },
+        {
+          "tier": 2,
+          "nameEn": "of the Virtuoso",
+          "namePt": "do Virtuoso",
+          "minIlvl": 70,
+          "weight": 850,
+          "statEn": "+(22–27) to Intelligence",
+          "statPt": "+(22–27) de Inteligência"
+        },
+        {
+          "tier": 3,
+          "nameEn": "of the Savant",
+          "namePt": "do Sábio",
+          "minIlvl": 52,
+          "weight": 1000,
+          "statEn": "+(16–21) to Intelligence",
+          "statPt": "+(16–21) de Inteligência"
+        }
+      ]
+    }
+  ],
+  "specialModifiers": [
+    {
+      "id": "sim-omen-sinistral-exalt",
+      "kind": "omen",
+      "en": "Omen of Sinistral Exaltation",
+      "pt": "Presságio da Exaltação Sinistral",
+      "descriptionEn": "Restricts the next Exalted Orb pool to Prefixes only.",
+      "effect": {
+        "restrictSlot": "prefix"
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6d316b47ee/VoodooOmens2Yellow.png"
+    },
+    {
+      "id": "sim-omen-dextral-exalt",
+      "kind": "omen",
+      "en": "Omen of Dextral Exaltation",
+      "pt": "Presságio da Exaltação Dextral",
+      "descriptionEn": "Restricts the next Exalted Orb pool to Suffixes only.",
+      "effect": {
+        "restrictSlot": "suffix"
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed7cf06fa4/VoodooOmens3Yellow.png"
+    },
+    {
+      "id": "sim-omen-greater-exalt",
+      "kind": "omen",
+      "en": "Omen of Greater Exaltation",
+      "pt": "Presságio da Exaltação Maior",
+      "descriptionEn": "Adds 2 modifiers in a single Exalted Orb (doubles chance of hitting at least 1 target).",
+      "effect": {
+        "doubleRoll": true
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/22d9b6478d/VoodooOmens1Yellow.png"
+    },
+    {
+      "id": "sim-ess-sorcery",
+      "kind": "essence",
+      "en": "Greater Essence of Sorcery",
+      "pt": "Essência Maior da Feitiçaria",
+      "descriptionEn": "Guarantees a Caster-tagged modifier from the available pool.",
+      "effect": {
+        "forceTag": "Caster"
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2FzdGVyRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/14b7e4c8ef/GreaterCasterEssence.png"
+    },
+    {
+      "id": "sim-ess-electricity",
+      "kind": "essence",
+      "en": "Greater Essence of Electricity",
+      "pt": "Essência Maior da Eletricidade",
+      "descriptionEn": "Guarantees a Lightning-tagged modifier from the available pool.",
+      "effect": {
+        "forceTag": "Lightning"
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTGlnaHRuaW5nRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c6df464bb9/GreaterLightningEssence.png"
+    },
+    {
+      "id": "sim-ess-haste",
+      "kind": "essence",
+      "en": "Greater Essence of Haste",
+      "pt": "Essência Maior da Rapidez",
+      "descriptionEn": "Guarantees a Speed-tagged modifier from the available pool.",
+      "effect": {
+        "forceTag": "Speed"
+      },
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyU3BlZWRFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5a72f95c24/GreaterSpeedEssence.png"
+    },
+    {
+      "id": "sim-ess-body",
+      "kind": "essence",
+      "en": "Greater Essence of Body",
+      "pt": "Essência Maior do Corpo",
+      "descriptionEn": "Guarantees a Life-tagged modifier from the available pool.",
+      "effect": {
+        "forceTag": "Life"
+      }
+    }
+  ]
+}

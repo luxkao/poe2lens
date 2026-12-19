@@ -1,0 +1,505 @@
+import {
+  BellRing,
+  ExternalLink,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { GameItemIcon } from '../../components/GameItemIcon';
+import { Sparkline } from '../../components/Sparkline';
+import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
+import type {
+  EconomyCategory,
+  EconomyItem,
+  GameLanguageCode,
+  LeagueEconomyData,
+  WatchlistItem,
+} from '../../types/poe2';
+import {
+  ECONOMY_CATEGORY_LABELS_EN,
+  formatExalted,
+  formatPriceSmart,
+  getRarityColorClass,
+} from '../../utils/formatters';
+
+interface MarketTabProps {
+  economy: LeagueEconomyData | null;
+  leagueName: string;
+  gameLang: GameLanguageCode;
+  localizedNames: Record<string, string>;
+  watchlist: WatchlistItem[];
+  highlightedItemId?: string | null;
+  onToggleWatchlist: (item: EconomyItem) => void;
+  onUpdateWatchlistTarget: (itemId: string, targetPriceExalted?: number) => void;
+  onAddToPlanner: (item: EconomyItem) => void;
+}
+
+const MARKET_CATEGORIES: Array<{ id: EconomyCategory | 'all'; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'currency', label: 'Currency' },
+  { id: 'omen', label: 'Omens' },
+  { id: 'rune', label: 'Runes' },
+  { id: 'unique', label: 'Uniques' },
+  { id: 'uncut_gem', label: 'Uncut Gems' },
+];
+
+const FEATURED_CURRENCY_IDS = [
+  'curr-divine-orb',
+  'curr-chaos-orb',
+  'curr-perfect-jewellers-orb',
+  'omen-whittling',
+];
+
+export function MarketTab({
+  economy,
+  leagueName,
+  gameLang,
+  localizedNames,
+  watchlist,
+  highlightedItemId,
+  onToggleWatchlist,
+  onUpdateWatchlistTarget,
+  onAddToPlanner,
+}: MarketTabProps) {
+  const [category, setCategory] = useState<EconomyCategory | 'all'>('all');
+  const [filterText, setFilterText] = useState('');
+  const [editingTargetId, setEditingTargetId] = useState<string | null>(null);
+  const [targetDraft, setTargetDraft] = useState('');
+
+  const itemsById = useMemo(() => {
+    const map = new Map<string, EconomyItem>();
+    for (const item of economy?.items ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [economy]);
+
+  const featuredCards = useMemo(() => {
+    return FEATURED_CURRENCY_IDS.map((id) => itemsById.get(id)).filter(
+      (item): item is EconomyItem => Boolean(item)
+    );
+  }, [itemsById]);
+
+  const getLocalizedSubtitle = (
+    dictionaryId: string | undefined,
+    ptFallback: string,
+    enName: string
+  ): string | null => {
+    if (gameLang === 'en') return null;
+    const loc =
+      (dictionaryId ? localizedNames[dictionaryId] : undefined) ??
+      (gameLang === 'pt-BR' ? ptFallback : undefined);
+    if (!loc || loc.toLowerCase() === enName.toLowerCase()) return null;
+    return loc;
+  };
+
+  const filteredItems = useMemo(() => {
+    if (!economy) return [];
+    const q = filterText.trim().toLowerCase();
+    return economy.items.filter((item) => {
+      if (category !== 'all' && item.category !== category) return false;
+      if (!q) return true;
+      const loc =
+        (item.dictionaryId ? localizedNames[item.dictionaryId] : undefined) ?? item.pt;
+      return (
+        item.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q)
+      );
+    });
+  }, [economy, category, filterText, localizedNames]);
+
+  const watchlistIds = useMemo(() => new Set(watchlist.map((w) => w.itemId)), [watchlist]);
+
+  if (!economy) {
+    return (
+      <div className="poe-card rounded-xl p-6 text-center text-sm text-[#9E9587]">
+        Loading {leagueName} economy...
+      </div>
+    );
+  }
+
+  const divineRate = economy.rates.divineInExalted;
+  const divineIcon = itemsById.get('curr-divine-orb')?.iconUrl;
+  const chaosIcon = itemsById.get('curr-chaos-orb')?.iconUrl;
+
+  const commitTarget = (itemId: string) => {
+    const parsed = Number(targetDraft.replace(',', '.'));
+    if (targetDraft.trim() === '' || Number.isNaN(parsed) || parsed <= 0) {
+      onUpdateWatchlistTarget(itemId, undefined);
+    } else {
+      onUpdateWatchlistTarget(itemId, parsed);
+    }
+    setEditingTargetId(null);
+  };
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* Quick Currency Exchange Overview */}
+      <section className="poe-tooltip-frame rounded-xl p-3">
+        <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
+          <span className="font-semibold text-[#E5C682]">Exchange Rates • {economy.league}</span>
+          <span>{economy.source}</span>
+        </div>
+
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="flex flex-col items-center rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 px-2 py-2 text-center">
+            <div className="flex items-center gap-1 text-[10px] text-[#AA9E82]">
+              <GameItemIcon src={divineIcon} alt="Divine Orb" category="currency" size="xs" />
+              <span>1 Div</span>
+            </div>
+            <div className="mt-1 text-sm font-bold text-[#E5C682]">
+              {formatExalted(economy.rates.divineInExalted)}
+            </div>
+          </div>
+          <div className="flex flex-col items-center rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 px-2 py-2 text-center">
+            <div className="flex items-center gap-1 text-[10px] text-[#AA9E82]">
+              <GameItemIcon src={divineIcon} alt="Divine Orb" category="currency" size="xs" />
+              <span>1 Div</span>
+            </div>
+            <div className="mt-1 text-sm font-bold text-[#E8E2D5]">
+              {economy.rates.divineInChaos.toFixed(1)} Chaos
+            </div>
+          </div>
+          <div className="flex flex-col items-center rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 px-2 py-2 text-center">
+            <div className="flex items-center gap-1 text-[10px] text-[#AA9E82]">
+              <GameItemIcon src={chaosIcon} alt="Chaos Orb" category="currency" size="xs" />
+              <span>1 Chaos</span>
+            </div>
+            <div className="mt-1 text-sm font-bold text-[#E8E2D5]">
+              {formatExalted(1 / Math.max(0.001, economy.rates.exaltedInChaos))}
+            </div>
+          </div>
+        </div>
+
+        {/* Featured Currencies & Omens with Official Icons + 7d Sparklines */}
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          {featuredCards.map((item) => {
+            const up = item.change7d >= 0;
+            const smart = formatPriceSmart(item.priceExalted, divineRate);
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-lg border border-[#2A2622] bg-[#141418] p-2.5"
+              >
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <GameItemIcon
+                      src={item.iconUrl}
+                      alt={item.en}
+                      category={item.category}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-[#E8E2D5]">{item.en}</div>
+                      <span
+                        className={`inline-flex items-center text-[10px] font-bold ${
+                          up ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {up ? (
+                          <TrendingUp className="mr-0.5 h-3 w-3" />
+                        ) : (
+                          <TrendingDown className="mr-0.5 h-3 w-3" />
+                        )}
+                        {up ? '+' : ''}
+                        {item.change7d.toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-end justify-between gap-1">
+                  <div>
+                    <div className="text-sm font-bold text-[#E5C682]">
+                      {item.id === 'curr-divine-orb'
+                        ? formatExalted(item.priceExalted)
+                        : smart.primary}
+                    </div>
+                    <div className="text-[10px] text-[#9E9587]">
+                      {item.id === 'curr-divine-orb' ? '1.00 Div' : smart.secondary}
+                    </div>
+                  </div>
+                  <Sparkline data={item.sparkline7d} positive={up} width={60} height={22} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Personal Watchlist with Target Price Alert */}
+      <section className="poe-card rounded-xl p-3.5">
+        <div className="flex items-center justify-between">
+          <h2 className="poe-serif flex items-center gap-1.5 text-sm font-bold text-[#E5C682]">
+            <Star className="h-4 w-4 fill-[#C8A45D] text-[#C8A45D]" />
+            Watchlist ({watchlist.length})
+          </h2>
+          <span className="text-[10px] text-[#8E867A]">Tap target to edit</span>
+        </div>
+
+        {watchlist.length === 0 ? (
+          <p className="mt-2 text-xs text-[#9E9587]">
+            Pin Uniques, Omens, or Currencies below to track 7-day trends and target prices.
+          </p>
+        ) : (
+          <div className="mt-2.5 flex flex-col gap-2">
+            {watchlist.map((watch) => {
+              const live = itemsById.get(watch.itemId);
+              const priceEx = live?.priceExalted ?? 0;
+              const smart = formatPriceSmart(priceEx, divineRate);
+              const targetReached =
+                typeof watch.targetPriceExalted === 'number' &&
+                priceEx > 0 &&
+                priceEx <= watch.targetPriceExalted;
+              const isEditing = editingTargetId === watch.itemId;
+              const subtitle = getLocalizedSubtitle(live?.dictionaryId, watch.pt, watch.en);
+
+              return (
+                <div
+                  key={watch.itemId}
+                  className={`rounded-lg border p-2.5 ${
+                    targetReached
+                      ? 'border-emerald-500/60 bg-emerald-500/10'
+                      : 'border-[#2A2622] bg-[#0E0E12]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <GameItemIcon
+                        src={live?.iconUrl ?? watch.iconUrl}
+                        alt={watch.en}
+                        category={watch.category}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`truncate text-sm font-bold ${getRarityColorClass(
+                              undefined,
+                              watch.category
+                            )}`}
+                          >
+                            {watch.en}
+                          </span>
+                          {targetReached && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                              <BellRing className="h-3 w-3" />
+                              Target Hit
+                            </span>
+                          )}
+                        </div>
+                        {subtitle && (
+                          <div className="truncate text-[11px] text-[#9E9587]">{subtitle}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {live && (
+                        <Sparkline
+                          data={live.sparkline7d}
+                          positive={live.change7d >= 0}
+                          width={50}
+                          height={20}
+                        />
+                      )}
+                      <div className="text-right">
+                        <div className="text-xs font-bold text-[#E5C682]">{smart.primary}</div>
+                        <div className="text-[10px] text-[#9E9587]">{smart.secondary}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Target Price Bar */}
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#23201D] pt-2">
+                    {isEditing ? (
+                      <div className="flex flex-1 items-center gap-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          value={targetDraft}
+                          onChange={(e) => setTargetDraft(e.target.value)}
+                          placeholder="Target in Exalted"
+                          className="h-8 w-32 rounded-md border border-[#C8A45D] bg-[#0B0B0D] px-2 text-xs text-[#E8E2D5] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => commitTarget(watch.itemId)}
+                          className="h-8 rounded-md bg-[#C8A45D] px-2.5 text-[11px] font-bold text-[#0B0B0D]"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTargetId(watch.itemId);
+                          setTargetDraft(
+                            watch.targetPriceExalted ? String(watch.targetPriceExalted) : ''
+                          );
+                        }}
+                        className="text-[11px] text-[#C8A45D] underline decoration-dotted underline-offset-2"
+                      >
+                        {watch.targetPriceExalted
+                          ? `Target price: ≤ ${formatExalted(watch.targetPriceExalted)}`
+                          : '+ Set target price (Ex)'}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (live) onToggleWatchlist(live);
+                      }}
+                      aria-label={`Remove ${watch.en} from Watchlist`}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#8E867A] hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Full Live PoE 2 Market List */}
+      <section className="flex flex-col gap-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C8A45D]" />
+          <input
+            type="search"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="Filter market prices..."
+            className="h-11 w-full rounded-xl border border-[#2A2622] bg-[#141418] pl-9 pr-3 text-sm text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          {MARKET_CATEGORIES.map((cat) => {
+            const active = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategory(cat.id)}
+                className={`min-h-[34px] shrink-0 rounded-full border px-3 text-xs font-medium ${
+                  active
+                    ? 'border-[#C8A45D] bg-[#C8A45D] font-bold text-[#0B0B0D]'
+                    : 'border-[#2A2622] bg-[#141418] text-[#B9B1A3]'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {filteredItems.map((item) => {
+            const smart = formatPriceSmart(item.priceExalted, divineRate);
+            const inWatchlist = watchlistIds.has(item.id);
+            const isHighlighted = highlightedItemId === item.id;
+            const up = item.change7d >= 0;
+            const subtitle = getLocalizedSubtitle(item.dictionaryId, item.pt, item.en);
+
+            return (
+              <div
+                key={item.id}
+                className={`poe-card rounded-xl p-3 transition ${
+                  isHighlighted ? 'ring-2 ring-[#C8A45D]' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <GameItemIcon
+                      src={item.iconUrl}
+                      alt={item.en}
+                      category={item.category}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase text-[#8E867A]">
+                        {ECONOMY_CATEGORY_LABELS_EN[item.category]}
+                      </span>
+                      <div
+                        className={`truncate text-sm font-bold ${getRarityColorClass(
+                          undefined,
+                          item.category
+                        )}`}
+                      >
+                        {item.en}
+                      </div>
+                      {subtitle && (
+                        <div className="truncate text-[11px] text-[#A8A092]">{subtitle}</div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <Sparkline data={item.sparkline7d} positive={up} width={54} height={22} />
+                    <div className="text-right">
+                      <div className="text-sm font-bold text-[#E5C682]">{smart.primary}</div>
+                      <div
+                        className={`text-[10px] font-semibold ${
+                          up ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {up ? '+' : ''}
+                        {item.change7d.toFixed(1)}% • {smart.secondary}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-[#23201D] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggleWatchlist(item)}
+                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold active:scale-95 ${
+                      inWatchlist
+                        ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
+                        : 'border-[#2A2622] bg-[#101014] text-[#D6CFC2]'
+                    }`}
+                  >
+                    <Star className={`h-3.5 w-3.5 ${inWatchlist ? 'fill-[#C8A45D]' : ''}`} />
+                    {inWatchlist ? 'Pinned' : 'Watchlist'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onAddToPlanner(item)}
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#2A2622] bg-[#101014] px-2.5 text-[11px] font-semibold text-[#D6CFC2] active:scale-95"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#C8A45D]" />
+                    Planner
+                  </button>
+
+                  <a
+                    href={buildOfficialPoE2TradeUrl({
+                      leagueName,
+                      itemNameEn: item.en,
+                      baseTypeEn: item.baseTypeEn,
+                      isUnique: item.category === 'unique',
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-2.5 text-[11px] font-semibold text-[#E5C682] active:scale-95"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Trade
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

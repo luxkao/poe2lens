@@ -1,0 +1,51 @@
+{
+  "game": "Path of Exile 2",
+  "patch": "1.0.0",
+  "activeLeague": "conquerors-of-wraeclast",
+  "availableLeagues": [
+    {
+      "id": "Conquerors of Wraeclast",
+      "slug": "conquerors-of-wraeclast",
+      "name": "Conquerors of Wraeclast",
+      "isChallenge": true,
+      "isHardcore": false
+    },
+    {
+      "id": "HC Conquerors of Wraeclast",
+      "slug": "hc-conquerors-of-wraeclast",
+      "name": "HC Conquerors of Wraeclast",
+      "isChallenge": true,
+      "isHardcore": true
+    },
+    {
+      "id": "Standard",
+      "slug": "standard",
+      "name": "Standard",
+      "isChallenge": false,
+      "isHardcore": false
+    },
+    {
+      "id": "Hardcore",
+      "slug": "hardcore",
+      "name": "Hardcore",
+      "isChallenge": false,
+      "isHardcore": true
+    }
+  ],
+  "supportedLocales": [
+    "pt-BR",
+    "es",
+    "de",
+    "fr",
+    "ru",
+    "ja",
+    "en"
+  ],
+  "gamedataUpdatedAt": "2026-12-19T01:14:30.488Z",
+  "economyUpdatedAt": "2026-12-19T01:14:31.529Z",
+  "sources": {
+    "leagues": "https://api.poe2scout.com/poe2/Leagues",
+    "economy": "https://api.poe2scout.com/poe2",
+    "gamedata": "pathofexile.com/api/trade2/data + poe2scout.com"
+  }
+}
