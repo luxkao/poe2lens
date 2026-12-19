@@ -1,6 +1,9 @@
 import type {
+  BlueprintAlternativeRoute,
+  CraftRouteKind,
   CraftStep,
   CraftStepMetrics,
+  EvaluatedRouteOption,
   LeagueProfitPricesDataset,
   PriceSourceKind,
   ProfitBlueprint,
@@ -623,45 +626,26 @@ export function resolveDynamicStepProbability(
   };
 }
 
-/**
- * Pure financial calculator for a single PoE 2 Profit Blueprint.
- * All costs and prices are normalized in Exalted Orbs.
- *
- * - EV Cost is exact across multi-step cascades and salvage recovery.
- * - P50 Median and P90 Budget are extracted directly from the convolved total-cost PMF
- *   (eliminating marginal quantile summation errors).
- */
-export function calculateBlueprintProfit(params: {
+function evaluateSingleCraftRoute(params: {
   blueprint: ProfitBlueprint;
+  route: BlueprintAlternativeRoute;
+  baseCostExalted: number;
+  basePriceSource: 'live_trade' | 'manual_override' | 'fallback';
+  sellPriceExalted: number | null;
   economy: LeagueEconomyData | null;
   crafting: CraftingDataset | null;
-  leagueProfitPrices?: LeagueProfitPricesDataset | null;
-  manualSellPriceOverrideExalted?: number | null;
-  manualBaseCostOverrideExalted?: number | null;
-}): ProfitBlueprintMetrics {
+}): EvaluatedRouteOption {
   const {
     blueprint,
+    route,
+    baseCostExalted,
+    basePriceSource,
+    sellPriceExalted,
     economy,
     crafting,
-    leagueProfitPrices,
-    manualSellPriceOverrideExalted,
-    manualBaseCostOverrideExalted,
   } = params;
 
-  const syncedPriceEntry = leagueProfitPrices?.prices[blueprint.id] ?? null;
-
-  const hasManualBaseOverride =
-    typeof manualBaseCostOverrideExalted === 'number' &&
-    Number.isFinite(manualBaseCostOverrideExalted) &&
-    manualBaseCostOverrideExalted >= 0;
-
-  const baseCostExalted = hasManualBaseOverride
-    ? manualBaseCostOverrideExalted
-    : typeof syncedPriceEntry?.baseCostExalted === 'number' && syncedPriceEntry.baseCostExalted >= 0
-    ? syncedPriceEntry.baseCostExalted
-    : Math.max(0, blueprint.baseCostExaltedFallback);
-
-  const orderedSteps = [...blueprint.steps].sort((a, b) => a.order - b.order);
+  const orderedSteps = [...route.steps].sort((a, b) => a.order - b.order);
 
   const stepMetrics: CraftStepMetrics[] = orderedSteps.map((step) => {
     const resolved = resolveDynamicStepProbability(blueprint, step, crafting);
@@ -771,6 +755,99 @@ export function calculateBlueprintProfit(params: {
   const p50CostExalted = Number(extractPmfQuantile(totalPmf, 0.5).toFixed(2));
   const p90BudgetExalted = Number(extractPmfQuantile(totalPmf, 0.9).toFixed(2));
 
+  const netProfitExalted =
+    sellPriceExalted !== null ? Number((sellPriceExalted - evCostExalted).toFixed(2)) : null;
+
+  const roiPercent =
+    netProfitExalted !== null && evCostExalted > 0
+      ? Number(((netProfitExalted / evCostExalted) * 100).toFixed(1))
+      : null;
+
+  const profitProbabilityPercent = computeProfitProbabilityPercent({
+    stepMetrics,
+    baseCostExalted,
+    baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
+    sellPriceExalted,
+    precomputedPmf: totalPmf,
+  });
+
+  return {
+    id: route.id,
+    kind: route.kind,
+    labelEn: route.labelEn,
+    labelPt: route.labelPt,
+    entryRarity: route.entryRarity,
+    baseTradeFilter: route.baseTradeFilter,
+    baseCostExalted: Number(baseCostExalted.toFixed(2)),
+    basePriceSource,
+    evCostExalted,
+    p50CostExalted,
+    p90BudgetExalted,
+    netProfitExalted,
+    roiPercent,
+    profitProbabilityPercent,
+    isOptimal: false,
+    isBestCraftingRoute: false,
+    stepMetrics,
+    baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
+    cascadesOnStep2Fail: anyCascade,
+    cascadeMultiplierEv: Number(totalCascadeMult.toFixed(2)),
+    evBaseComponentExalted: Number(evBaseRunning.toFixed(2)),
+    evStepsComponentExalted: Number(evStepsRunning.toFixed(2)),
+    evSalvageCreditExalted: Number(evSalvageCreditRunning.toFixed(2)),
+  };
+}
+
+function defaultRouteForBlueprint(blueprint: ProfitBlueprint): BlueprintAlternativeRoute {
+  const isMagic =
+    blueprint.entryStrategy === 'magic-essence' || blueprint.entryRarity === 'magic';
+  const kind: Exclude<CraftRouteKind, 'buy-direct'> = isMagic ? 'magic-essence' : 'white-base';
+  return {
+    id: kind,
+    kind,
+    labelEn: isMagic ? 'Magic Base + Essence' : 'White Base (3:1 Reforge)',
+    labelPt: isMagic ? 'Base Mágica + Essência' : 'Base Branca (Reforja 3:1)',
+    entryRarity: isMagic ? 'magic' : 'normal',
+    boughtMagicModGroup: blueprint.boughtMagicModGroup,
+    baseCostExaltedFallback: Math.max(0, blueprint.baseCostExaltedFallback),
+    baseTradeFilter: isMagic ? blueprint.magicTradeFilter : blueprint.whiteTradeFilter,
+    steps: blueprint.steps,
+  };
+}
+
+/**
+ * Pure multi-route financial calculator for a PoE 2 Profit Blueprint.
+ * Evaluates ALL candidate routes (White Base 3:1, Magic + Essence, Semi-Rare + Omen, Buy Direct),
+ * automatically selects the mathematically optimal route, and exposes full side-by-side comparison.
+ * All costs and prices are normalized in Exalted Orbs.
+ */
+export function calculateBlueprintProfit(params: {
+  blueprint: ProfitBlueprint;
+  economy: LeagueEconomyData | null;
+  crafting: CraftingDataset | null;
+  leagueProfitPrices?: LeagueProfitPricesDataset | null;
+  manualSellPriceOverrideExalted?: number | null;
+  manualBaseCostOverrideExalted?: number | null;
+  selectedRouteId?: string | null;
+  liveRouteBasePrices?: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>>;
+  liveBuyDirectAskExalted?: number | null;
+}): ProfitBlueprintMetrics {
+  const {
+    blueprint,
+    economy,
+    crafting,
+    leagueProfitPrices,
+    manualSellPriceOverrideExalted,
+    manualBaseCostOverrideExalted,
+    selectedRouteId,
+    liveRouteBasePrices,
+    liveBuyDirectAskExalted,
+  } = params;
+
+  const syncedPriceEntry = leagueProfitPrices?.prices[blueprint.id] ?? null;
+
   const hasManualOverride =
     typeof manualSellPriceOverrideExalted === 'number' &&
     Number.isFinite(manualSellPriceOverrideExalted) &&
@@ -798,44 +875,203 @@ export function calculateBlueprintProfit(params: {
       syncedPriceEntry.sampleSize > 0 ? 'live_trade' : 'estimated_baseline';
   }
 
-  const netProfitExalted =
-    sellPriceExalted !== null ? Number((sellPriceExalted - evCostExalted).toFixed(2)) : null;
+  const buyDirectAskExalted =
+    typeof liveBuyDirectAskExalted === 'number' && liveBuyDirectAskExalted > 0
+      ? Number(liveBuyDirectAskExalted.toFixed(2))
+      : typeof syncedPriceEntry?.medianSellExalted === 'number' &&
+        syncedPriceEntry.medianSellExalted > 0
+      ? Number(syncedPriceEntry.medianSellExalted.toFixed(2))
+      : sellPriceExalted;
 
-  const roiPercent =
-    netProfitExalted !== null && evCostExalted > 0
-      ? Number(((netProfitExalted / evCostExalted) * 100).toFixed(1))
-      : null;
+  const hasManualBaseOverride =
+    typeof manualBaseCostOverrideExalted === 'number' &&
+    Number.isFinite(manualBaseCostOverrideExalted) &&
+    manualBaseCostOverrideExalted >= 0;
 
-  const profitProbabilityPercent = computeProfitProbabilityPercent({
-    stepMetrics,
-    baseCostExalted,
-    baseConsumedOnStep1Fail,
-    usesReforgeRecycling,
-    sellPriceExalted,
-    precomputedPmf: totalPmf,
+  const candidateRoutes: BlueprintAlternativeRoute[] =
+    blueprint.routes && blueprint.routes.length > 0
+      ? blueprint.routes
+      : [defaultRouteForBlueprint(blueprint)];
+
+  const resolveRouteBase = (
+    route: BlueprintAlternativeRoute,
+    applyManualOverride: boolean
+  ): { cost: number; source: 'live_trade' | 'manual_override' | 'fallback' } => {
+    if (applyManualOverride && hasManualBaseOverride) {
+      return { cost: manualBaseCostOverrideExalted!, source: 'manual_override' };
+    }
+    const liveOverride = liveRouteBasePrices?.[route.kind];
+    if (typeof liveOverride === 'number' && Number.isFinite(liveOverride) && liveOverride >= 0) {
+      return { cost: liveOverride, source: 'live_trade' };
+    }
+    const syncedRouteBase = syncedPriceEntry?.routeBasePricesExalted?.[route.kind];
+    if (
+      typeof syncedRouteBase === 'number' &&
+      Number.isFinite(syncedRouteBase) &&
+      syncedRouteBase >= 0
+    ) {
+      return { cost: syncedRouteBase, source: 'live_trade' };
+    }
+    if (
+      route.id === candidateRoutes[0].id &&
+      typeof syncedPriceEntry?.baseCostExalted === 'number' &&
+      syncedPriceEntry.baseCostExalted >= 0
+    ) {
+      return { cost: syncedPriceEntry.baseCostExalted, source: 'live_trade' };
+    }
+    return { cost: Math.max(0, route.baseCostExaltedFallback), source: 'fallback' };
+  };
+
+  // First pass: evaluate all crafting routes with synced/live base prices to determine the optimal route
+  const initialCraftEvaluations = candidateRoutes.map((route) => {
+    const applyManualHere =
+      hasManualBaseOverride &&
+      (selectedRouteId ? route.id === selectedRouteId : candidateRoutes.length === 1);
+    const baseInfo = resolveRouteBase(route, applyManualHere);
+    return evaluateSingleCraftRoute({
+      blueprint,
+      route,
+      baseCostExalted: baseInfo.cost,
+      basePriceSource: baseInfo.source,
+      sellPriceExalted,
+      economy,
+      crafting,
+    });
   });
+
+  // Identify best crafting route (lowest EV cost for the same target finished item)
+  let bestCraftIdx = 0;
+  for (let i = 1; i < initialCraftEvaluations.length; i++) {
+    if (initialCraftEvaluations[i].evCostExalted < initialCraftEvaluations[bestCraftIdx].evCostExalted) {
+      bestCraftIdx = i;
+    }
+  }
+
+  // If user entered a manual base override without specifying selectedRouteId on a multi-route bp,
+  // apply that override cleanly to the optimal crafting route and re-evaluate it
+  const craftEvaluations = initialCraftEvaluations.map((ev, idx) => {
+    if (hasManualBaseOverride && !selectedRouteId && candidateRoutes.length > 1 && idx === bestCraftIdx) {
+      return evaluateSingleCraftRoute({
+        blueprint,
+        route: candidateRoutes[idx],
+        baseCostExalted: manualBaseCostOverrideExalted!,
+        basePriceSource: 'manual_override',
+        sellPriceExalted,
+        economy,
+        crafting,
+      });
+    }
+    return ev;
+  });
+
+  // Re-check best crafting route after any manual base override
+  bestCraftIdx = 0;
+  for (let i = 1; i < craftEvaluations.length; i++) {
+    if (craftEvaluations[i].evCostExalted < craftEvaluations[bestCraftIdx].evCostExalted) {
+      bestCraftIdx = i;
+    }
+  }
+  craftEvaluations[bestCraftIdx].isBestCraftingRoute = true;
+  const bestCraftingRoute = craftEvaluations[bestCraftIdx];
+
+  const buyDirectBeatsCrafting =
+    buyDirectAskExalted !== null && bestCraftingRoute.evCostExalted >= buyDirectAskExalted;
+
+  const evaluatedRoutes: EvaluatedRouteOption[] = [...craftEvaluations];
+
+  if (buyDirectAskExalted !== null) {
+    const buyDirectOption: EvaluatedRouteOption = {
+      id: 'buy-direct',
+      kind: 'buy-direct',
+      labelEn: 'Buy Direct',
+      labelPt: 'Comprar Pronto',
+      entryRarity: 'rare',
+      baseTradeFilter: blueprint.rareTradeFilter,
+      baseCostExalted: buyDirectAskExalted,
+      basePriceSource:
+        syncedPriceEntry && syncedPriceEntry.sampleSize > 0 ? 'live_trade' : 'fallback',
+      evCostExalted: buyDirectAskExalted,
+      p50CostExalted: buyDirectAskExalted,
+      p90BudgetExalted: buyDirectAskExalted,
+      netProfitExalted:
+        sellPriceExalted !== null
+          ? Number((sellPriceExalted - buyDirectAskExalted).toFixed(2))
+          : null,
+      roiPercent:
+        sellPriceExalted !== null && buyDirectAskExalted > 0
+          ? Number((((sellPriceExalted - buyDirectAskExalted) / buyDirectAskExalted) * 100).toFixed(1))
+          : null,
+      profitProbabilityPercent: null,
+      isOptimal: buyDirectBeatsCrafting,
+      isBestCraftingRoute: false,
+      stepMetrics: [],
+      baseConsumedOnStep1Fail: false,
+      usesReforgeRecycling: false,
+      cascadesOnStep2Fail: false,
+      cascadeMultiplierEv: 1,
+      evBaseComponentExalted: buyDirectAskExalted,
+      evStepsComponentExalted: 0,
+      evSalvageCreditExalted: 0,
+    };
+    evaluatedRoutes.push(buyDirectOption);
+  }
+
+  if (!buyDirectBeatsCrafting) {
+    bestCraftingRoute.isOptimal = true;
+  }
+
+  const optimalRouteKind: CraftRouteKind = buyDirectBeatsCrafting
+    ? 'buy-direct'
+    : bestCraftingRoute.kind;
+  const optimalRouteLabelEn = buyDirectBeatsCrafting
+    ? 'Buy Direct'
+    : bestCraftingRoute.labelEn;
+  const optimalRouteLabelPt = buyDirectBeatsCrafting
+    ? 'Comprar Pronto'
+    : bestCraftingRoute.labelPt;
+
+  // Active route defaults to the mathematically optimal crafting route (unless user selects another tab)
+  const activeRoute =
+    (selectedRouteId
+      ? craftEvaluations.find((r) => r.id === selectedRouteId)
+      : undefined) ?? bestCraftingRoute;
 
   return {
     blueprint,
-    baseCostExalted,
-    isManualBaseOverride: hasManualBaseOverride,
-    baseConsumedOnStep1Fail,
-    usesReforgeRecycling,
-    cascadesOnStep2Fail: anyCascade,
-    cascadeMultiplierEv: Number(totalCascadeMult.toFixed(2)),
-    evBaseComponentExalted: Number(evBaseRunning.toFixed(2)),
-    evStepsComponentExalted: Number(evStepsRunning.toFixed(2)),
-    evSalvageCreditExalted: Number(evSalvageCreditRunning.toFixed(2)),
-    evCostExalted,
-    p50CostExalted,
-    p90BudgetExalted,
+    activeRouteId: activeRoute.id,
+    activeRouteKind: activeRoute.kind,
+    activeRouteLabelEn: activeRoute.labelEn,
+    activeRouteLabelPt: activeRoute.labelPt,
+    optimalRouteKind,
+    optimalRouteLabelEn,
+    optimalRouteLabelPt,
+    buyDirectBeatsCrafting,
+    buyDirectAskExalted,
+    evaluatedRoutes,
+    liquidity: syncedPriceEntry?.liquidity,
+    medianListingAgeHours: syncedPriceEntry?.medianListingAgeHours ?? null,
+    uniqueSellerCount: syncedPriceEntry?.uniqueSellerCount,
+    statusUsed: syncedPriceEntry?.statusUsed,
+    syncedTradeSearchUrl: syncedPriceEntry?.tradeSearchUrl,
+    baseCostExalted: activeRoute.baseCostExalted,
+    isManualBaseOverride: activeRoute.basePriceSource === 'manual_override',
+    baseConsumedOnStep1Fail: activeRoute.baseConsumedOnStep1Fail,
+    usesReforgeRecycling: activeRoute.usesReforgeRecycling,
+    cascadesOnStep2Fail: activeRoute.cascadesOnStep2Fail,
+    cascadeMultiplierEv: activeRoute.cascadeMultiplierEv,
+    evBaseComponentExalted: activeRoute.evBaseComponentExalted,
+    evStepsComponentExalted: activeRoute.evStepsComponentExalted,
+    evSalvageCreditExalted: activeRoute.evSalvageCreditExalted,
+    evCostExalted: activeRoute.evCostExalted,
+    p50CostExalted: activeRoute.p50CostExalted,
+    p90BudgetExalted: activeRoute.p90BudgetExalted,
     sellPriceExalted,
     isManualPriceOverride: hasManualOverride,
     priceSourceKind,
-    netProfitExalted,
-    roiPercent,
-    profitProbabilityPercent,
-    stepMetrics,
+    netProfitExalted: activeRoute.netProfitExalted,
+    roiPercent: activeRoute.roiPercent,
+    profitProbabilityPercent: activeRoute.profitProbabilityPercent,
+    stepMetrics: activeRoute.stepMetrics,
     sampleSize: syncedPriceEntry?.sampleSize ?? null,
     priceUpdatedAt: syncedPriceEntry?.updatedAt ?? null,
   };

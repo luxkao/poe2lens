@@ -31,6 +31,7 @@ import type {
 import { formatPriceSmart } from '../../utils/formatters';
 import type {
   BudgetRiskMode,
+  CraftRouteKind,
   CraftStep,
   EntryStrategy,
   LeagueProfitPricesDataset,
@@ -171,6 +172,7 @@ export function ProfitCraftPanel({
 
   // Detail Drawer state (Progressive Disclosure: override editor & math accordion start collapsed)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [overrideInput, setOverrideInput] = useState('');
   const [overrideUnit, setOverrideUnit] = useState<'ex' | 'div'>('ex');
   const [baseOverrideInput, setBaseOverrideInput] = useState('');
@@ -181,6 +183,10 @@ export function ProfitCraftPanel({
   const [magicBaseValidation, setMagicBaseValidation] = useState<MarketValidationSnapshot | null>(
     null
   );
+  const [liveRouteBases, setLiveRouteBases] = useState<
+    Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>>
+  >({});
+  const [liveBuyDirectAsk, setLiveBuyDirectAsk] = useState<number | null>(null);
   const [isCheckingMarket, setIsCheckingMarket] = useState(false);
 
   // Custom Blueprint Creator Modal state
@@ -291,8 +297,42 @@ export function ProfitCraftPanel({
 
   const selectedMetrics = useMemo(() => {
     if (!selectedBlueprintId) return null;
-    return allMetrics.find((m) => m.blueprint.id === selectedBlueprintId) ?? null;
-  }, [allMetrics, selectedBlueprintId]);
+    const baseItem = allMetrics.find((m) => m.blueprint.id === selectedBlueprintId);
+    if (!baseItem) return null;
+    const hasLiveOrRouteSelection =
+      selectedRouteId !== null ||
+      Object.keys(liveRouteBases).length > 0 ||
+      liveBuyDirectAsk !== null;
+    if (!hasLiveOrRouteSelection) return baseItem;
+    return calculateBlueprintProfit({
+      blueprint: baseItem.blueprint,
+      economy,
+      crafting,
+      leagueProfitPrices: profitPrices,
+      manualSellPriceOverrideExalted:
+        typeof priceOverrides[baseItem.blueprint.id] === 'number'
+          ? priceOverrides[baseItem.blueprint.id]
+          : null,
+      manualBaseCostOverrideExalted:
+        typeof baseOverrides[baseItem.blueprint.id] === 'number'
+          ? baseOverrides[baseItem.blueprint.id]
+          : null,
+      selectedRouteId,
+      liveRouteBasePrices: liveRouteBases,
+      liveBuyDirectAskExalted: liveBuyDirectAsk,
+    });
+  }, [
+    allMetrics,
+    selectedBlueprintId,
+    selectedRouteId,
+    liveRouteBases,
+    liveBuyDirectAsk,
+    economy,
+    crafting,
+    profitPrices,
+    priceOverrides,
+    baseOverrides,
+  ]);
 
   const syncSellInputFromEx = (ex: number | null) => {
     if (ex !== null && Number.isFinite(ex)) {
@@ -324,6 +364,9 @@ export function ProfitCraftPanel({
     marketAbortRef.current = null;
     activeDrawerBpIdRef.current = null;
     setSelectedBlueprintId(null);
+    setSelectedRouteId(null);
+    setLiveRouteBases({});
+    setLiveBuyDirectAsk(null);
     setIsCheckingMarket(false);
   };
 
@@ -332,6 +375,9 @@ export function ProfitCraftPanel({
     marketAbortRef.current = null;
     activeDrawerBpIdRef.current = metrics.blueprint.id;
     setSelectedBlueprintId(metrics.blueprint.id);
+    setSelectedRouteId(null); // Always open directly on the mathematically optimal route!
+    setLiveRouteBases({});
+    setLiveBuyDirectAsk(null);
     setShowMathDetails(false);
     setMarketValidation(null);
     setMagicBaseValidation(null);
@@ -378,26 +424,51 @@ export function ProfitCraftPanel({
         league: leagueName,
         baseItemEn: bp.baseItemEn,
         rarity: 'rare',
-        minIlvl: bp.minIlvl,
+        minIlvl: bp.rareTradeFilter?.minIlvl ?? bp.minIlvl,
         filterSpec: bp.rareTradeFilter,
         signal: controller.signal,
       });
       if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
       setMarketValidation(rareRes);
+      if (rareRes.available && rareRes.medianExalted !== null) {
+        setLiveBuyDirectAsk(rareRes.medianExalted);
+      }
 
-      if (bp.entryRarity === 'magic' && bp.magicTradeFilter) {
-        await new Promise((r) => setTimeout(r, 1200));
+      // Refresh every crafting route's starting base so the 4-route optimizer re-ranks live!
+      const routesToCheck =
+        bp.routes && bp.routes.length > 0
+          ? bp.routes
+          : bp.entryRarity === 'magic' && bp.magicTradeFilter
+          ? [
+              {
+                id: 'magic-essence',
+                kind: 'magic-essence' as const,
+                entryRarity: 'magic' as const,
+                baseTradeFilter: bp.magicTradeFilter,
+              },
+            ]
+          : [];
+
+      const refreshedBases: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>> = {};
+      for (const route of routesToCheck) {
+        await new Promise((r) => setTimeout(r, 1100));
         if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
-        const magicRes = await fetchMarketValidation({
+        const rRes = await fetchMarketValidation({
           league: leagueName,
           baseItemEn: bp.baseItemEn,
-          rarity: 'magic',
-          minIlvl: bp.minIlvl,
-          filterSpec: bp.magicTradeFilter,
+          rarity: route.entryRarity,
+          minIlvl: route.baseTradeFilter?.minIlvl ?? bp.minIlvl,
+          filterSpec: route.baseTradeFilter,
           signal: controller.signal,
         });
         if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
-        setMagicBaseValidation(magicRes);
+        if (rRes.available && rRes.medianExalted !== null) {
+          refreshedBases[route.kind] = rRes.medianExalted;
+          setLiveRouteBases({ ...refreshedBases });
+        }
+        if (route.kind === 'magic-essence') {
+          setMagicBaseValidation(rRes);
+        }
       }
     } finally {
       if (activeDrawerBpIdRef.current === targetBpId) {
@@ -698,13 +769,26 @@ export function ProfitCraftPanel({
                       >
                         {tierMeta.label}
                       </span>
-                      {bp.entryStrategy && (
+                      {m.buyDirectBeatsCrafting ? (
+                        <span className="rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-rose-300">
+                          Buy Direct Cheaper
+                        </span>
+                      ) : (
+                        <span className="rounded-md border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200">
+                          ★ {usePtText ? m.optimalRouteLabelPt : m.optimalRouteLabelEn}
+                        </span>
+                      )}
+                      {m.liquidity && m.priceSourceKind === 'live_trade' && (
                         <span
-                          className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${
-                            STRATEGY_META[bp.entryStrategy].badgeClass
+                          className={`rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                            m.liquidity === 'high'
+                              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                              : m.liquidity === 'medium'
+                              ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                              : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
                           }`}
                         >
-                          {STRATEGY_META[bp.entryStrategy].label}
+                          {m.liquidity} liq
                         </span>
                       )}
                       {bp.isCustom && (
@@ -1118,6 +1202,98 @@ export function ProfitCraftPanel({
                 )}
               </div>
 
+              {/* Automatic Multi-Route Optimizer Switcher (Opens on Optimal Route by Default) */}
+              {selectedMetrics.evaluatedRoutes.length > 1 && (
+                <div className="rounded-xl border border-[#2A2622] bg-[#0E0E13] p-2.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#E5C682]">
+                      Route Optimizer
+                    </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                        selectedMetrics.buyDirectBeatsCrafting
+                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      }`}
+                    >
+                      {selectedMetrics.buyDirectBeatsCrafting
+                        ? 'Cheaper to Buy Direct'
+                        : `Optimal: ${
+                            usePtText
+                              ? selectedMetrics.optimalRouteLabelPt
+                              : selectedMetrics.optimalRouteLabelEn
+                          }`}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {selectedMetrics.evaluatedRoutes.map((route) => {
+                      const isBuyDirect = route.kind === 'buy-direct';
+                      const isSelected = !isBuyDirect && route.id === selectedMetrics.activeRouteId;
+                      const label = usePtText ? route.labelPt : route.labelEn;
+
+                      if (isBuyDirect) {
+                        return (
+                          <div
+                            key={route.id}
+                            className={`rounded-lg border px-2.5 py-1.5 text-left ${
+                              route.isOptimal
+                                ? 'border-rose-500/55 bg-rose-500/15'
+                                : 'border-[#25221E] bg-[#141418]/70'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[#D6CFC2]">
+                              <span className="truncate">{label}</span>
+                              {route.isOptimal && (
+                                <span className="shrink-0 rounded bg-rose-500/25 px-1 text-[8px] font-bold text-rose-200">
+                                  ★ BEST
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] font-bold text-[#F3E5C8]">
+                              {formatCompactPrice(route.evCostExalted, divineRate)}
+                            </div>
+                            <div className="text-[9px] text-[#8E867A]">Zero RNG · Market Ask</div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <button
+                          key={route.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedRouteId(route.id);
+                            syncBaseInputFromEx(route.baseCostExalted);
+                          }}
+                          className={`rounded-lg border px-2.5 py-1.5 text-left transition active:scale-[0.98] ${
+                            isSelected
+                              ? 'border-[#C8A45D] bg-[#C8A45D]/15 shadow-xs'
+                              : 'border-[#25221E] bg-[#141418]/80 hover:border-[#3A352E]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[#F3E5C8]">
+                            <span className="truncate">{label}</span>
+                            {route.isBestCraftingRoute && (
+                              <span className="shrink-0 rounded bg-emerald-500/25 px-1 text-[8px] font-bold text-emerald-300">
+                                {route.isOptimal ? '★ BEST' : 'BEST CRAFT'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] font-bold text-[#E5C682]">
+                            EV {formatCompactPrice(route.evCostExalted, divineRate)}
+                          </div>
+                          <div className="font-mono text-[9px] text-[#8E867A]">
+                            Base {formatCompactPrice(route.baseCostExalted, divineRate)}
+                            {route.basePriceSource === 'live_trade' ? ' · Live' : ' · Est'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Target Mods Chips */}
               {selectedMetrics.blueprint.targetModsEn.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -1385,7 +1561,7 @@ export function ProfitCraftPanel({
                           Checking...
                         </>
                       ) : (
-                        'Check Live Trade'
+                        'Refresh Live Now'
                       )}
                     </button>
                   </div>
@@ -1597,66 +1773,82 @@ export function ProfitCraftPanel({
                 </div>
               </div>
 
-              {/* Action Buttons: Open Base in Forge + Official PoE 2 Trade (Magic Base + Rare Sell) */}
-              <div
-                className={`grid gap-2 pt-1 ${
-                  selectedMetrics.blueprint.entryRarity === 'magic' ? 'grid-cols-3' : 'grid-cols-2'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    const bp = selectedMetrics.blueprint;
-                    const lookup = baseLookup.get(bp.baseItemEn.toLowerCase());
-                    closeDetailDrawer();
-                    onOpenInCrafting(
-                      bp.itemClassId ?? lookup?.classId,
-                      bp.baseId ?? lookup?.baseId,
-                      bp.minIlvl
-                    );
-                  }}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-2.5 text-xs font-semibold text-[#E5C682] active:scale-95"
-                >
-                  <Hammer className="h-3.5 w-3.5" />
-                  Forge
-                </button>
+              {/* Action Buttons: Open Base in Forge + Active Route Base Search + Official PoE 2 Trade */}
+              {(() => {
+                const activeRouteObj = selectedMetrics.evaluatedRoutes.find(
+                  (r) => r.id === selectedMetrics.activeRouteId
+                );
+                const baseFilter =
+                  activeRouteObj?.baseTradeFilter ??
+                  (selectedMetrics.activeRouteKind === 'magic-essence'
+                    ? selectedMetrics.blueprint.magicTradeFilter
+                    : selectedMetrics.activeRouteKind === 'semi-rare-omen'
+                    ? selectedMetrics.blueprint.semiRareTradeFilter
+                    : selectedMetrics.blueprint.whiteTradeFilter);
+                const baseRarity = activeRouteObj?.entryRarity ?? 'normal';
+                const baseBtnLabel =
+                  selectedMetrics.activeRouteKind === 'magic-essence'
+                    ? 'Magic Base'
+                    : selectedMetrics.activeRouteKind === 'semi-rare-omen'
+                    ? 'Semi-Rare'
+                    : 'White Base';
 
-                {selectedMetrics.blueprint.entryRarity === 'magic' && (
-                  <a
-                    href={buildOfficialPoE2TradeUrl({
-                      leagueName,
-                      itemNameEn: selectedMetrics.blueprint.baseItemEn,
-                      baseTypeEn: selectedMetrics.blueprint.baseItemEn,
-                      rarity: 'magic',
-                      minIlvl: selectedMetrics.blueprint.minIlvl,
-                      filterSpec: selectedMetrics.blueprint.magicTradeFilter,
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-sky-500/50 bg-sky-500/15 px-2.5 text-xs font-semibold text-sky-200 active:scale-95"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Magic Base
-                  </a>
-                )}
+                return (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const bp = selectedMetrics.blueprint;
+                        const lookup = baseLookup.get(bp.baseItemEn.toLowerCase());
+                        closeDetailDrawer();
+                        onOpenInCrafting(
+                          bp.itemClassId ?? lookup?.classId,
+                          bp.baseId ?? lookup?.baseId,
+                          bp.minIlvl
+                        );
+                      }}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-2.5 text-xs font-semibold text-[#E5C682] active:scale-95"
+                    >
+                      <Hammer className="h-3.5 w-3.5" />
+                      Forge
+                    </button>
 
-                <a
-                  href={buildOfficialPoE2TradeUrl({
-                    leagueName,
-                    itemNameEn: selectedMetrics.blueprint.baseItemEn,
-                    baseTypeEn: selectedMetrics.blueprint.baseItemEn,
-                    rarity: 'rare',
-                    minIlvl: selectedMetrics.blueprint.minIlvl,
-                    filterSpec: selectedMetrics.blueprint.rareTradeFilter,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-2.5 text-xs font-bold text-[#0B0B0D] active:scale-95"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  {selectedMetrics.blueprint.entryRarity === 'magic' ? 'Rare Price' : 'PoE 2 Trade'}
-                </a>
-              </div>
+                    <a
+                      href={buildOfficialPoE2TradeUrl({
+                        leagueName,
+                        itemNameEn: selectedMetrics.blueprint.baseItemEn,
+                        baseTypeEn: selectedMetrics.blueprint.baseItemEn,
+                        rarity: baseRarity,
+                        minIlvl: baseFilter?.minIlvl ?? selectedMetrics.blueprint.minIlvl,
+                        filterSpec: baseFilter,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-sky-500/50 bg-sky-500/15 px-2.5 text-xs font-semibold text-sky-200 active:scale-95"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {baseBtnLabel}
+                    </a>
+
+                    <a
+                      href={buildOfficialPoE2TradeUrl({
+                        leagueName,
+                        itemNameEn: selectedMetrics.blueprint.baseItemEn,
+                        baseTypeEn: selectedMetrics.blueprint.baseItemEn,
+                        rarity: 'rare',
+                        minIlvl: selectedMetrics.blueprint.minIlvl,
+                        filterSpec: selectedMetrics.blueprint.rareTradeFilter,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-2.5 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Rare Price
+                    </a>
+                  </div>
+                );
+              })()}
 
               {selectedMetrics.blueprint.isCustom && (
                 <button

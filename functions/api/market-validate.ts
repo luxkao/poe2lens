@@ -50,7 +50,7 @@ interface RawListingRecord {
 interface CachedRawTradeResult {
   league: string;
   baseItemEn: string;
-  rarity: 'magic' | 'rare';
+  rarity: 'normal' | 'magic' | 'rare';
   minIlvl: number;
   totalCount: number;
   tradeSearchUrl?: string;
@@ -209,7 +209,7 @@ async function resolveServerLiveFxRates(
 
 function buildTrade2SearchQuery(params: {
   base: string;
-  rarity: 'magic' | 'rare';
+  rarity: 'normal' | 'magic' | 'rare';
   minIlvl: number;
   filterSpec?: FilterSpecInput;
   statusOption: 'securable' | 'available';
@@ -378,7 +378,9 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
   const url = new URL(context.request.url);
   let league = (url.searchParams.get('league') ?? '').trim();
   let base = (url.searchParams.get('base') ?? '').trim();
-  let rarity: 'magic' | 'rare' = url.searchParams.get('rarity') === 'magic' ? 'magic' : 'rare';
+  const qpRarity = url.searchParams.get('rarity');
+  let rarity: 'normal' | 'magic' | 'rare' =
+    qpRarity === 'normal' || qpRarity === 'magic' ? qpRarity : 'rare';
   let minIlvlRaw = Number(url.searchParams.get('minIlvl') ?? '0');
   let filterSpec: FilterSpecInput | undefined;
 
@@ -393,11 +395,17 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
       };
       if (typeof body.league === 'string') league = body.league.trim();
       if (typeof body.base === 'string') base = body.base.trim();
-      if (body.rarity === 'magic' || body.rarity === 'rare') rarity = body.rarity;
+      if (body.rarity === 'normal' || body.rarity === 'magic' || body.rarity === 'rare') {
+        rarity = body.rarity;
+      }
       if (typeof body.minIlvl === 'number') minIlvlRaw = body.minIlvl;
       if (body.filterSpec && typeof body.filterSpec === 'object') {
         filterSpec = body.filterSpec;
-        if (filterSpec.rarity === 'magic' || filterSpec.rarity === 'rare') {
+        if (
+          filterSpec.rarity === 'normal' ||
+          filterSpec.rarity === 'magic' ||
+          filterSpec.rarity === 'rare'
+        ) {
           rarity = filterSpec.rarity;
         }
         if (typeof filterSpec.minIlvl === 'number') {

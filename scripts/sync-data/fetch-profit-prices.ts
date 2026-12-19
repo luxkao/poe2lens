@@ -1,39 +1,47 @@
 /**
- * PoE 2 Profit Crafting Sell-Price Sync Script (GitHub Actions — every 6 hours)
+ * PoE 2 Multi-Route Profit Crafting Live Price Sync Script (GitHub Actions — every 2 hours)
  *
- * Strictly Path of Exile 2 ONLY (official /api/trade2/search/poe2/).
- * - Reads blueprints from public/data/profit-blueprints.json
- * - Runs sequential queries with a conservative 4-second delay between blueprints
- * - Price-Fixer Protection: discards the 4 cheapest listings and computes the median
- *   across listings #5 through #10 (normalized to Exalted Orbs)
- * - Fault-Tolerant: if GGG Trade 2 returns 403/429 (Cloudflare/Rate Limit) or fails,
- *   never breaks the build — preserves the previous valid JSON price or writes
- *   `sellPriceExalted: null` so the PWA smoothly enables manual price override.
+ * Strictly Path of Exile 2 ONLY (via our hardened Cloudflare Worker /api/market-validate proxy
+ * backed by official /api/trade2/search/poe2/ with Instant Buyout `securable`, account collapse,
+ * uncorrupted/unmirrored filters, and live poe2scout FX rates).
+ *
+ * For every blueprint, syncs:
+ *   1. Finished Rare (`rareTradeFilter`) -> conservativeSellExalted (90% median), medianSellExalted, liquidity, listing age
+ *   2. White Base (`whiteTradeFilter`) -> routeBasePricesExalted['white-base']
+ *   3. Magic Base (`magicTradeFilter`) -> routeBasePricesExalted['magic-essence']
+ *   4. Semi-Finished Rare (`semiRareTradeFilter`) -> routeBasePricesExalted['semi-rare-omen']
+ *
+ * Deduplicates identical base queries across blueprints in-memory and spaces live requests politely.
+ * Fault-tolerant: never breaks CI or wipes previously valid prices if GGG rate-limits temporarily.
  */
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {
+  CraftRouteKind,
   LeagueProfitPricesDataset,
+  MarketValidationSnapshot,
   ProfitBlueprint,
   ProfitPriceEntry,
+  TradeQueryFilterSpec,
 } from '../../src/features/profit/types';
-import type { LeagueEconomyData, MetaData } from '../../src/types/poe2';
 import { normalizePoE2TradeLeagueName } from '../../src/services/crafting/essenceRules';
-import { buildPoE2Trade2QueryPayload } from '../../src/services/trade/tradeUrl';
+import type { MetaData } from '../../src/types/poe2';
 import { BLUEPRINT_SEEDS } from './sync-meta-blueprints';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
 const BLUEPRINTS_PATH = path.join(DATA_DIR, 'profit-blueprints.json');
 const META_PATH = path.join(DATA_DIR, 'meta.json');
 const PROFIT_PRICES_DIR = path.join(DATA_DIR, 'profit-prices');
+const WORKER_API_BASE = (
+  process.env.POE2_MARKET_PROXY_URL ?? 'https://poe2lens.luxkao.workers.dev'
+).replace(/\/+$/, '');
 const USER_AGENT =
-  process.env.POE2_USER_AGENT ?? 'PoE2-Console-Companion/1.0 (github-actions)';
+  process.env.POE2_USER_AGENT ?? 'PoE2-Console-Companion/1.0 (github-actions-sync)';
 
-const REQUEST_DELAY_MS = 4000;
+const REQUEST_DELAY_MS = Number(process.env.POE2_SYNC_DELAY_MS ?? '2200');
 
-// Seed market baselines (in Exalted Orbs) sourced from BLUEPRINT_SEEDS, used ONLY when no live
-// Trade 2 snapshot exists AND automated GitHub Actions IPs are blocked with 403/429.
+// Seed market baselines (in Exalted Orbs) used ONLY when no live Trade 2 snapshot exists yet
 const INITIAL_ESTIMATE_MULTIPLIERS: Record<string, number> = Object.fromEntries(
   BLUEPRINT_SEEDS.map((s) => [s.id, s.estimatedBaselineSellEx])
 );
@@ -44,140 +52,87 @@ function sleep(ms: number): Promise<void> {
 
 export function computeAntiPriceFixMedian(sortedPricesExalted: number[]): number | null {
   if (sortedPricesExalted.length === 0) return null;
-  // Discard the first 4 cheapest listings (price fixers), take listings #5..#10 (indices 4..9)
   const slice =
     sortedPricesExalted.length >= 6
       ? sortedPricesExalted.slice(4, 10)
       : sortedPricesExalted.slice(Math.min(1, sortedPricesExalted.length - 1));
   if (slice.length === 0) return null;
-
   const mid = Math.floor(slice.length / 2);
   const median =
     slice.length % 2 === 1 ? slice[mid] : (slice[mid - 1] + slice[mid]) / 2;
   return Number(median.toFixed(2));
 }
 
-function convertListingPriceToExalted(
-  amount: number,
-  currency: string,
-  divineInExalted: number,
-  chaosInExalted: number
-): number | null {
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const c = currency.toLowerCase();
-  if (c === 'exalted' || c === 'exalt') return amount;
-  if (c === 'divine') return amount * divineInExalted;
-  if (c === 'chaos') return amount * chaosInExalted;
-  if (c === 'alch' || c === 'alchemy') return amount * 1.5;
-  if (c === 'regal') return amount * 1.2;
-  return null;
-}
-
-async function fetchBlueprintMedianPrice(
-  leagueName: string,
-  blueprint: ProfitBlueprint,
-  divineInExalted: number,
-  chaosInExalted: number
-): Promise<{ sellPriceExalted: number | null; sampleSize: number; blocked: boolean }> {
-  const tradeLeague = normalizePoE2TradeLeagueName(leagueName);
-  const searchUrl = `https://www.pathofexile.com/api/trade2/search/poe2/${encodeURIComponent(
-    tradeLeague
-  )}`;
-  const body = buildPoE2Trade2QueryPayload({
-    baseTypeEn: blueprint.baseItemEn,
-    rarity: 'rare',
-    minIlvl: blueprint.rareTradeFilter?.minIlvl ?? blueprint.minIlvl,
-    filterSpec: blueprint.rareTradeFilter,
-    statusOption: 'available',
-    collapseByAccount: true,
-    excludeCorruptedAndMirrored: true,
+async function queryWorkerMarketValidate(params: {
+  leagueName: string;
+  baseItemEn: string;
+  rarity: 'normal' | 'magic' | 'rare';
+  minIlvl: number;
+  filterSpec?: TradeQueryFilterSpec;
+  cache: Map<string, MarketValidationSnapshot>;
+  lastFetchAt: { ts: number };
+}): Promise<{ snapshot: MarketValidationSnapshot | null; rateLimited: boolean }> {
+  const tradeLeague = normalizePoE2TradeLeagueName(params.leagueName);
+  const key = JSON.stringify({
+    league: tradeLeague,
+    base: params.baseItemEn,
+    rarity: params.rarity,
+    minIlvl: params.minIlvl,
+    filterSpec: params.filterSpec ?? null,
   });
 
+  const cached = params.cache.get(key);
+  if (cached) {
+    return { snapshot: cached, rateLimited: false };
+  }
+
+  const elapsed = Date.now() - params.lastFetchAt.ts;
+  if (params.lastFetchAt.ts > 0 && elapsed < REQUEST_DELAY_MS) {
+    await sleep(REQUEST_DELAY_MS - elapsed);
+  }
+  params.lastFetchAt.ts = Date.now();
+
   try {
-    const searchRes = await fetch(searchUrl, {
+    const res = await fetch(`${WORKER_API_BASE}/api/market-validate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'User-Agent': USER_AGENT,
       },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({
+        league: tradeLeague,
+        base: params.baseItemEn,
+        rarity: params.rarity,
+        minIlvl: params.minIlvl,
+        ...(params.filterSpec ? { filterSpec: params.filterSpec } : {}),
+      }),
+      signal: AbortSignal.timeout(15000),
     });
 
-    if (searchRes.status === 403 || searchRes.status === 429) {
+    if (!res.ok) {
       console.warn(
-        `[sync-profit-prices] ${tradeLeague} / ${blueprint.id}: HTTP ${searchRes.status} (Cloudflare/Rate Limit)`
+        `[sync-profit-prices] Worker HTTP ${res.status} for ${tradeLeague} / ${params.baseItemEn} (${params.rarity})`
       );
-      return { sellPriceExalted: null, sampleSize: 0, blocked: true };
+      return { snapshot: null, rateLimited: res.status === 429 };
     }
 
-    if (!searchRes.ok) {
-      return { sellPriceExalted: null, sampleSize: 0, blocked: false };
-    }
-
-    const searchJson = (await searchRes.json()) as { id?: string; result?: string[] };
-    const ids = (searchJson.result ?? []).slice(0, 10);
-    if (!searchJson.id || ids.length === 0) {
-      return { sellPriceExalted: null, sampleSize: 0, blocked: false };
-    }
-
-    await sleep(1200);
-
-    const fetchUrl = `https://www.pathofexile.com/api/trade2/fetch/${ids.join(',')}?query=${encodeURIComponent(
-      searchJson.id
-    )}&realm=poe2`;
-    const fetchRes = await fetch(fetchUrl, {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': USER_AGENT,
-      },
-      signal: AbortSignal.timeout(12000),
-    });
-
-    if (fetchRes.status === 403 || fetchRes.status === 429) {
-      return { sellPriceExalted: null, sampleSize: 0, blocked: true };
-    }
-    if (!fetchRes.ok) {
-      return { sellPriceExalted: null, sampleSize: 0, blocked: false };
-    }
-
-    const fetchJson = (await fetchRes.json()) as {
-      result?: Array<{
-        listing?: {
-          account?: { name?: string };
-          price?: { amount?: number; currency?: string };
-        };
-      }>;
-    };
-
-    const pricesEx: number[] = [];
-    const seenAccounts = new Set<string>();
-    for (const item of fetchJson.result ?? []) {
-      const acct = item.listing?.account?.name?.toLowerCase();
-      if (acct) {
-        if (seenAccounts.has(acct)) continue;
-        seenAccounts.add(acct);
+    const data = (await res.json()) as MarketValidationSnapshot;
+    if (!data.available) {
+      const isRl = data.reason === 'ggg_rate_limited';
+      if (isRl) {
+        console.warn(`[sync-profit-prices] GGG rate-limited on ${params.baseItemEn}; backing off...`);
       }
-      const p = item.listing?.price;
-      if (!p || typeof p.amount !== 'number' || !p.currency) continue;
-      const ex = convertListingPriceToExalted(
-        p.amount,
-        p.currency,
-        divineInExalted,
-        chaosInExalted
-      );
-      if (ex !== null) pricesEx.push(ex);
+      return { snapshot: null, rateLimited: isRl };
     }
 
-    pricesEx.sort((a, b) => a - b);
-    const median = computeAntiPriceFixMedian(pricesEx);
-    return { sellPriceExalted: median, sampleSize: pricesEx.length, blocked: false };
+    params.cache.set(key, data);
+    return { snapshot: data, rateLimited: false };
   } catch (err) {
     console.warn(
-      `[sync-profit-prices] Network error for ${blueprint.id}: ${(err as Error).message}`
+      `[sync-profit-prices] Network error for ${params.baseItemEn}: ${(err as Error).message}`
     );
-    return { sellPriceExalted: null, sampleSize: 0, blocked: false };
+    return { snapshot: null, rateLimited: false };
   }
 }
 
@@ -203,47 +158,100 @@ async function main() {
   const nowIso = new Date().toISOString();
   const skipLive = process.env.POE2_SKIP_LIVE_TRADE === '1';
   const allowSeedFallback = process.env.POE2_SEED_FALLBACK === '1';
+  const syncAllLeagues = process.env.POE2_SYNC_ALL_LEAGUES === '1';
+
+  // Prioritize active challenge league + Standard for live Trade 2 sync so 2-hour cron stays fast & polite
+  const liveLeagueSlugs = new Set([
+    meta.activeLeague,
+    ...(syncAllLeagues ? meta.availableLeagues.map((l) => l.slug) : []),
+  ]);
+
+  const queryCache = new Map<string, MarketValidationSnapshot>();
+  const lastFetchAt = { ts: 0 };
 
   for (const league of meta.availableLeagues) {
     const outPath = path.join(PROFIT_PRICES_DIR, `${league.slug}.json`);
     const existing = await readJsonSafe<LeagueProfitPricesDataset>(outPath);
-    const economy = await readJsonSafe<LeagueEconomyData>(
-      path.join(DATA_DIR, 'economy', `${league.slug}.json`)
-    );
-
-    const divineInExalted = economy?.rates.divineInExalted ?? 300;
-    const chaosInExalted =
-      economy && economy.rates.exaltedInChaos > 0
-        ? 1 / economy.rates.exaltedInChaos
-        : 15;
+    const shouldQueryLive = !skipLive && liveLeagueSlugs.has(league.slug);
 
     const nextPrices: Record<string, ProfitPriceEntry> = {};
-    let blockedForLeague = skipLive;
+    let consecutiveRateLimits = 0;
+    let liveSyncedCount = 0;
 
-    for (let i = 0; i < blueprints.length; i++) {
-      const bp = blueprints[i];
+    for (const bp of blueprints) {
       const prevEntry = existing?.prices[bp.id];
 
-      if (!blockedForLeague) {
-        if (i > 0) await sleep(REQUEST_DELAY_MS);
-        const live = await fetchBlueprintMedianPrice(
-          league.name,
-          bp,
-          divineInExalted,
-          chaosInExalted
-        );
+      if (shouldQueryLive && consecutiveRateLimits < 3) {
+        // 1. Finished Rare sell price + liquidity
+        const rareRes = await queryWorkerMarketValidate({
+          leagueName: league.name,
+          baseItemEn: bp.baseItemEn,
+          rarity: 'rare',
+          minIlvl: bp.rareTradeFilter?.minIlvl ?? bp.minIlvl,
+          filterSpec: bp.rareTradeFilter,
+          cache: queryCache,
+          lastFetchAt,
+        });
 
-        if (live.blocked) {
-          blockedForLeague = true;
+        if (rareRes.rateLimited) {
+          consecutiveRateLimits++;
+          await sleep(8000);
+        } else if (rareRes.snapshot) {
+          consecutiveRateLimits = 0;
         }
 
-        if (live.sellPriceExalted !== null) {
+        // 2. Starting base prices for every crafting route on this blueprint
+        const routeBasePrices: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>> = {
+          ...(prevEntry?.routeBasePricesExalted ?? {}),
+        };
+        const routeBaseCounts: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number>> = {
+          ...(prevEntry?.routeBaseCounts ?? {}),
+        };
+
+        for (const route of bp.routes ?? []) {
+          if (consecutiveRateLimits >= 3) break;
+          const rRes = await queryWorkerMarketValidate({
+            leagueName: league.name,
+            baseItemEn: bp.baseItemEn,
+            rarity: route.entryRarity,
+            minIlvl: route.baseTradeFilter?.minIlvl ?? bp.minIlvl,
+            filterSpec: route.baseTradeFilter,
+            cache: queryCache,
+            lastFetchAt,
+          });
+          if (rRes.rateLimited) {
+            consecutiveRateLimits++;
+            await sleep(8000);
+          } else if (rRes.snapshot) {
+            consecutiveRateLimits = 0;
+            if (rRes.snapshot.medianExalted !== null) {
+              routeBasePrices[route.kind] = rRes.snapshot.medianExalted;
+            }
+            routeBaseCounts[route.kind] = rRes.snapshot.listingCount;
+          }
+        }
+
+        const rareSnap = rareRes.snapshot;
+        if (rareSnap && (rareSnap.conservativeSellExalted !== null || rareSnap.medianExalted !== null)) {
+          liveSyncedCount++;
+          const primaryRouteKind =
+            bp.entryStrategy === 'magic-essence' ? 'magic-essence' : 'white-base';
           nextPrices[bp.id] = {
             blueprintId: bp.id,
-            sellPriceExalted: live.sellPriceExalted,
-            sampleSize: live.sampleSize,
+            sellPriceExalted: rareSnap.conservativeSellExalted ?? rareSnap.medianExalted,
+            medianSellExalted: rareSnap.medianExalted,
+            lowestSellExalted: rareSnap.lowestListingExalted,
+            baseCostExalted: routeBasePrices[primaryRouteKind] ?? prevEntry?.baseCostExalted ?? null,
+            routeBasePricesExalted: routeBasePrices,
+            routeBaseCounts,
+            liquidity: rareSnap.liquidity,
+            uniqueSellerCount: rareSnap.uniqueSellerCount,
+            medianListingAgeHours: rareSnap.medianListingAgeHours ?? null,
+            statusUsed: rareSnap.statusUsed,
+            tradeSearchUrl: rareSnap.tradeSearchUrl,
+            sampleSize: rareSnap.uniqueSellerCount ?? rareSnap.listingCount,
             updatedAt: nowIso,
-            source: 'pathofexile.com/trade2 (median #5-#10)',
+            source: `PoE 2 Trade 2 (${rareSnap.statusUsed === 'securable' ? 'Instant Buyout' : 'Live'} via Worker)`,
           };
           continue;
         }
@@ -285,7 +293,7 @@ async function main() {
 
     await fs.writeFile(outPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
     console.log(
-      `[sync-profit-prices] Wrote ${path.relative(process.cwd(), outPath)} (${Object.keys(nextPrices).length} blueprints)`
+      `[sync-profit-prices] Wrote ${path.relative(process.cwd(), outPath)} (${Object.keys(nextPrices).length} blueprints; ${liveSyncedCount} live-synced)`
     );
   }
 }

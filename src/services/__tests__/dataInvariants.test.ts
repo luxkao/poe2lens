@@ -231,6 +231,18 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
         base!.tags
       );
 
+      const checkCurrencyId = (rawCid: string, label: string, stepOrder?: number) => {
+        const cid = rawCid.toLowerCase();
+        const isKnownCurrency =
+          BASIC_VENDOR_ORBS.has(cid) ||
+          economyIds.has(cid) ||
+          economyIds.has(`curr-${cid}`);
+        expect(
+          isKnownCurrency,
+          `Unknown ${label} "${rawCid}" on blueprint "${bp.id}"${stepOrder ? ` step ${stepOrder}` : ''}`
+        ).toBe(true);
+      };
+
       // Every step with targetModGroup MUST resolve dynamically (never silently fallback)
       for (const step of bp.steps) {
         expect(step.salvageKind, `Missing salvageKind on ${bp.id} step ${step.order}`).toBeDefined();
@@ -239,21 +251,9 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
           `Missing salvage note on ${bp.id} step ${step.order}`
         ).toBeTruthy();
 
-        const checkCurrencyId = (rawCid: string, label: string) => {
-          const cid = rawCid.toLowerCase();
-          const isKnownCurrency =
-            BASIC_VENDOR_ORBS.has(cid) ||
-            economyIds.has(cid) ||
-            economyIds.has(`curr-${cid}`);
-          expect(
-            isKnownCurrency,
-            `Unknown ${label} "${rawCid}" on blueprint "${bp.id}" step ${step.order}`
-          ).toBe(true);
-        };
-
-        checkCurrencyId(step.currencyId, 'currencyId');
+        checkCurrencyId(step.currencyId, 'currencyId', step.order);
         for (const extra of step.extraCurrencies ?? []) {
-          checkCurrencyId(extra.currencyId, 'extraCurrency');
+          checkCurrencyId(extra.currencyId, 'extraCurrency', step.order);
         }
 
         if (step.targetModGroup) {
@@ -345,6 +345,38 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
           rule.modGroups.includes(bp.boughtMagicModGroup!),
           `Essence collision on "${bp.id}": Magic base modGroup "${bp.boughtMagicModGroup}" collides with Step 1 "${essenceId}" (${rule.modGroups.join(',')})!`
         ).toBe(false);
+      }
+
+      // Every route's Essence rules + dynamic targetModGroup MUST be valid
+      for (const route of bp.routes ?? []) {
+        if (route.kind === 'magic-essence') {
+          const rEssenceId = route.steps[0]?.currencyId?.toLowerCase() ?? '';
+          const rRule = POE2_ESSENCE_RULES[rEssenceId];
+          expect(rRule, `Undocumented Essence "${rEssenceId}" on ${bp.id}:${route.id}`).toBeDefined();
+          expect(
+            rRule.allowedClasses.includes(cls!.id),
+            `Invalid PoE 2 mechanic on ${bp.id}:${route.id}: "${rEssenceId}" cannot apply to "${cls!.id}"`
+          ).toBe(true);
+          if (route.boughtMagicModGroup) {
+            expect(
+              rRule.modGroups.includes(route.boughtMagicModGroup),
+              `Essence collision on ${bp.id}:${route.id}`
+            ).toBe(false);
+          }
+        }
+        for (const rStep of route.steps) {
+          checkCurrencyId(rStep.currencyId, `route:${route.id}.currencyId`);
+          for (const ex of rStep.extraCurrencies ?? []) {
+            checkCurrencyId(ex.currencyId, `route:${route.id}.extraCurrency`);
+          }
+          if (rStep.targetModGroup) {
+            const resolved = resolveDynamicStepProbability(bp, rStep, crafting);
+            expect(
+              resolved.source,
+              `Blueprint "${bp.id}" route "${route.id}" step ${rStep.order} targetModGroup="${rStep.targetModGroup}" fell back!`
+            ).toBe('dynamic_weight');
+          }
+        }
       }
 
       // Universal Local vs Global PoE 2 Trade 2 stat ID checks on magicTradeFilter & rareTradeFilter

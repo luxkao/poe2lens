@@ -607,4 +607,102 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
     });
     expect(multiRes.stepMetrics[0].hitChance).toBeCloseTo(1 - Math.pow(0.9, 3), 5);
   });
+
+  it('compares multiple crafting routes + Buy Direct automatically and opens on the mathematically optimal route', () => {
+    const multiRouteBp: ProfitBlueprint = {
+      id: 'multi-route-test',
+      patch: '1.0.0',
+      titleEn: 'Multi-Route Boots',
+      titlePt: 'Botas Multi-Rota',
+      tier: 'entry',
+      baseItemEn: 'Drakeskin Boots',
+      baseItemPt: 'Botas',
+      minIlvl: 82,
+      baseCostExaltedFallback: 2,
+      targetModsEn: ['35% MS', 'Life', 'Res'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [],
+      routes: [
+        {
+          id: 'white-base',
+          kind: 'white-base',
+          labelEn: 'White Base (3:1 Reforge)',
+          labelPt: 'Base Branca',
+          entryRarity: 'normal',
+          baseCostExaltedFallback: 10,
+          steps: [
+            {
+              order: 1,
+              action: 'Transmute + Augment',
+              currencyId: 'curr-exalted-orb',
+              currencyQtyPerTry: 1,
+              consumesBaseOnFail: true,
+              reforgeThreeToOne: false,
+              fallbackHitChance: 0.05, // E[N] = 20 -> 20 * 11 = 220 Ex
+              instructionPt: 'P1',
+              stopConditionPt: 'S1',
+            },
+          ],
+        },
+        {
+          id: 'magic-essence',
+          kind: 'magic-essence',
+          labelEn: 'Magic Base + Essence',
+          labelPt: 'Base Mágica + Essência',
+          entryRarity: 'magic',
+          baseCostExaltedFallback: 80,
+          steps: [
+            {
+              order: 1,
+              action: 'Apply Essence',
+              currencyId: 'curr-exalted-orb',
+              currencyQtyPerTry: 10,
+              consumesBaseOnFail: false,
+              fallbackHitChance: 1.0, // 80 + 10 = 90 Ex (BEST!)
+              instructionPt: 'P1',
+              stopConditionPt: 'S1',
+            },
+          ],
+        },
+      ],
+    };
+
+    // Case 1: Live sell = 250 Ex -> Magic + Essence (90 Ex) beats White Base (220 Ex) AND beats Buy Direct (250 Ex)
+    const craftOptimal = calculateBlueprintProfit({
+      blueprint: multiRouteBp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 250,
+    });
+    expect(craftOptimal.activeRouteId).toBe('magic-essence');
+    expect(craftOptimal.optimalRouteKind).toBe('magic-essence');
+    expect(craftOptimal.buyDirectBeatsCrafting).toBe(false);
+    expect(craftOptimal.evCostExalted).toBe(90);
+    expect(craftOptimal.evaluatedRoutes).toHaveLength(3); // white-base, magic-essence, buy-direct
+
+    // Case 2: Live Buy Direct ask drops to 60 Ex -> flags Buy Direct as optimal!
+    const buyOptimal = calculateBlueprintProfit({
+      blueprint: multiRouteBp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 54,
+      liveBuyDirectAskExalted: 60,
+    });
+    expect(buyOptimal.buyDirectBeatsCrafting).toBe(true);
+    expect(buyOptimal.optimalRouteKind).toBe('buy-direct');
+    // Still exposes best crafting route steps so user can see why crafting loses (90 Ex vs 60 Ex)
+    expect(buyOptimal.activeRouteId).toBe('magic-essence');
+
+    // Case 3: User can explicitly inspect the alternative White Base route
+    const inspectedAlt = calculateBlueprintProfit({
+      blueprint: multiRouteBp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 250,
+      selectedRouteId: 'white-base',
+    });
+    expect(inspectedAlt.activeRouteId).toBe('white-base');
+    expect(inspectedAlt.evCostExalted).toBe(220);
+    expect(inspectedAlt.optimalRouteKind).toBe('magic-essence');
+  });
 });

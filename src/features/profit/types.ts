@@ -2,6 +2,20 @@ export type RiskTier = 'entry' | 'intermediate' | 'high-end';
 
 export type EntryStrategy = 'white-base' | 'magic-essence' | 'omen-craft' | 'midgame';
 
+export type CraftRouteKind = 'white-base' | 'magic-essence' | 'semi-rare-omen' | 'buy-direct';
+
+export interface BlueprintAlternativeRoute {
+  id: string; // e.g. "white-base" | "magic-essence" | "semi-rare-omen"
+  kind: Exclude<CraftRouteKind, 'buy-direct'>;
+  labelEn: string;
+  labelPt: string;
+  entryRarity: 'normal' | 'magic' | 'rare';
+  boughtMagicModGroup?: string;
+  baseCostExaltedFallback: number;
+  baseTradeFilter?: TradeQueryFilterSpec;
+  steps: CraftStep[];
+}
+
 export type SalvageKind =
   | 'reforge-3to1'
   | 'salvage-bench'
@@ -68,8 +82,11 @@ export interface ProfitBlueprint {
   entryStrategy?: EntryStrategy;
   entryRarity?: 'normal' | 'magic' | 'rare';
   boughtMagicModGroup?: string; // Mod group already present on a purchased Magic base (validated against Step 1 Essence collision)
+  whiteTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for Normal (white) base
   magicTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for purchasing the Magic Base
+  semiRareTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for Semi-Finished Rare base
   rareTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for pricing comparable Finished Rares
+  routes?: BlueprintAlternativeRoute[]; // Multi-route options compared automatically to pick the optimal path
   metaBuilds?: string[]; // Popular Patch 1.0 meta builds demanding this item
   metaSource?: string; // e.g. "Maxroll PoE 2 1.0 Meta"
   itemClassId?: string; // Matches crafting-mods.json itemClasses[].id (for Forge shortcut)
@@ -87,8 +104,18 @@ export interface ProfitBlueprint {
 
 export interface ProfitPriceEntry {
   blueprintId: string;
-  sellPriceExalted: number | null;
-  baseCostExalted?: number | null;
+  sellPriceExalted: number | null; // Conservative 90% median sell price (flipping target)
+  medianSellExalted?: number | null; // Raw anti-price-fixer median ask (Buy Direct benchmark)
+  lowestSellExalted?: number | null;
+  baseCostExalted?: number | null; // Primary route base cost (backward compat)
+  /** Live median prices for each route's starting base, keyed by route kind ('white-base' | 'magic-essence' | 'semi-rare-omen'). */
+  routeBasePricesExalted?: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>>;
+  routeBaseCounts?: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number>>;
+  liquidity?: LiquidityTier;
+  uniqueSellerCount?: number;
+  medianListingAgeHours?: number | null;
+  statusUsed?: 'securable' | 'available' | 'online';
+  tradeSearchUrl?: string;
   sampleSize: number;
   updatedAt: string;
   source?: string;
@@ -143,7 +170,7 @@ export interface MarketValidationSnapshot {
   reason?: string;
   league: string;
   baseItemEn: string;
-  rarity: 'magic' | 'rare';
+  rarity: 'normal' | 'magic' | 'rare';
   minIlvl: number;
   lowestListingExalted: number | null;
   medianExalted: number | null;
@@ -159,8 +186,50 @@ export interface MarketValidationSnapshot {
   cached?: boolean;
 }
 
+export interface EvaluatedRouteOption {
+  id: string;
+  kind: CraftRouteKind;
+  labelEn: string;
+  labelPt: string;
+  entryRarity: 'normal' | 'magic' | 'rare';
+  baseTradeFilter?: TradeQueryFilterSpec;
+  baseCostExalted: number;
+  basePriceSource: 'live_trade' | 'manual_override' | 'fallback';
+  evCostExalted: number;
+  p50CostExalted: number;
+  p90BudgetExalted: number;
+  netProfitExalted: number | null;
+  roiPercent: number | null;
+  profitProbabilityPercent: number | null;
+  isOptimal: boolean;
+  isBestCraftingRoute: boolean;
+  stepMetrics: CraftStepMetrics[];
+  baseConsumedOnStep1Fail: boolean;
+  usesReforgeRecycling: boolean;
+  cascadesOnStep2Fail: boolean;
+  cascadeMultiplierEv: number;
+  evBaseComponentExalted: number;
+  evStepsComponentExalted: number;
+  evSalvageCreditExalted: number;
+}
+
 export interface ProfitBlueprintMetrics {
   blueprint: ProfitBlueprint;
+  activeRouteId: string;
+  activeRouteKind: CraftRouteKind;
+  activeRouteLabelEn: string;
+  activeRouteLabelPt: string;
+  optimalRouteKind: CraftRouteKind;
+  optimalRouteLabelEn: string;
+  optimalRouteLabelPt: string;
+  buyDirectBeatsCrafting: boolean;
+  buyDirectAskExalted: number | null;
+  evaluatedRoutes: EvaluatedRouteOption[];
+  liquidity?: LiquidityTier;
+  medianListingAgeHours?: number | null;
+  uniqueSellerCount?: number;
+  statusUsed?: 'securable' | 'available' | 'online';
+  syncedTradeSearchUrl?: string;
   baseCostExalted: number;
   isManualBaseOverride: boolean;
   baseConsumedOnStep1Fail: boolean;

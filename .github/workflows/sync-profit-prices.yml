@@ -2,8 +2,8 @@ name: Sync PoE 2 Profit Crafting Prices
 
 on:
   schedule:
-    # Conservative 6-hour schedule to strictly respect GGG Trade 2 rate limits
-    - cron: '15 */6 * * *'
+    # Sync live PoE 2 Trade 2 multi-route prices every 2 hours via Cloudflare Worker edge proxy
+    - cron: '15 */2 * * *'
   workflow_dispatch:
 
 permissions:

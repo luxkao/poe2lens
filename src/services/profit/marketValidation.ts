@@ -30,7 +30,7 @@ export function resolveApiOrigin(): string {
 export async function fetchMarketValidation(params: {
   league: string;
   baseItemEn: string;
-  rarity: 'magic' | 'rare';
+  rarity: 'normal' | 'magic' | 'rare';
   minIlvl: number;
   filterSpec?: TradeQueryFilterSpec;
   signal?: AbortSignal;

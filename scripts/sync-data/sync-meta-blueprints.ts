@@ -12,6 +12,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {
+  BlueprintAlternativeRoute,
   CraftStep,
   ProfitBlueprint,
   StepCurrencyInput,
@@ -2126,33 +2127,54 @@ const TRADE2_STATS = {
   MAX_FIRE_RES: 'explicit.stat_4095671657',
 } as const;
 
+interface BuiltBlueprintFilters {
+  whiteTradeFilter: TradeQueryFilterSpec;
+  magicTradeFilter?: TradeQueryFilterSpec;
+  semiRareTradeFilter?: TradeQueryFilterSpec;
+  rareTradeFilter: TradeQueryFilterSpec;
+}
+
 function buildBlueprintTradeFilters(
   seed: BlueprintSeed,
   classId: string
-): { magicTradeFilter?: TradeQueryFilterSpec; rareTradeFilter: TradeQueryFilterSpec } {
+): BuiltBlueprintFilters {
   const id = seed.id;
+  const whiteTradeFilter: TradeQueryFilterSpec = { rarity: 'normal', minIlvl: seed.minIlvl };
   let magicTradeFilter: TradeQueryFilterSpec | undefined;
+  let semiRareTradeFilter: TradeQueryFilterSpec | undefined;
   let rareTradeFilter: TradeQueryFilterSpec = { rarity: 'rare', minIlvl: seed.minIlvl };
 
   // Boots (EV / ES / Magic 35% MS)
   if (classId === 'boots') {
     const isEs = seed.baseItemEn.toLowerCase().includes('sekhema');
     const isMagic35 = seed.entryStrategy === 'magic-essence';
-    if (isMagic35) {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MS, min: 35 }] }],
-      };
-    }
-    rareTradeFilter = {
+    const msMin = isMagic35 ? 35 : 30;
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MS, min: msMin }] }],
+    };
+    semiRareTradeFilter = {
       rarity: 'rare',
-      ...(isEs ? { minEs: 120 } : {}),
+      ...(isEs ? { minEs: 100 } : {}),
       statGroups: [
         {
           type: 'and',
           filters: [
-            { id: TRADE2_STATS.MS, min: isMagic35 ? 35 : 30 },
+            { id: TRADE2_STATS.MS, min: msMin },
+            ...(!isEs ? [{ id: TRADE2_STATS.TOTAL_LIFE, min: 75 }] : []),
+          ],
+        },
+      ],
+    };
+    rareTradeFilter = {
+      rarity: 'rare',
+      ...(isEs ? { minEs: 140 } : {}),
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.MS, min: msMin },
             ...(!isEs ? [{ id: TRADE2_STATS.TOTAL_LIFE, min: 90 }] : []),
             { id: TRADE2_STATS.TOTAL_RES, min: 55 },
           ],
@@ -2160,23 +2182,25 @@ function buildBlueprintTradeFilters(
       ],
     };
   } else if (classId === 'focus') {
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.FLAT_ES_LOCAL, min: 70 }] }],
-      };
-    }
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.FLAT_ES_LOCAL, min: 70 }] }],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      minEs: seed.tier === 'intermediate' ? 320 : 280,
+    };
     rareTradeFilter = {
       rarity: 'rare',
-      minEs: seed.tier === 'intermediate' ? 310 : 270,
+      minEs: seed.tier === 'intermediate' ? 380 : 330,
       statGroups: [
         {
           type: 'count',
           min: 1,
           filters: [
-            { id: TRADE2_STATS.CAST_SPEED, min: 15 },
-            { id: TRADE2_STATS.SPELL_CRIT, min: 35 },
+            { id: TRADE2_STATS.CAST_SPEED, min: 18 },
+            { id: TRADE2_STATS.SPELL_CRIT, min: 45 },
             { id: TRADE2_STATS.ALL_SPELL, min: 1 },
           ],
         },
@@ -2194,9 +2218,8 @@ function buildBlueprintTradeFilters(
         { id: TRADE2_STATS.ALL_SPELL, min: 3 },
       ],
     };
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [spellGroup] };
-    }
+    magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [spellGroup] };
+    semiRareTradeFilter = { rarity: 'rare', statGroups: [spellGroup] };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
@@ -2212,19 +2235,22 @@ function buildBlueprintTradeFilters(
       ],
     };
   } else if (classId === 'staff') {
+    const staffSpellGroup = {
+      type: 'count' as const,
+      min: 1,
+      filters: [
+        { id: TRADE2_STATS.COLD_SPELL, min: 5 },
+        { id: TRADE2_STATS.LIGHTNING_SPELL, min: 5 },
+        { id: TRADE2_STATS.FIRE_SPELL, min: 5 },
+        { id: TRADE2_STATS.CHAOS_SPELL, min: 5 },
+      ],
+    };
+    magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [staffSpellGroup] };
+    semiRareTradeFilter = { rarity: 'rare', statGroups: [staffSpellGroup] };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
-        {
-          type: 'count',
-          min: 1,
-          filters: [
-            { id: TRADE2_STATS.COLD_SPELL, min: 5 },
-            { id: TRADE2_STATS.LIGHTNING_SPELL, min: 5 },
-            { id: TRADE2_STATS.FIRE_SPELL, min: 5 },
-            { id: TRADE2_STATS.CHAOS_SPELL, min: 5 },
-          ],
-        },
+        staffSpellGroup,
         {
           type: 'count',
           min: 1,
@@ -2236,31 +2262,37 @@ function buildBlueprintTradeFilters(
       ],
     };
   } else if (classId === 'sceptre') {
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
-      };
-      rareTradeFilter = {
-        rarity: 'rare',
-        statGroups: [
-          {
-            type: 'and',
-            filters: [
-              { id: TRADE2_STATS.MINION_SKILLS, min: 4 },
-              { id: TRADE2_STATS.ALLY_DMG, min: 65 },
-            ],
-          },
-        ],
-      };
-    } else {
-      rareTradeFilter = {
-        rarity: 'rare',
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
-      };
-    }
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
+    };
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.MINION_SKILLS, min: 4 },
+            { id: TRADE2_STATS.ALLY_DMG, min: 65 },
+          ],
+        },
+      ],
+    };
   } else if (classId === 'quiver') {
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.PROJ_SPEED, min: 25 }] }],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.PROJ_SPEED, min: 25 }] }],
+    };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
@@ -2275,22 +2307,23 @@ function buildBlueprintTradeFilters(
     };
   } else if (classId === 'gloves') {
     const isMelee = id.includes('melee');
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [
-          {
-            type: 'and',
-            filters: [
-              isMelee
-                ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
-                : { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 13 },
-            ],
-          },
-        ],
-      };
-    }
+    const primaryFilter = isMelee
+      ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
+      : { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 13 };
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [primaryFilter] }],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: [primaryFilter, { id: TRADE2_STATS.TOTAL_LIFE, min: 70 }],
+        },
+      ],
+    };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
@@ -2308,25 +2341,30 @@ function buildBlueprintTradeFilters(
     };
   } else if (classId === 'helmet') {
     const isMinion = id.includes('minion');
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [
-          {
-            type: 'and',
-            filters: [
-              isMinion
-                ? { id: TRADE2_STATS.MINION_SKILLS, min: 2 }
-                : { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 22 },
-            ],
-          },
-        ],
-      };
-    }
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            isMinion
+              ? { id: TRADE2_STATS.MINION_SKILLS, min: 2 }
+              : { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 22 },
+          ],
+        },
+      ],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      minEs: isMinion ? 150 : 95,
+      ...(isMinion
+        ? { statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 2 }] }] }
+        : {}),
+    };
     rareTradeFilter = {
       rarity: 'rare',
-      minEs: isMinion ? 180 : 110,
+      minEs: isMinion ? 210 : 130,
       statGroups: [
         {
           type: 'and',
@@ -2339,26 +2377,29 @@ function buildBlueprintTradeFilters(
     };
   } else if (classId === 'body_armour') {
     const isPureEs = id.includes('body-es');
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [
-          {
-            type: 'and',
-            filters: [
-              isPureEs
-                ? { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 80 }
-                : { id: TRADE2_STATS.EV_ES_PCT, min: 85 },
-            ],
-          },
-        ],
-      };
-    }
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            isPureEs
+              ? { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 80 }
+              : { id: TRADE2_STATS.EV_ES_PCT, min: 85 },
+          ],
+        },
+      ],
+    };
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      minEs: isPureEs ? 440 : 150,
+      ...(isPureEs ? {} : { minEvasion: 420 }),
+    };
     rareTradeFilter = {
       rarity: 'rare',
-      minEs: isPureEs ? 500 : 180,
-      ...(isPureEs ? {} : { minEvasion: 500 }),
+      minEs: isPureEs ? 560 : 190,
+      ...(isPureEs ? {} : { minEvasion: 520 }),
       statGroups: [
         {
           type: 'and',
@@ -2370,9 +2411,14 @@ function buildBlueprintTradeFilters(
       ],
     };
   } else if (classId === 'tower_shield') {
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      minArmour: 700,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.TOTAL_LIFE, min: 70 }] }],
+    };
     rareTradeFilter = {
       rarity: 'rare',
-      minArmour: 800,
+      minArmour: 850,
       statGroups: [
         {
           type: 'and',
@@ -2384,6 +2430,10 @@ function buildBlueprintTradeFilters(
       ],
     };
   } else if (classId === 'belt') {
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.TOTAL_LIFE, min: 100 }] }],
+    };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
@@ -2398,6 +2448,17 @@ function buildBlueprintTradeFilters(
     };
   } else if (classId === 'ring') {
     const isBreach = id.includes('breach');
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: isBreach
+            ? [{ id: TRADE2_STATS.TOTAL_ATTR, min: 40 }]
+            : [{ id: TRADE2_STATS.CHAOS_RES, min: 18 }],
+        },
+      ],
+    };
     rareTradeFilter = {
       rarity: 'rare',
       statGroups: [
@@ -2427,8 +2488,9 @@ function buildBlueprintTradeFilters(
         { id: TRADE2_STATS.MELEE_SKILLS, min: 3 },
       ],
     };
+    magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [skillGroup] };
+    semiRareTradeFilter = { rarity: 'rare', statGroups: [skillGroup] };
     if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [skillGroup] };
       rareTradeFilter = {
         rarity: 'rare',
         statGroups: [
@@ -2452,21 +2514,23 @@ function buildBlueprintTradeFilters(
     classId === 'quarterstaff' ||
     classId === 'two_hand_mace'
   ) {
-    if (seed.entryStrategy === 'magic-essence') {
-      magicTradeFilter = {
-        rarity: 'magic',
-        minIlvl: seed.minIlvl,
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.PCT_PHYS, min: 135 }] }],
-      };
-    }
+    magicTradeFilter = {
+      rarity: 'magic',
+      minIlvl: seed.minIlvl,
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.PCT_PHYS, min: 135 }] }],
+    };
     const minPdps =
       seed.tier === 'high-end'
         ? classId === 'spear'
-          ? 320
-          : 420
+          ? 340
+          : 440
         : classId === 'spear'
-        ? 240
-        : 310;
+        ? 250
+        : 320;
+    semiRareTradeFilter = {
+      rarity: 'rare',
+      minPdps: Math.round(minPdps * 0.85),
+    };
     rareTradeFilter = {
       rarity: 'rare',
       minPdps,
@@ -2531,7 +2595,7 @@ function buildBlueprintTradeFilters(
     }
   }
 
-  return { magicTradeFilter, rareTradeFilter };
+  return { whiteTradeFilter, magicTradeFilter, semiRareTradeFilter, rareTradeFilter };
 }
 
 /**
@@ -2613,6 +2677,288 @@ function enrichBlueprintSteps(seed: BlueprintSeed): CraftStep[] {
   });
 }
 
+const MERGED_DUPLICATE_SEED_IDS = new Set([
+  'boots-ev-ms-life-reforge',
+  'boots-es-ms-def-reforge',
+  'wand-plus-spell-skills',
+  'focus-magic-es-essence',
+]);
+
+function inferWhiteBaseLabelFilter(seed: BlueprintSeed, classId: string): string | undefined {
+  if (seed.boughtMagicModGroup !== 'IncreaseSocketedGemLevel') return undefined;
+  if (classId === 'wand') {
+    return 'Lightning Spell Skills|Fire Spell Skills|Cold Spell Skills|Chaos Spell Skills|all Spell Skills';
+  }
+  if (classId === 'sceptre' || (classId === 'helmet' && seed.id.includes('minion'))) {
+    return 'Minion Skills';
+  }
+  if (classId === 'gloves' && seed.id.includes('melee')) {
+    return 'Melee Skills';
+  }
+  if (classId === 'amulet') {
+    return 'Spell Skills|Minion Skills|Projectile Skills|Melee Skills';
+  }
+  return undefined;
+}
+
+function inferMagicEssenceForClass(
+  seed: BlueprintSeed,
+  classId: string
+): { currencyId: string; boughtModGroup: string; labelEn: string; labelPt: string } | null {
+  if (classId === 'bow' || classId === 'crossbow' || classId === 'spear' || classId === 'quarterstaff' || classId === 'two_hand_mace') {
+    return {
+      currencyId: 'essence-greater-abrasion',
+      boughtModGroup: 'LocalPhysicalDamagePercent',
+      labelEn: 'Greater Essence of Abrasion',
+      labelPt: 'Essência Maior da Abrasão',
+    };
+  }
+  if (classId === 'sceptre') {
+    return {
+      currencyId: 'essence-greater-command',
+      boughtModGroup: 'IncreaseSocketedGemLevel',
+      labelEn: 'Greater Essence of Command',
+      labelPt: 'Essência Maior do Comando',
+    };
+  }
+  if (classId === 'wand' || classId === 'staff') {
+    return {
+      currencyId: 'essence-greater-sorcery',
+      boughtModGroup: 'IncreaseSocketedGemLevel',
+      labelEn: 'Greater Essence of Sorcery',
+      labelPt: 'Essência Maior da Feitiçaria',
+    };
+  }
+  if (classId === 'focus') {
+    return {
+      currencyId: 'essence-greater-enhancement',
+      boughtModGroup: 'BaseLocalDefences',
+      labelEn: 'Greater Essence of Enhancement',
+      labelPt: 'Essência Maior do Aprimoramento',
+    };
+  }
+  if (classId === 'amulet') {
+    return {
+      currencyId: 'essence-greater-body',
+      boughtModGroup: 'IncreaseSocketedGemLevel',
+      labelEn: 'Greater Essence of the Body',
+      labelPt: 'Essência Maior do Corpo',
+    };
+  }
+  if (classId === 'quiver') {
+    return {
+      currencyId: 'essence-greater-abrasion',
+      boughtModGroup: 'ProjectileSpeed',
+      labelEn: 'Greater Essence of Abrasion',
+      labelPt: 'Essência Maior da Abrasão',
+    };
+  }
+  if (classId === 'boots') {
+    const isEs = seed.baseItemEn.toLowerCase().includes('sekhema');
+    return isEs
+      ? {
+          currencyId: 'essence-greater-enhancement',
+          boughtModGroup: 'MovementVelocity',
+          labelEn: 'Greater Essence of Enhancement',
+          labelPt: 'Essência Maior do Aprimoramento',
+        }
+      : {
+          currencyId: 'essence-greater-body',
+          boughtModGroup: 'MovementVelocity',
+          labelEn: 'Greater Essence of the Body',
+          labelPt: 'Essência Maior do Corpo',
+        };
+  }
+  return null;
+}
+
+function buildMultiRoutesForBlueprint(
+  seed: BlueprintSeed,
+  enrichedSteps: CraftStep[],
+  classId: string,
+  filters: BuiltBlueprintFilters
+): BlueprintAlternativeRoute[] {
+  const routes: BlueprintAlternativeRoute[] = [];
+  const isPrimaryMagic = seed.entryStrategy === 'magic-essence';
+  const whiteBaseFallback = Math.max(
+    1,
+    Math.min(18, Number((seed.baseCostExaltedFallback * (isPrimaryMagic ? 0.08 : 1)).toFixed(1)))
+  );
+
+  // 1. Primary curated route
+  routes.push({
+    id: isPrimaryMagic ? 'magic-essence' : 'white-base',
+    kind: isPrimaryMagic ? 'magic-essence' : 'white-base',
+    labelEn: isPrimaryMagic ? 'Magic Base + Essence' : 'White Base (3:1 Reforge)',
+    labelPt: isPrimaryMagic ? 'Base Mágica + Essência' : 'Base Branca (Reforja 3:1)',
+    entryRarity: isPrimaryMagic ? 'magic' : 'normal',
+    ...(seed.boughtMagicModGroup ? { boughtMagicModGroup: seed.boughtMagicModGroup } : {}),
+    baseCostExaltedFallback: seed.baseCostExaltedFallback,
+    baseTradeFilter: isPrimaryMagic ? filters.magicTradeFilter : filters.whiteTradeFilter,
+    steps: enrichedSteps,
+  });
+
+  // 2. Complementary entry route: White Base 3:1 for Magic+Essence seeds, OR Magic+Essence for White-Base/Omen seeds
+  if (isPrimaryMagic && seed.boughtMagicModGroup) {
+    const labelFilter = inferWhiteBaseLabelFilter(seed, classId);
+    const whiteRollStep: CraftStep = {
+      order: 1,
+      action: `Transmute + Augment (${seed.baseItemEn} ilvl ${seed.minIlvl}+)`,
+      currencyId: 'orb-of-augmentation',
+      currencyQtyPerTry: 1,
+      extraCurrencies: [{ currencyId: 'orb-of-transmutation', qtyPerTry: 1 }],
+      consumesBaseOnFail: true,
+      reforgeThreeToOne: true,
+      targetModGroup: seed.boughtMagicModGroup,
+      ...(labelFilter ? { targetModLabelContains: labelFilter } : {}),
+      targetMaxTier:
+        seed.boughtMagicModGroup === 'IncreaseSocketedGemLevel' ||
+        seed.boughtMagicModGroup === 'MovementVelocity'
+          ? 1
+          : 2,
+      fallbackHitChance: 0.025,
+      instructionEn: `Buy Normal (white) ilvl ${seed.minIlvl}+ ${seed.baseItemEn} bases and roll Transmutation + Augmentation until hitting the T1 target magic mod instead of paying Trade premium for a pre-rolled Magic base.`,
+      instructionPt: `Compre bases Normais (brancas) ${seed.baseItemEn} ilvl ${seed.minIlvl}+ e role Transmutation + Augmentation até bater o mod T1 desejado, economizando o prêmio da base mágica pronta.`,
+      stopConditionEn: 'Recycle every base that misses the T1 primary mod on the Reforging Bench.',
+      stopConditionPt: 'Recicle toda base que não bater o mod T1 principal na Bancada de Reforja.',
+      salvageKind: 'reforge-3to1',
+      salvageNoteEn: 'Reforge 3-to-1 failed magic bases to cut net base spend by 33%.',
+      salvageNotePt: 'Reforja 3-para-1 nas bases mágicas falhas corta 33% do gasto de bases.',
+    };
+    const shiftedSteps: CraftStep[] = enrichedSteps.map((st, idx) => ({
+      ...st,
+      order: idx + 2,
+      action: idx === 0 ? st.action.replace(/^Buy Magic [^+]+\+\s*/i, 'Apply ') : st.action,
+    }));
+    routes.push({
+      id: 'white-base',
+      kind: 'white-base',
+      labelEn: 'White Base (3:1 Reforge)',
+      labelPt: 'Base Branca (Reforja 3:1)',
+      entryRarity: 'normal',
+      baseCostExaltedFallback: whiteBaseFallback,
+      baseTradeFilter: filters.whiteTradeFilter,
+      steps: [whiteRollStep, ...shiftedSteps],
+    });
+  } else if (!isPrimaryMagic && filters.magicTradeFilter) {
+    const ess = inferMagicEssenceForClass(seed, classId);
+    const rule = ess ? POE2_ESSENCE_RULES[ess.currencyId] : undefined;
+    if (
+      ess &&
+      rule &&
+      rule.allowedClasses.includes(classId) &&
+      !rule.modGroups.includes(ess.boughtModGroup)
+    ) {
+      const finishingSteps = enrichedSteps.slice(1).map((st, idx) => ({
+        ...st,
+        order: idx + 2,
+      }));
+      const magicEssenceSteps: CraftStep[] = [
+        {
+          order: 1,
+          action: `Buy Magic ${seed.baseItemEn} + ${ess.labelEn}`,
+          currencyId: ess.currencyId,
+          currencyQtyPerTry: 1,
+          consumesBaseOnFail: false,
+          fallbackHitChance: 1.0,
+          instructionEn: `Skip white-base RNG: buy a Magic ilvl ${seed.minIlvl}+ ${seed.baseItemEn} already carrying the primary T1 mod, then upgrade deterministically to Rare with ${ess.labelEn}.`,
+          instructionPt: `Pule o RNG de base branca: compre um(a) ${seed.baseItemEn} Mágico(a) ilvl ${seed.minIlvl}+ já com o mod T1 principal e aplique ${ess.labelPt} para virar Raro de forma determinística.`,
+          stopConditionEn: 'Deterministic Step 1 (100%): compare live Magic Base + Essence cost against White Base EV.',
+          stopConditionPt: 'Passo 1 determinístico (100%): compare o custo da Base Mágica + Essência contra o EV da Base Branca.',
+          salvageKind: 'keep-as-is',
+          salvageNoteEn: 'Zero base loss on Step 1.',
+          salvageNotePt: 'Zero perda de base no Passo 1.',
+        },
+        ...finishingSteps,
+      ];
+      routes.push({
+        id: 'magic-essence',
+        kind: 'magic-essence',
+        labelEn: 'Magic Base + Essence',
+        labelPt: 'Base Mágica + Essência',
+        entryRarity: 'magic',
+        boughtMagicModGroup: ess.boughtModGroup,
+        baseCostExaltedFallback: Math.round(
+          Math.max(25, seed.estimatedBaselineSellEx * 0.22)
+        ),
+        baseTradeFilter: filters.magicTradeFilter,
+        steps: magicEssenceSteps,
+      });
+    }
+  }
+
+  // 3. Semi-Finished Rare + Omen Finish route (when a clean mid-stage Rare exists on Trade 2)
+  if (filters.semiRareTradeFilter) {
+    const finalOmenId =
+      classId === 'focus' || classId === 'body_armour' || classId === 'helmet'
+        ? 'omen-dextral-exaltation'
+        : classId === 'sceptre'
+        ? 'omen-sinistral-exaltation'
+        : classId === 'bow' ||
+          classId === 'crossbow' ||
+          classId === 'spear' ||
+          classId === 'quarterstaff' ||
+          classId === 'two_hand_mace'
+        ? 'omen-dextral-exaltation'
+        : 'omen-greater-exaltation';
+
+    const semiStep: CraftStep = {
+      order: 1,
+      action: `Buy Semi-Finished Rare + Omen Finish`,
+      currencyId: finalOmenId,
+      currencyQtyPerTry: 1,
+      extraCurrencies: [{ currencyId: 'curr-exalted-orb', qtyPerTry: 2 }],
+      consumesBaseOnFail: false,
+      resetsToStep1OnFail: false,
+      fallbackHitChance: 0.48,
+      instructionEn: `Buy a partially crafted Rare ${seed.baseItemEn} already holding the core primary mod(s) with open affix slot(s), then target-slam the finishing mod with Omen + Exalted Orbs.`,
+      instructionPt: `Compre um(a) ${seed.baseItemEn} Raro(a) semi-pronto(a) já com o(s) mod(s) principal(is) e espaço aberto, e finalize com Presságio + Exalted Orbs.`,
+      stopConditionEn: 'Only buy Semi-Rares with at least 1-2 open affix slots and uncorrupted status; resell missed slams to recover ~55%.',
+      stopConditionPt: 'Só compre Raros semi-prontos não-corrompidos com 1-2 espaços abertos; revenda slams fracos para recuperar ~55%.',
+      salvageKind: 'liquidate-market',
+      salvageNoteEn: 'Liquidate missed slams on Trade — preserves ~50-65% of the semi-rare purchase price.',
+      salvageNotePt: 'Liquide slams fracos no Trade — preserva ~50-65% do valor da peça semi-pronta.',
+    };
+
+    // Wrap into 2-step structure (Step 1: deterministic semi-rare purchase; Step 2: Omen finish with cascade + 55% salvage!)
+    const semiBuyStep: CraftStep = {
+      order: 1,
+      action: `Buy Semi-Finished Rare ${seed.baseItemEn}`,
+      currencyId: 'curr-exalted-orb',
+      currencyQtyPerTry: 0,
+      consumesBaseOnFail: false,
+      fallbackHitChance: 1.0,
+      instructionEn: `Search Trade 2 for an uncorrupted Rare ${seed.baseItemEn} already carrying the primary core mod(s) with an open prefix/suffix slot.`,
+      instructionPt: `Busque no Trade 2 um(a) ${seed.baseItemEn} Raro(a) não-corrompido(a) já com os mods principais e espaço aberto de prefixo/sufixo.`,
+      stopConditionEn: 'Verify at least 1 open affix before buying (press Alt / inspect modifiers).',
+      stopConditionPt: 'Confirme ao menos 1 afixo aberto antes de comprar.',
+      salvageKind: 'keep-as-is',
+      salvageNoteEn: 'Zero base loss on purchase.',
+      salvageNotePt: 'Zero perda na compra.',
+    };
+
+    const semiFinishStep: CraftStep = {
+      ...semiStep,
+      order: 2,
+      resetsToStep1OnFail: true,
+      salvageRecoveryRate: 0.55,
+    };
+
+    routes.push({
+      id: 'semi-rare-omen',
+      kind: 'semi-rare-omen',
+      labelEn: 'Semi-Rare + Omen',
+      labelPt: 'Raro Semi-Pronto + Omen',
+      entryRarity: 'rare',
+      baseCostExaltedFallback: Math.round(Math.max(15, seed.estimatedBaselineSellEx * 0.45)),
+      baseTradeFilter: filters.semiRareTradeFilter,
+      steps: [semiBuyStep, semiFinishStep],
+    });
+  }
+
+  return routes;
+}
+
 async function run(): Promise<void> {
   const craftingRaw = await fs.readFile(CRAFTING_PATH, 'utf8');
   const crafting = JSON.parse(craftingRaw) as CraftingDataset;
@@ -2642,6 +2988,8 @@ async function run(): Promise<void> {
   const output: ProfitBlueprint[] = [];
 
   for (const seed of BLUEPRINT_SEEDS) {
+    if (MERGED_DUPLICATE_SEED_IDS.has(seed.id)) continue;
+
     const resolvedBase = baseByEn.get(seed.baseItemEn.toLowerCase());
     if (!resolvedBase) {
       throw new Error(
@@ -2649,30 +2997,30 @@ async function run(): Promise<void> {
       );
     }
 
-    const { magicTradeFilter, rareTradeFilter } = buildBlueprintTradeFilters(
-      seed,
-      resolvedBase.classId
-    );
+    const filters = buildBlueprintTradeFilters(seed, resolvedBase.classId);
     const enrichedSteps = enrichBlueprintSteps(seed);
+    const routes = buildMultiRoutesForBlueprint(seed, enrichedSteps, resolvedBase.classId, filters);
 
-    // Strict PoE 2 Essence mechanics check (allowed item class + zero Magic-base modGroup collision)
-    if (seed.entryStrategy === 'magic-essence') {
-      const step1Cid = enrichedSteps[0]?.currencyId.toLowerCase() ?? '';
-      const rule = POE2_ESSENCE_RULES[step1Cid];
-      if (!rule) {
-        throw new Error(
-          `[sync-meta-blueprints] Blueprint "${seed.id}" uses undocumented Essence "${step1Cid}" — add it to POE2_ESSENCE_RULES!`
-        );
-      }
-      if (!rule.allowedClasses.includes(resolvedBase.classId)) {
-        throw new Error(
-          `[sync-meta-blueprints] Invalid PoE 2 mechanic on "${seed.id}": Essence "${step1Cid}" CANNOT be applied to item class "${resolvedBase.classId}"!`
-        );
-      }
-      if (seed.boughtMagicModGroup && rule.modGroups.includes(seed.boughtMagicModGroup)) {
-        throw new Error(
-          `[sync-meta-blueprints] Essence collision on "${seed.id}": Magic base modGroup "${seed.boughtMagicModGroup}" collides with "${step1Cid}"!`
-        );
+    // Strict PoE 2 Essence mechanics check across ALL routes (allowed item class + zero Magic-base collision)
+    for (const route of routes) {
+      if (route.kind === 'magic-essence') {
+        const step1Cid = route.steps[0]?.currencyId.toLowerCase() ?? '';
+        const rule = POE2_ESSENCE_RULES[step1Cid];
+        if (!rule) {
+          throw new Error(
+            `[sync-meta-blueprints] Blueprint "${seed.id}" route "${route.id}" uses undocumented Essence "${step1Cid}"!`
+          );
+        }
+        if (!rule.allowedClasses.includes(resolvedBase.classId)) {
+          throw new Error(
+            `[sync-meta-blueprints] Invalid PoE 2 mechanic on "${seed.id}" route "${route.id}": Essence "${step1Cid}" CANNOT be applied to class "${resolvedBase.classId}"!`
+          );
+        }
+        if (route.boughtMagicModGroup && rule.modGroups.includes(route.boughtMagicModGroup)) {
+          throw new Error(
+            `[sync-meta-blueprints] Essence collision on "${seed.id}" route "${route.id}": Magic base modGroup "${route.boughtMagicModGroup}" collides with "${step1Cid}"!`
+          );
+        }
       }
     }
 
@@ -2685,8 +3033,11 @@ async function run(): Promise<void> {
       entryStrategy: seed.entryStrategy,
       entryRarity: seed.entryRarity,
       ...(seed.boughtMagicModGroup ? { boughtMagicModGroup: seed.boughtMagicModGroup } : {}),
-      ...(magicTradeFilter ? { magicTradeFilter } : {}),
-      rareTradeFilter,
+      whiteTradeFilter: filters.whiteTradeFilter,
+      ...(filters.magicTradeFilter ? { magicTradeFilter: filters.magicTradeFilter } : {}),
+      ...(filters.semiRareTradeFilter ? { semiRareTradeFilter: filters.semiRareTradeFilter } : {}),
+      rareTradeFilter: filters.rareTradeFilter,
+      routes,
       metaBuilds: matchMaxrollBuilds(maxrollGuides, seed.metaKeywords, seed.fallbackBuilds),
       metaSource,
       itemClassId: resolvedBase.classId,
@@ -2702,19 +3053,21 @@ async function run(): Promise<void> {
         baseTypeEn: seed.baseItemEn,
         rarity: 'rare',
         minIlvl: seed.minIlvl,
-        filterSpec: rareTradeFilter,
+        filterSpec: filters.rareTradeFilter,
       }),
       steps: enrichedSteps,
     };
 
-    // Strict validation: every step with targetModGroup MUST resolve dynamically
-    for (const step of bp.steps) {
-      if (step.targetModGroup) {
-        const prob = resolveDynamicStepProbability(bp, step, crafting);
-        if (prob.source !== 'dynamic_weight') {
-          throw new Error(
-            `[sync-meta-blueprints] Blueprint "${bp.id}" step ${step.order} targetModGroup="${step.targetModGroup}" failed to resolve dynamically on base "${bp.baseItemEn}" (ilvl ${bp.minIlvl})!`
-          );
+    // Strict validation: every step with targetModGroup across ALL routes MUST resolve dynamically
+    for (const route of routes) {
+      for (const step of route.steps) {
+        if (step.targetModGroup) {
+          const prob = resolveDynamicStepProbability(bp, step, crafting);
+          if (prob.source !== 'dynamic_weight') {
+            throw new Error(
+              `[sync-meta-blueprints] Blueprint "${bp.id}" route "${route.id}" step ${step.order} targetModGroup="${step.targetModGroup}" failed to resolve dynamically on base "${bp.baseItemEn}" (ilvl ${bp.minIlvl})!`
+            );
+          }
         }
       }
     }
@@ -2724,7 +3077,7 @@ async function run(): Promise<void> {
 
   await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
   console.log(
-    `[sync-meta-blueprints] Wrote ${output.length} validated Patch ${crafting.patch} blueprints to public/data/profit-blueprints.json.`
+    `[sync-meta-blueprints] Wrote ${output.length} validated multi-route Patch ${crafting.patch} blueprints to public/data/profit-blueprints.json.`
   );
 }
 
