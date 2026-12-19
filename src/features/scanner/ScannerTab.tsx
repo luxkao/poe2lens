@@ -19,6 +19,7 @@ import { LocalTesseractProvider } from '../../services/ocr/LocalTesseractProvide
 import type { ScanRawResult } from '../../services/ocr/OcrProvider';
 import {
   areBoxesStable,
+  boxJumpDistance,
   computeVisibleVideoWindow,
   detectTooltipInFrame,
   preprocessTooltipHeaderForOcr,
@@ -97,10 +98,10 @@ function getRarityPillLabel(hint: DetectedTooltipHint): string {
   return 'Tooltip detected';
 }
 
-const AUTO_LOCK_HOLD_MS = 520;
-const AUTO_LOCK_COOLDOWN_MS = 1000;
+const AUTO_LOCK_HOLD_MS = 380;
+const AUTO_LOCK_COOLDOWN_MS = 950;
 const DETECT_FRAME_INTERVAL_MS = 66; // ~15 FPS responsive border tracking
-const HEADER_MOTION_MAX_DIFF = 13; // Reject auto-lock while camera/TV frame is still moving
+const HEADER_MOTION_MAX_DIFF = 28; // Tolerates 60Hz TV scanline/ISO flicker while blocking real camera pans
 
 /**
  * Fast mean luminance delta inside a normalized header box directly from the 144px detection buffer
@@ -163,7 +164,7 @@ export function ScannerTab({
   // Track smoothed detected tooltip box & box-stability auto-lock without stale closure lag
   const latestDetectedRef = useRef<DetectedTooltip | null>(null);
   const missedFramesRef = useRef<number>(0);
-  const stableSinceRef = useRef<number | null>(null);
+  const stableAccumMsRef = useRef<number>(0);
   const stableAnchorBoxRef = useRef<NormalizedBox | null>(null);
   const prevHeaderPatchRef = useRef<Uint8Array | null>(null);
   const cooldownUntilRef = useRef<number>(0);
@@ -381,8 +382,9 @@ export function ScannerTab({
 
       setMatches([]);
       setFrozenCapture(null);
-      stableSinceRef.current = null;
+      stableAccumMsRef.current = 0;
       stableAnchorBoxRef.current = null;
+      prevHeaderPatchRef.current = null;
       setLockProgress(0);
       cooldownUntilRef.current = performance.now() + AUTO_LOCK_COOLDOWN_MS;
       setOcrStatus('No match — hold closer to the item title');
@@ -499,7 +501,7 @@ export function ScannerTab({
     scanningLockRef.current = false;
     setIsScanning(false);
     setFrozenCapture(null);
-    stableSinceRef.current = null;
+    stableAccumMsRef.current = 0;
     stableAnchorBoxRef.current = null;
     prevHeaderPatchRef.current = null;
     setLockProgress(0);
@@ -520,6 +522,7 @@ export function ScannerTab({
       rafId = window.requestAnimationFrame(tick);
 
       if (now - lastTick < DETECT_FRAME_INTERVAL_MS) return;
+      const dt = lastTick > 0 ? Math.min(140, now - lastTick) : DETECT_FRAME_INTERVAL_MS;
       lastTick = now;
 
       const video = videoRef.current;
@@ -581,48 +584,58 @@ export function ScannerTab({
         setHasTooltipLock(true);
         setDetectedRarity(found.rarityHint);
 
-        // Steady Zero-Click Auto-Lock:
-        // Require BOTH tight box stability AND low pixel motion inside the header for 520ms
-        // so panning or half-aligned boxes NEVER trigger premature wrong captures!
-        if (now < cooldownUntilRef.current || found.confidence < 0.68) {
+        // Smooth Leaky-Integrator Zero-Click Auto-Lock:
+        // Immune to 60Hz TV scanline flicker & single-frame jitter, while still blocking fast camera pans!
+        if (now < cooldownUntilRef.current || found.confidence < 0.56) {
+          stableAccumMsRef.current = 0;
           setLockProgress(0);
           prevHeaderPatchRef.current = null;
           return;
         }
 
-        const currPatch = sampleHeaderPatch(detRgba, detW, detH, found.headerBox);
+        const currPatch = sampleHeaderPatch(detRgba, detW, detH, smoothedHeader);
         const motionDiff = prevHeaderPatchRef.current
           ? patchMeanDiff(prevHeaderPatchRef.current, currPatch)
           : 0;
         prevHeaderPatchRef.current = currPatch;
 
         const anchor = stableAnchorBoxRef.current;
-        const boxSteady = anchor ? areBoxesStable(anchor, found.box, 0.028, 0.05) : false;
+        const jump = anchor ? boxJumpDistance(anchor, smoothedBox) : 1;
+        const boxSteady = anchor ? areBoxesStable(anchor, smoothedBox, 0.04, 0.07) : false;
         const frameStill = motionDiff <= HEADER_MOTION_MAX_DIFF;
 
-        if (!anchor || !boxSteady || !frameStill) {
-          stableAnchorBoxRef.current = found.box;
-          stableSinceRef.current = now;
-          setLockProgress(0.08);
-          setOcrStatus(frameStill ? 'Aligning tooltip borders...' : 'Hold steady...');
-        } else {
-          const heldMs = now - (stableSinceRef.current ?? now);
-          const progress = Math.min(1, heldMs / AUTO_LOCK_HOLD_MS);
+        if (!anchor || jump > 0.11) {
+          // Significant camera move to a new area -> reset and re-anchor
+          stableAnchorBoxRef.current = smoothedBox;
+          stableAccumMsRef.current = 0;
+          setLockProgress(0.05);
+          setOcrStatus('Aligning tooltip borders...');
+        } else if (boxSteady && frameStill) {
+          // Smoothly accumulate lock stability; gently drift anchor with smoothedBox
+          stableAnchorBoxRef.current = smoothBox(anchor, smoothedBox, 0.25);
+          stableAccumMsRef.current += dt;
+          const progress = Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS);
           setLockProgress(progress);
-          setOcrStatus('Holding steady to lock...');
+          setOcrStatus('Locking tooltip...');
 
-          if (heldMs >= AUTO_LOCK_HOLD_MS) {
-            stableSinceRef.current = null;
+          if (stableAccumMsRef.current >= AUTO_LOCK_HOLD_MS) {
+            stableAccumMsRef.current = 0;
             stableAnchorBoxRef.current = null;
             prevHeaderPatchRef.current = null;
-            void runScanFromVideo(found);
+            void runScanFromVideo(updated);
           }
+        } else {
+          // Single flicker/micro-tremor frame -> decay gently instead of wiping progress to zero
+          stableAnchorBoxRef.current = smoothBox(anchor, smoothedBox, 0.35);
+          stableAccumMsRef.current = Math.max(0, stableAccumMsRef.current - dt * 0.45);
+          setLockProgress(Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS));
+          setOcrStatus('Hold steady...');
         }
       } else {
         missedFramesRef.current += 1;
-        if (missedFramesRef.current >= 3) {
+        if (missedFramesRef.current >= 4) {
           latestDetectedRef.current = null;
-          stableSinceRef.current = null;
+          stableAccumMsRef.current = 0;
           stableAnchorBoxRef.current = null;
           prevHeaderPatchRef.current = null;
           setHasTooltipLock(false);
@@ -769,8 +782,9 @@ export function ScannerTab({
     setSheetOpen(false);
     setSheetDragY(0);
     setFrozenCapture(null);
-    stableSinceRef.current = null;
+    stableAccumMsRef.current = 0;
     stableAnchorBoxRef.current = null;
+    prevHeaderPatchRef.current = null;
     setLockProgress(0);
     cooldownUntilRef.current = performance.now() + AUTO_LOCK_COOLDOWN_MS;
     setOcrStatus('Aim at a PoE 2 tooltip');
@@ -814,8 +828,9 @@ export function ScannerTab({
 
   const handleTogglePause = () => {
     if (isPaused) {
-      stableSinceRef.current = null;
+      stableAccumMsRef.current = 0;
       stableAnchorBoxRef.current = null;
+      prevHeaderPatchRef.current = null;
       setLockProgress(0);
       cooldownUntilRef.current = 0;
       setIsPaused(false);

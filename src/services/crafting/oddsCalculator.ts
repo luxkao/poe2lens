@@ -41,7 +41,10 @@ export function getAvailableModsForClass(
     if (group.spawnTags && group.spawnTags.length > 0 && baseTagSet) {
       const matchesBase = group.spawnTags.some((t) => baseTagSet.has(t));
       if (!matchesBase) continue;
-    } else if (!group.applicableClasses.includes(itemClassId)) {
+    } else if (
+      !group.applicableClasses.includes(itemClassId) &&
+      !(group.spawnTags && group.spawnTags.includes(itemClassId))
+    ) {
       continue;
     }
 

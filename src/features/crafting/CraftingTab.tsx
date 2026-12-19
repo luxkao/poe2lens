@@ -125,7 +125,19 @@ export function CraftingTab({
     return loc;
   };
 
-  // All eligible mods for placed item (if specific base chosen, filters by base spawnTags; else full class pool)
+  // Union of all base tags for this class so "Any Base" shows the complete class mod pool
+  const classUnionTags = useMemo(() => {
+    if (!activeClass) return undefined;
+    const set = new Set<string>([activeClass.id]);
+    for (const base of activeClass.bases) {
+      for (const tag of base.tags ?? []) {
+        set.add(tag);
+      }
+    }
+    return Array.from(set);
+  }, [activeClass]);
+
+  // All eligible mods for placed item (if specific base chosen, filters by base spawnTags; else union of all class bases)
   const allClassMods = useMemo(() => {
     if (!crafting || !activeClass) return [];
     return getAvailableModsForClass(
@@ -133,9 +145,9 @@ export function CraftingTab({
       activeClass.id,
       ilvl,
       undefined,
-      activeBase?.tags
+      activeBase?.tags ?? classUnionTags
     );
-  }, [crafting, activeClass, activeBase, ilvl]);
+  }, [crafting, activeClass, activeBase, classUnionTags, ilvl]);
 
   const modById = useMemo(() => {
     const map = new Map<string, AvailableModGroup>();
