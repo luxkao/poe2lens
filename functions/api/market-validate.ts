@@ -484,10 +484,14 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
     let searchRes = await runSearch('securable');
 
     if (searchRes.status === 403 || searchRes.status === 429) {
+      const retryAfterRaw = Number(searchRes.headers.get('retry-after') ?? '0');
+      const retryAfterSeconds =
+        Number.isFinite(retryAfterRaw) && retryAfterRaw > 0 ? Math.ceil(retryAfterRaw) : undefined;
       return jsonResponse(
         {
           available: false,
           reason: searchRes.status === 429 ? 'ggg_rate_limited' : 'ggg_cloudflare_blocked',
+          ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
           league: tradeLeague,
           baseItemEn: base,
           rarity,
@@ -533,8 +537,8 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
       total?: number;
     };
 
-    // If Instant Buyout ('securable') has < 4 listings, gracefully fall back to 'available' (Instant Buyout + Online)
-    if ((searchData.result?.length ?? 0) < 4) {
+    // Only fall back to 'available' if Instant Buyout ('securable') returned 0 listings (saves 50% GGG search quota!)
+    if ((searchData.result?.length ?? 0) === 0) {
       statusUsed = 'available';
       const fallbackRes = await runSearch('available');
       if (fallbackRes.ok) {
@@ -543,7 +547,7 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
           result?: string[];
           total?: number;
         };
-        if ((fbData.result?.length ?? 0) > (searchData.result?.length ?? 0)) {
+        if ((fbData.result?.length ?? 0) > 0) {
           searchData = fbData;
         } else {
           statusUsed = 'securable';
@@ -554,7 +558,8 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
     }
 
     const totalCount = typeof searchData.total === 'number' ? searchData.total : 0;
-    const allIds = (searchData.result ?? []).slice(0, 20);
+    // With trade_filters.collapse=true, 10 results are already 10 unique sellers (uses only 1 fetch call!)
+    const allIds = (searchData.result ?? []).slice(0, 10);
     const tradeSearchUrl = searchData.id
       ? `https://www.pathofexile.com/trade2/search/poe2/${encodedLeague}/${searchData.id}`
       : undefined;
