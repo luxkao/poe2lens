@@ -1,15 +1,13 @@
 /**
- * Cloudflare Pages Function: GET /api/market-validate
+ * Cloudflare Worker / Pages Function: GET or POST /api/market-validate
  *
  * On-demand Path of Exile 2 Market Validation proxy with 15-minute Cloudflare Edge Cache.
  * Strictly Path of Exile 2 ONLY (/api/trade2/search/poe2/).
  *
- * Query params:
- *   - league: PoE 2 league name (e.g. "Conquerors of Wraeclast")
- *   - base: Base item name in English (e.g. "Tasalian Focus")
- *   - rarity: "rare" | "magic" (default "rare")
- *   - minIlvl: minimum item level (optional, e.g. 82)
- *   - divineRate: Exalted per Divine rate for normalization (default 300)
+ * Supports:
+ *  - GET query params: league, base, rarity, minIlvl, divineRate, chaosRate
+ *  - POST JSON body: { league, base, rarity, minIlvl, divineRate, chaosRate, filterSpec }
+ *    where filterSpec can include minEs, minArmour, minEvasion, minPdps, and statGroups
  */
 
 interface CfContext {
@@ -17,7 +15,28 @@ interface CfContext {
   env?: Record<string, string | undefined>;
 }
 
-const USER_AGENT = 'PoE2-Console-Companion/1.0 (cloudflare-pages-proxy)';
+interface StatFilterInput {
+  id: string;
+  min?: number;
+}
+
+interface StatGroupInput {
+  type: 'and' | 'count';
+  min?: number;
+  filters: StatFilterInput[];
+}
+
+interface FilterSpecInput {
+  rarity?: 'normal' | 'magic' | 'rare';
+  minIlvl?: number;
+  minEs?: number;
+  minArmour?: number;
+  minEvasion?: number;
+  minPdps?: number;
+  statGroups?: StatGroupInput[];
+}
+
+const USER_AGENT = 'PoE2-Console-Companion/1.0 (cloudflare-worker-proxy)';
 const CACHE_TTL_SECONDS = 900; // 15 minutes
 
 function jsonResponse(body: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
@@ -26,13 +45,21 @@ function jsonResponse(body: unknown, status = 200, extraHeaders?: Record<string,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
-      'Cache-Control': status === 200 ? `public, max-age=300, s-maxage=${CACHE_TTL_SECONDS}` : 'no-store',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Cache-Control':
+        status === 200 ? `public, max-age=300, s-maxage=${CACHE_TTL_SECONDS}` : 'no-store',
       ...extraHeaders,
     },
   });
 }
 
-function toExalted(amount: number, currency: string, divineRate: number, chaosRate: number): number | null {
+function toExalted(
+  amount: number,
+  currency: string,
+  divineRate: number,
+  chaosRate: number
+): number | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const c = currency.toLowerCase();
   if (c === 'exalted' || c === 'exalt') return amount;
@@ -50,25 +77,133 @@ function medianOf(sorted: number[]): number | null {
   return Number(val.toFixed(2));
 }
 
-export async function onRequestGet(context: CfContext): Promise<Response> {
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 24);
+}
+
+export async function handleMarketValidateRequest(context: CfContext): Promise<Response> {
   const url = new URL(context.request.url);
-  const league = (url.searchParams.get('league') ?? '').trim();
-  const base = (url.searchParams.get('base') ?? '').trim();
-  const rarity = url.searchParams.get('rarity') === 'magic' ? 'magic' : 'rare';
-  const minIlvlRaw = Number(url.searchParams.get('minIlvl') ?? '0');
-  const minIlvl = Number.isFinite(minIlvlRaw) && minIlvlRaw > 0 ? Math.min(100, Math.floor(minIlvlRaw)) : 0;
-  const divineRateRaw = Number(url.searchParams.get('divineRate') ?? '300');
-  const divineRate = Number.isFinite(divineRateRaw) && divineRateRaw > 0 ? divineRateRaw : 300;
-  const chaosRateRaw = Number(url.searchParams.get('chaosRate') ?? '15');
-  const chaosRate = Number.isFinite(chaosRateRaw) && chaosRateRaw > 0 ? chaosRateRaw : 15;
+  let league = (url.searchParams.get('league') ?? '').trim();
+  let base = (url.searchParams.get('base') ?? '').trim();
+  let rarity: 'magic' | 'rare' = url.searchParams.get('rarity') === 'magic' ? 'magic' : 'rare';
+  let minIlvlRaw = Number(url.searchParams.get('minIlvl') ?? '0');
+  let divineRateRaw = Number(url.searchParams.get('divineRate') ?? '300');
+  let chaosRateRaw = Number(url.searchParams.get('chaosRate') ?? '15');
+  let filterSpec: FilterSpecInput | undefined;
+
+  if (context.request.method === 'POST') {
+    try {
+      const body = (await context.request.json()) as {
+        league?: string;
+        base?: string;
+        rarity?: string;
+        minIlvl?: number;
+        divineRate?: number;
+        chaosRate?: number;
+        filterSpec?: FilterSpecInput;
+      };
+      if (typeof body.league === 'string') league = body.league.trim();
+      if (typeof body.base === 'string') base = body.base.trim();
+      if (body.rarity === 'magic' || body.rarity === 'rare') rarity = body.rarity;
+      if (typeof body.minIlvl === 'number') minIlvlRaw = body.minIlvl;
+      if (typeof body.divineRate === 'number') divineRateRaw = body.divineRate;
+      if (typeof body.chaosRate === 'number') chaosRateRaw = body.chaosRate;
+      if (body.filterSpec && typeof body.filterSpec === 'object') {
+        filterSpec = body.filterSpec;
+        if (filterSpec.rarity === 'magic' || filterSpec.rarity === 'rare') {
+          rarity = filterSpec.rarity;
+        }
+        if (typeof filterSpec.minIlvl === 'number') {
+          minIlvlRaw = filterSpec.minIlvl;
+        }
+      }
+    } catch {
+      return jsonResponse({ available: false, reason: 'invalid_json_body' }, 400);
+    }
+  }
+
+  const minIlvl =
+    Number.isFinite(minIlvlRaw) && minIlvlRaw > 0 ? Math.min(100, Math.floor(minIlvlRaw)) : 0;
+  const divineRate =
+    Number.isFinite(divineRateRaw) && divineRateRaw > 0 ? divineRateRaw : 300;
+  const chaosRate =
+    Number.isFinite(chaosRateRaw) && chaosRateRaw > 0 ? chaosRateRaw : 15;
 
   if (!league || !base) {
     return jsonResponse({ available: false, reason: 'missing_params' }, 400);
   }
 
-  // Check Cloudflare Edge Cache first
+  // Build exact GGG Trade 2 query
+  const filters: Record<string, unknown> = {
+    type_filters: {
+      filters: {
+        rarity: { option: rarity },
+      },
+    },
+  };
+
+  if (minIlvl > 0) {
+    filters.misc_filters = {
+      filters: {
+        ilvl: { min: minIlvl },
+      },
+    };
+  }
+
+  const equipFilters: Record<string, { min: number }> = {};
+  if (typeof filterSpec?.minEs === 'number' && filterSpec.minEs > 0) {
+    equipFilters.es = { min: filterSpec.minEs };
+  }
+  if (typeof filterSpec?.minArmour === 'number' && filterSpec.minArmour > 0) {
+    equipFilters.ar = { min: filterSpec.minArmour };
+  }
+  if (typeof filterSpec?.minEvasion === 'number' && filterSpec.minEvasion > 0) {
+    equipFilters.ev = { min: filterSpec.minEvasion };
+  }
+  if (typeof filterSpec?.minPdps === 'number' && filterSpec.minPdps > 0) {
+    equipFilters.pdps = { min: filterSpec.minPdps };
+  }
+  if (Object.keys(equipFilters).length > 0) {
+    filters.equipment_filters = { filters: equipFilters };
+  }
+
+  const stats =
+    Array.isArray(filterSpec?.statGroups) && filterSpec.statGroups.length > 0
+      ? filterSpec.statGroups.slice(0, 4).map((g) => ({
+          type: g.type === 'count' ? 'count' : 'and',
+          ...(g.type === 'count' && typeof g.min === 'number'
+            ? { value: { min: Math.max(1, Math.floor(g.min)) } }
+            : {}),
+          filters: (g.filters ?? []).slice(0, 8).map((f) => ({
+            id: String(f.id),
+            ...(typeof f.min === 'number' ? { value: { min: f.min } } : {}),
+          })),
+        }))
+      : undefined;
+
+  const queryBody = {
+    query: {
+      status: { option: 'online' },
+      type: base,
+      filters,
+      ...(stats ? { stats } : {}),
+    },
+    sort: { price: 'asc' },
+  };
+
+  // Canonical Edge Cache key (works identically for GET and POST!)
+  const cacheSig = await sha256Hex(
+    JSON.stringify({ league, queryBody, d: Math.round(divineRate), c: Math.round(chaosRate) })
+  );
+  const cacheKey = new Request(`${url.origin}/api/market-validate?sig=${cacheSig}`, {
+    method: 'GET',
+  });
   const cacheStorage = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const cacheKey = new Request(url.toString(), { method: 'GET' });
   if (cacheStorage) {
     const cached = await cacheStorage.match(cacheKey);
     if (cached) {
@@ -78,31 +213,8 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
   }
 
   const checkedAt = new Date().toISOString();
-  const searchUrl = `https://www.pathofexile.com/api/trade2/search/poe2/${encodeURIComponent(league)}`;
-
-  const queryBody = {
-    query: {
-      status: { option: 'online' },
-      type: base,
-      filters: {
-        type_filters: {
-          filters: {
-            rarity: { option: rarity },
-          },
-        },
-        ...(minIlvl > 0
-          ? {
-              misc_filters: {
-                filters: {
-                  ilvl: { min: minIlvl },
-                },
-              },
-            }
-          : {}),
-      },
-    },
-    sort: { price: 'asc' },
-  };
+  const encodedLeague = encodeURIComponent(league);
+  const searchUrl = `https://www.pathofexile.com/api/trade2/search/poe2/${encodedLeague}`;
 
   try {
     const searchRes = await fetch(searchUrl, {
@@ -157,6 +269,9 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
 
     const totalCount = typeof searchData.total === 'number' ? searchData.total : 0;
     const ids = (searchData.result ?? []).slice(0, 10);
+    const tradeSearchUrl = searchData.id
+      ? `https://www.pathofexile.com/trade2/search/poe2/${encodedLeague}/${searchData.id}`
+      : undefined;
 
     if (!searchData.id || ids.length === 0) {
       const emptyPayload = {
@@ -170,6 +285,7 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
         conservativeSellExalted: null,
         listingCount: totalCount,
         liquidity: 'low',
+        tradeSearchUrl,
         checkedAt,
       };
       const res = jsonResponse(emptyPayload);
@@ -197,6 +313,7 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
         conservativeSellExalted: null,
         listingCount: totalCount,
         liquidity: totalCount >= 30 ? 'high' : totalCount >= 10 ? 'medium' : 'low',
+        tradeSearchUrl,
         checkedAt,
       });
     }
@@ -237,6 +354,7 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
       conservativeSellExalted,
       listingCount: totalCount,
       liquidity,
+      tradeSearchUrl,
       checkedAt,
     };
 
@@ -261,4 +379,12 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
       checkedAt,
     });
   }
+}
+
+export async function onRequestGet(context: CfContext): Promise<Response> {
+  return handleMarketValidateRequest(context);
+}
+
+export async function onRequestPost(context: CfContext): Promise<Response> {
+  return handleMarketValidateRequest(context);
 }

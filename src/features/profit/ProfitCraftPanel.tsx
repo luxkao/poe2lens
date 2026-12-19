@@ -178,6 +178,9 @@ export function ProfitCraftPanel({
   const [showOverrideEditor, setShowOverrideEditor] = useState(false);
   const [showMathDetails, setShowMathDetails] = useState(false);
   const [marketValidation, setMarketValidation] = useState<MarketValidationSnapshot | null>(null);
+  const [magicBaseValidation, setMagicBaseValidation] = useState<MarketValidationSnapshot | null>(
+    null
+  );
   const [isCheckingMarket, setIsCheckingMarket] = useState(false);
 
   // Custom Blueprint Creator Modal state
@@ -295,6 +298,7 @@ export function ProfitCraftPanel({
     setSelectedBlueprintId(metrics.blueprint.id);
     setShowMathDetails(false);
     setMarketValidation(null);
+    setMagicBaseValidation(null);
     setIsCheckingMarket(false);
     setShowOverrideEditor(metrics.sellPriceExalted === null);
     if (metrics.sellPriceExalted !== null) {
@@ -343,16 +347,32 @@ export function ProfitCraftPanel({
   const handleCheckLiveMarket = async () => {
     if (!selectedMetrics || isCheckingMarket) return;
     setIsCheckingMarket(true);
+    const bp = selectedMetrics.blueprint;
     try {
-      const res = await fetchMarketValidation({
+      const rareRes = await fetchMarketValidation({
         league: leagueName,
-        baseItemEn: selectedMetrics.blueprint.baseItemEn,
+        baseItemEn: bp.baseItemEn,
         rarity: 'rare',
-        minIlvl: selectedMetrics.blueprint.minIlvl,
+        minIlvl: bp.minIlvl,
         divineRate,
         chaosRate,
+        filterSpec: bp.rareTradeFilter,
       });
-      setMarketValidation(res);
+      setMarketValidation(rareRes);
+
+      if (bp.entryRarity === 'magic' && bp.magicTradeFilter) {
+        await new Promise((r) => setTimeout(r, 350));
+        const magicRes = await fetchMarketValidation({
+          league: leagueName,
+          baseItemEn: bp.baseItemEn,
+          rarity: 'magic',
+          minIlvl: bp.minIlvl,
+          divineRate,
+          chaosRate,
+          filterSpec: bp.magicTradeFilter,
+        });
+        setMagicBaseValidation(magicRes);
+      }
     } finally {
       setIsCheckingMarket(false);
     }
@@ -1372,7 +1392,7 @@ export function ProfitCraftPanel({
                       </div>
 
                       {marketValidation.conservativeSellExalted !== null && (
-                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                           <span className="text-[#9E9587]">
                             Conservative sell (90% median):{' '}
                             <strong className="font-mono text-[#E5C682]">
@@ -1382,20 +1402,118 @@ export function ProfitCraftPanel({
                               )}
                             </strong>
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (marketValidation.conservativeSellExalted !== null) {
-                                onSetPriceOverride(
-                                  selectedMetrics.blueprint.id,
-                                  marketValidation.conservativeSellExalted
-                                );
-                              }
-                            }}
-                            className="rounded-md border border-[#C8A45D]/50 bg-[#C8A45D]/20 px-2 py-1 font-semibold text-[#F3DFAF] active:scale-95"
-                          >
-                            Use Price
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {marketValidation.tradeSearchUrl && (
+                              <a
+                                href={marketValidation.tradeSearchUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 rounded-md border border-[#2A2622] bg-[#141418] px-2 py-1 text-[#CFC7B8]"
+                              >
+                                <ExternalLink className="h-2.5 w-2.5" />
+                                Search
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (marketValidation.conservativeSellExalted !== null) {
+                                  onSetPriceOverride(
+                                    selectedMetrics.blueprint.id,
+                                    marketValidation.conservativeSellExalted
+                                  );
+                                }
+                              }}
+                              className="rounded-md border border-[#C8A45D]/50 bg-[#C8A45D]/20 px-2 py-1 font-semibold text-[#F3DFAF] active:scale-95"
+                            >
+                              Use Sell
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Route Comparison: Craft EV vs Buy Finished Directly */}
+                      {marketValidation.medianExalted !== null && (
+                        <div
+                          className={`rounded-lg border px-2.5 py-1.5 text-[10px] ${
+                            marketValidation.conservativeSellExalted !== null &&
+                            selectedMetrics.evCostExalted < marketValidation.conservativeSellExalted
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                              : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                          }`}
+                        >
+                          {marketValidation.conservativeSellExalted !== null &&
+                          selectedMetrics.evCostExalted <
+                            marketValidation.conservativeSellExalted ? (
+                            <>
+                              <strong>Craft beats Buying Direct:</strong> EV{' '}
+                              {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)} vs
+                              conservative market{' '}
+                              {formatCompactPrice(
+                                marketValidation.conservativeSellExalted,
+                                divineRate
+                              )}{' '}
+                              (+
+                              {formatCompactPrice(
+                                marketValidation.conservativeSellExalted -
+                                  selectedMetrics.evCostExalted,
+                                divineRate
+                              )}{' '}
+                              edge).
+                            </>
+                          ) : (
+                            <>
+                              <strong>Cheaper to Buy Direct right now:</strong> Craft EV (
+                              {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}) ≥
+                              comparable market listings (
+                              {formatCompactPrice(marketValidation.medianExalted, divineRate)}).
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Magic Base Live Check (when applicable) */}
+                      {magicBaseValidation && magicBaseValidation.available && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[10px] text-sky-100">
+                          <span>
+                            <strong>Magic Base:</strong>{' '}
+                            {magicBaseValidation.medianExalted !== null
+                              ? `${formatCompactPrice(
+                                  magicBaseValidation.medianExalted,
+                                  divineRate
+                                )} median`
+                              : 'No listings'}{' '}
+                            ({magicBaseValidation.listingCount} online)
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {magicBaseValidation.tradeSearchUrl && (
+                              <a
+                                href={magicBaseValidation.tradeSearchUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 rounded border border-sky-400/35 bg-[#0B0B0D]/60 px-2 py-0.5 text-sky-200"
+                              >
+                                <ExternalLink className="h-2.5 w-2.5" />
+                                Base
+                              </a>
+                            )}
+                            {magicBaseValidation.medianExalted !== null && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (magicBaseValidation.medianExalted !== null) {
+                                    onSetBaseOverride(
+                                      selectedMetrics.blueprint.id,
+                                      magicBaseValidation.medianExalted
+                                    );
+                                  }
+                                }}
+                                className="rounded border border-sky-400/50 bg-sky-400/20 px-2 py-0.5 font-semibold text-sky-100 active:scale-95"
+                              >
+                                Use Base
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1403,9 +1521,8 @@ export function ProfitCraftPanel({
 
                   {marketValidation && !marketValidation.available && (
                     <p className="mt-1.5 text-[10px] leading-snug text-[#9E9587]">
-                      {marketValidation.reason === 'static_host_no_proxy'
-                        ? 'Live Trade proxy requires the Cloudflare Pages URL (currently on static GitHub Pages). Tap Rare Price below to verify directly and enter your price.'
-                        : `Trade API temporarily restricted (${marketValidation.reason ?? 'rate limit'}). Tap Rare Price below to verify directly on PoE 2 Trade.`}
+                      Trade API temporarily unavailable ({marketValidation.reason ?? 'rate limit'}).
+                      Tap Rare Price below to verify directly on PoE 2 Trade.
                     </p>
                   )}
                 </div>
@@ -1443,6 +1560,7 @@ export function ProfitCraftPanel({
                       baseTypeEn: selectedMetrics.blueprint.baseItemEn,
                       rarity: 'magic',
                       minIlvl: selectedMetrics.blueprint.minIlvl,
+                      filterSpec: selectedMetrics.blueprint.magicTradeFilter,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1460,6 +1578,7 @@ export function ProfitCraftPanel({
                     baseTypeEn: selectedMetrics.blueprint.baseItemEn,
                     rarity: 'rare',
                     minIlvl: selectedMetrics.blueprint.minIlvl,
+                    filterSpec: selectedMetrics.blueprint.rareTradeFilter,
                   })}
                   target="_blank"
                   rel="noopener noreferrer"

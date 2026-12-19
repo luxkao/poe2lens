@@ -30,6 +30,27 @@ export interface CraftStep {
   salvageNotePt?: string; // Short salvage tip (PT-BR)
 }
 
+export interface TradeStatFilter {
+  id: string;
+  min?: number;
+}
+
+export interface TradeStatGroup {
+  type: 'and' | 'count';
+  min?: number;
+  filters: TradeStatFilter[];
+}
+
+export interface TradeQueryFilterSpec {
+  rarity?: 'normal' | 'magic' | 'rare';
+  minIlvl?: number;
+  minEs?: number;
+  minArmour?: number;
+  minEvasion?: number;
+  minPdps?: number;
+  statGroups?: TradeStatGroup[];
+}
+
 export interface ProfitBlueprint {
   id: string;
   patch: string; // e.g. "1.0.0"
@@ -39,6 +60,8 @@ export interface ProfitBlueprint {
   entryStrategy?: EntryStrategy;
   entryRarity?: 'normal' | 'magic' | 'rare';
   boughtMagicModGroup?: string; // Mod group already present on a purchased Magic base (validated against Step 1 Essence collision)
+  magicTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for purchasing the Magic Base
+  rareTradeFilter?: TradeQueryFilterSpec; // Exact PoE 2 Trade 2 filter for pricing comparable Finished Rares
   metaBuilds?: string[]; // Popular Patch 1.0 meta builds demanding this item
   metaSource?: string; // e.g. "Maxroll PoE 2 1.0 Meta"
   itemClassId?: string; // Matches crafting-mods.json itemClasses[].id (for Forge shortcut)
@@ -110,6 +133,7 @@ export interface MarketValidationSnapshot {
   conservativeSellExalted: number | null;
   listingCount: number;
   liquidity: LiquidityTier;
+  tradeSearchUrl?: string;
   checkedAt: string;
   cached?: boolean;
 }

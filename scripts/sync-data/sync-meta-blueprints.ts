@@ -11,7 +11,10 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { ProfitBlueprint } from '../../src/features/profit/types.ts';
+import type {
+  ProfitBlueprint,
+  TradeQueryFilterSpec,
+} from '../../src/features/profit/types.ts';
 import { resolveDynamicStepProbability } from '../../src/services/profit/profitCalculator.ts';
 import type { CraftingDataset } from '../../src/types/poe2.ts';
 
@@ -2080,6 +2083,425 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
   },
 ];
 
+// Verified official PoE 2 Trade 2 stat IDs (from https://www.pathofexile.com/api/trade2/data/stats)
+const TRADE2_STATS = {
+  MS: 'explicit.stat_2250533757',
+  TOTAL_LIFE: 'pseudo.pseudo_total_life',
+  TOTAL_ELE_RES: 'pseudo.pseudo_total_elemental_resistance',
+  TOTAL_RES: 'pseudo.pseudo_total_resistance',
+  CHAOS_RES: 'explicit.stat_2923486259',
+  TOTAL_ATTR: 'pseudo.pseudo_total_attributes',
+  ALL_ATTR: 'explicit.stat_1379411836',
+  FLAT_ES: 'explicit.stat_3489782002',
+  PCT_ES: 'explicit.stat_4015621042',
+  CAST_SPEED: 'explicit.stat_2891184298',
+  ATTACK_SPEED: 'explicit.stat_681332047',
+  SPELL_CRIT: 'explicit.stat_737908626',
+  PROJ_SPEED: 'explicit.stat_3759663284',
+  PCT_PHYS: 'explicit.stat_1509134228',
+  SPIRIT: 'explicit.stat_3981240776',
+  ALL_SPELL: 'explicit.stat_124131830',
+  LIGHTNING_SPELL: 'explicit.stat_1545858329',
+  FIRE_SPELL: 'explicit.stat_591105508',
+  COLD_SPELL: 'explicit.stat_2254480358',
+  CHAOS_SPELL: 'explicit.stat_4226189338',
+  MINION_SKILLS: 'explicit.stat_2162097452',
+  MELEE_SKILLS: 'explicit.stat_9187492',
+  PROJ_SKILLS: 'explicit.stat_1202301673',
+  PDR: 'explicit.stat_3771516363',
+} as const;
+
+function buildBlueprintTradeFilters(
+  seed: BlueprintSeed,
+  classId: string
+): { magicTradeFilter?: TradeQueryFilterSpec; rareTradeFilter: TradeQueryFilterSpec } {
+  const id = seed.id;
+  let magicTradeFilter: TradeQueryFilterSpec | undefined;
+  let rareTradeFilter: TradeQueryFilterSpec = { rarity: 'rare', minIlvl: seed.minIlvl };
+
+  // Boots (EV / ES / Magic 35% MS)
+  if (classId === 'boots') {
+    const isEs = seed.baseItemEn.toLowerCase().includes('sekhema');
+    const isMagic35 = seed.entryStrategy === 'magic-essence';
+    if (isMagic35) {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MS, min: 35 }] }],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      ...(isEs ? { minEs: 120 } : {}),
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.MS, min: isMagic35 ? 35 : 30 },
+            ...(!isEs ? [{ id: TRADE2_STATS.TOTAL_LIFE, min: 90 }] : []),
+            { id: TRADE2_STATS.TOTAL_RES, min: 55 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'focus') {
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.FLAT_ES, min: 70 }] }],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      minEs: seed.tier === 'intermediate' ? 310 : 270,
+      statGroups: [
+        {
+          type: 'count',
+          min: 1,
+          filters: [
+            { id: TRADE2_STATS.CAST_SPEED, min: 15 },
+            { id: TRADE2_STATS.SPELL_CRIT, min: 35 },
+            { id: TRADE2_STATS.ALL_SPELL, min: 1 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'wand') {
+    const spellGroup = {
+      type: 'count' as const,
+      min: 1,
+      filters: [
+        { id: TRADE2_STATS.LIGHTNING_SPELL, min: 4 },
+        { id: TRADE2_STATS.FIRE_SPELL, min: 4 },
+        { id: TRADE2_STATS.COLD_SPELL, min: 4 },
+        { id: TRADE2_STATS.CHAOS_SPELL, min: 4 },
+        { id: TRADE2_STATS.ALL_SPELL, min: 3 },
+      ],
+    };
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [spellGroup] };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        spellGroup,
+        {
+          type: 'count',
+          min: 1,
+          filters: [
+            { id: TRADE2_STATS.CAST_SPEED, min: 15 },
+            { id: TRADE2_STATS.SPELL_CRIT, min: 40 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'staff') {
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'count',
+          min: 1,
+          filters: [
+            { id: TRADE2_STATS.COLD_SPELL, min: 5 },
+            { id: TRADE2_STATS.LIGHTNING_SPELL, min: 5 },
+            { id: TRADE2_STATS.FIRE_SPELL, min: 5 },
+            { id: TRADE2_STATS.CHAOS_SPELL, min: 5 },
+          ],
+        },
+        {
+          type: 'count',
+          min: 1,
+          filters: [
+            { id: TRADE2_STATS.CAST_SPEED, min: 22 },
+            { id: TRADE2_STATS.SPELL_CRIT, min: 50 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'sceptre') {
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
+    };
+  } else if (classId === 'quiver') {
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.PROJ_SPEED, min: 25 },
+            { id: TRADE2_STATS.ATTACK_SPEED, min: 10 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'gloves') {
+    const isMelee = id.includes('melee');
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [
+          {
+            type: 'and',
+            filters: [
+              isMelee
+                ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
+                : { id: TRADE2_STATS.ATTACK_SPEED, min: 13 },
+            ],
+          },
+        ],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            isMelee
+              ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
+              : { id: TRADE2_STATS.ATTACK_SPEED, min: 12 },
+            { id: TRADE2_STATS.TOTAL_LIFE, min: 80 },
+            { id: TRADE2_STATS.TOTAL_RES, min: 40 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'helmet') {
+    const isMinion = id.includes('minion');
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [
+          {
+            type: 'and',
+            filters: [
+              isMinion
+                ? { id: TRADE2_STATS.MINION_SKILLS, min: 2 }
+                : { id: TRADE2_STATS.FLAT_ES, min: 22 },
+            ],
+          },
+        ],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      minEs: isMinion ? 180 : 110,
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            ...(isMinion ? [{ id: TRADE2_STATS.MINION_SKILLS, min: 2 }] : []),
+            { id: TRADE2_STATS.TOTAL_RES, min: 45 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'body_armour') {
+    const isPureEs = id.includes('body-es');
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [
+          {
+            type: 'and',
+            filters: [
+              isPureEs
+                ? { id: TRADE2_STATS.FLAT_ES, min: 80 }
+                : { id: TRADE2_STATS.PCT_ES, min: 85 },
+            ],
+          },
+        ],
+      };
+    }
+    rareTradeFilter = {
+      rarity: 'rare',
+      minEs: isPureEs ? 500 : 180,
+      ...(isPureEs ? {} : { minEvasion: 500 }),
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            ...(!isPureEs ? [{ id: TRADE2_STATS.TOTAL_LIFE, min: 110 }] : []),
+            { id: TRADE2_STATS.TOTAL_RES, min: 50 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'tower_shield') {
+    rareTradeFilter = {
+      rarity: 'rare',
+      minArmour: 800,
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.TOTAL_LIFE, min: 90 },
+            { id: TRADE2_STATS.TOTAL_RES, min: 40 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'belt') {
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: [
+            { id: TRADE2_STATS.TOTAL_LIFE, min: 110 },
+            { id: TRADE2_STATS.TOTAL_RES, min: 65 },
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'ring') {
+    const isBreach = id.includes('breach');
+    rareTradeFilter = {
+      rarity: 'rare',
+      statGroups: [
+        {
+          type: 'and',
+          filters: isBreach
+            ? [
+                { id: TRADE2_STATS.TOTAL_ATTR, min: 45 },
+                { id: TRADE2_STATS.TOTAL_RES, min: 45 },
+              ]
+            : [
+                { id: TRADE2_STATS.CHAOS_RES, min: 18 },
+                { id: TRADE2_STATS.TOTAL_LIFE, min: 80 },
+                { id: TRADE2_STATS.TOTAL_ELE_RES, min: 45 },
+              ],
+        },
+      ],
+    };
+  } else if (classId === 'amulet') {
+    const skillGroup = {
+      type: 'count' as const,
+      min: 1,
+      filters: [
+        { id: TRADE2_STATS.ALL_SPELL, min: 3 },
+        { id: TRADE2_STATS.MINION_SKILLS, min: 3 },
+        { id: TRADE2_STATS.PROJ_SKILLS, min: 3 },
+        { id: TRADE2_STATS.MELEE_SKILLS, min: 3 },
+      ],
+    };
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = { rarity: 'magic', minIlvl: seed.minIlvl, statGroups: [skillGroup] };
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          skillGroup,
+          { type: 'and', filters: [{ id: TRADE2_STATS.TOTAL_LIFE, min: 80 }] },
+        ],
+      };
+    } else {
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          { type: 'and', filters: [{ id: TRADE2_STATS.SPIRIT, min: 40 }] },
+          skillGroup,
+        ],
+      };
+    }
+  } else if (
+    classId === 'bow' ||
+    classId === 'crossbow' ||
+    classId === 'spear' ||
+    classId === 'quarterstaff' ||
+    classId === 'two_hand_mace'
+  ) {
+    if (seed.entryStrategy === 'magic-essence') {
+      magicTradeFilter = {
+        rarity: 'magic',
+        minIlvl: seed.minIlvl,
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.PCT_PHYS, min: 135 }] }],
+      };
+    }
+    const minPdps =
+      seed.tier === 'high-end'
+        ? classId === 'spear'
+          ? 320
+          : 420
+        : classId === 'spear'
+        ? 240
+        : 310;
+    rareTradeFilter = {
+      rarity: 'rare',
+      minPdps,
+      statGroups: [
+        {
+          type: 'count',
+          min: 1,
+          filters: [
+            { id: TRADE2_STATS.ATTACK_SPEED, min: 12 },
+            ...(classId === 'bow' || classId === 'crossbow'
+              ? [{ id: TRADE2_STATS.PROJ_SKILLS, min: 3 }]
+              : [{ id: TRADE2_STATS.MELEE_SKILLS, min: 3 }]),
+          ],
+        },
+      ],
+    };
+  } else if (classId === 'jewel') {
+    if (id.includes('sapphire')) {
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          {
+            type: 'count',
+            min: 2,
+            filters: [
+              { id: TRADE2_STATS.PCT_ES, min: 10 },
+              { id: TRADE2_STATS.CAST_SPEED, min: 3 },
+              { id: TRADE2_STATS.SPELL_CRIT, min: 10 },
+            ],
+          },
+        ],
+      };
+    } else if (id.includes('emerald')) {
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          {
+            type: 'count',
+            min: 2,
+            filters: [
+              { id: TRADE2_STATS.ATTACK_SPEED, min: 3 },
+              { id: TRADE2_STATS.PROJ_SPEED, min: 8 },
+            ],
+          },
+        ],
+      };
+    } else {
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          {
+            type: 'count',
+            min: 1,
+            filters: [{ id: TRADE2_STATS.PDR, min: 2 }],
+          },
+        ],
+      };
+    }
+  }
+
+  return { magicTradeFilter, rareTradeFilter };
+}
+
 async function run(): Promise<void> {
   const craftingRaw = await fs.readFile(CRAFTING_PATH, 'utf8');
   const crafting = JSON.parse(craftingRaw) as CraftingDataset;
@@ -2116,6 +2538,11 @@ async function run(): Promise<void> {
       );
     }
 
+    const { magicTradeFilter, rareTradeFilter } = buildBlueprintTradeFilters(
+      seed,
+      resolvedBase.classId
+    );
+
     const bp: ProfitBlueprint = {
       id: seed.id,
       patch: crafting.patch,
@@ -2125,6 +2552,8 @@ async function run(): Promise<void> {
       entryStrategy: seed.entryStrategy,
       entryRarity: seed.entryRarity,
       ...(seed.boughtMagicModGroup ? { boughtMagicModGroup: seed.boughtMagicModGroup } : {}),
+      ...(magicTradeFilter ? { magicTradeFilter } : {}),
+      rareTradeFilter,
       metaBuilds: matchMaxrollBuilds(maxrollGuides, seed.metaKeywords, seed.fallbackBuilds),
       metaSource,
       itemClassId: resolvedBase.classId,

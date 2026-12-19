@@ -1,7 +1,30 @@
-import type { MarketValidationSnapshot } from '../../features/profit/types';
+import type {
+  MarketValidationSnapshot,
+  TradeQueryFilterSpec,
+} from '../../features/profit/types';
 
+const DEFAULT_REMOTE_API_ORIGIN = 'https://poe2lens.luxkao.workers.dev';
 const memoryCache = new Map<string, { expiresAt: number; data: MarketValidationSnapshot }>();
 const CLIENT_CACHE_MS = 5 * 60 * 1000;
+
+/**
+ * Resolves the API origin for dynamic PoE 2 endpoints (/api/market-validate, /api/economy).
+ * - On Cloudflare Workers/Pages (*.workers.dev / *.pages.dev), uses same-origin `/api`.
+ * - On GitHub Pages (luxkao.github.io) or local Vite dev, calls our Cloudflare Worker backend
+ *   (`https://poe2lens.luxkao.workers.dev`) directly over CORS.
+ */
+export function resolveApiOrigin(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host.endsWith('.workers.dev') || host.endsWith('.pages.dev')) {
+      return window.location.origin;
+    }
+  }
+  return DEFAULT_REMOTE_API_ORIGIN;
+}
 
 export async function fetchMarketValidation(params: {
   league: string;
@@ -10,35 +33,46 @@ export async function fetchMarketValidation(params: {
   minIlvl: number;
   divineRate: number;
   chaosRate: number;
+  filterSpec?: TradeQueryFilterSpec;
 }): Promise<MarketValidationSnapshot> {
-  const cacheKey = `${params.league}|${params.baseItemEn}|${params.rarity}|${params.minIlvl}`;
+  const cacheKey = JSON.stringify({
+    league: params.league,
+    base: params.baseItemEn,
+    rarity: params.rarity,
+    minIlvl: params.minIlvl,
+    filterSpec: params.filterSpec ?? null,
+  });
+
   const hit = memoryCache.get(cacheKey);
   if (hit && hit.expiresAt > Date.now()) {
     return hit.data;
   }
 
-  const qs = new URLSearchParams({
-    league: params.league,
-    base: params.baseItemEn,
-    rarity: params.rarity,
-    minIlvl: String(params.minIlvl),
-    divineRate: String(Math.round(params.divineRate)),
-    chaosRate: String(Number(params.chaosRate.toFixed(2))),
-  });
-
-  const baseUrl = import.meta.env.BASE_URL || './';
-  const endpoint = `${baseUrl.replace(/\/+$/, '')}/api/market-validate?${qs.toString()}`;
+  const endpoint = `${resolveApiOrigin()}/api/market-validate`;
 
   try {
     const res = await fetch(endpoint, {
-      headers: { Accept: 'application/json' },
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        league: params.league,
+        base: params.baseItemEn,
+        rarity: params.rarity,
+        minIlvl: params.minIlvl,
+        divineRate: Math.round(params.divineRate),
+        chaosRate: Number(params.chaosRate.toFixed(2)),
+        ...(params.filterSpec ? { filterSpec: params.filterSpec } : {}),
+      }),
     });
 
     const contentType = res.headers.get('content-type') ?? '';
     if (!res.ok || !contentType.includes('application/json')) {
       return {
         available: false,
-        reason: res.status === 404 ? 'static_host_no_proxy' : `http_${res.status}`,
+        reason: res.status === 404 ? 'proxy_not_found' : `http_${res.status}`,
         league: params.league,
         baseItemEn: params.baseItemEn,
         rarity: params.rarity,
@@ -60,7 +94,7 @@ export async function fetchMarketValidation(params: {
   } catch {
     return {
       available: false,
-      reason: 'static_host_no_proxy',
+      reason: 'network_unavailable',
       league: params.league,
       baseItemEn: params.baseItemEn,
       rarity: params.rarity,

@@ -1,3 +1,5 @@
+import type { TradeQueryFilterSpec } from '../../features/profit/types';
+
 /**
  * Constrói URLs diretas para o site oficial de Trade do Path of Exile 2 (trade2).
  * Nunca usa endpoints de Path of Exile 1 (/trade).
@@ -10,19 +12,48 @@ export function buildOfficialPoE2TradeUrl(options: {
   isUnique?: boolean;
   rarity?: 'rare' | 'magic' | 'normal' | 'unique';
   minIlvl?: number;
+  filterSpec?: TradeQueryFilterSpec;
 }): string {
   const league = encodeURIComponent(options.leagueName || 'Standard');
+  const spec = options.filterSpec;
+  const effectiveRarity = spec?.rarity ?? options.rarity;
+  const effectiveMinIlvl = spec?.minIlvl ?? options.minIlvl;
+
   const filters: Record<string, unknown> = {};
-  if (options.rarity) {
+  if (effectiveRarity) {
     filters.type_filters = {
-      filters: { rarity: { option: options.rarity } },
+      filters: { rarity: { option: effectiveRarity } },
     };
   }
-  if (typeof options.minIlvl === 'number' && options.minIlvl > 1) {
+  if (typeof effectiveMinIlvl === 'number' && effectiveMinIlvl > 1) {
     filters.misc_filters = {
-      filters: { ilvl: { min: options.minIlvl } },
+      filters: { ilvl: { min: effectiveMinIlvl } },
     };
   }
+
+  const equipFilters: Record<string, { min: number }> = {};
+  if (typeof spec?.minEs === 'number' && spec.minEs > 0) equipFilters.es = { min: spec.minEs };
+  if (typeof spec?.minArmour === 'number' && spec.minArmour > 0)
+    equipFilters.ar = { min: spec.minArmour };
+  if (typeof spec?.minEvasion === 'number' && spec.minEvasion > 0)
+    equipFilters.ev = { min: spec.minEvasion };
+  if (typeof spec?.minPdps === 'number' && spec.minPdps > 0)
+    equipFilters.pdps = { min: spec.minPdps };
+  if (Object.keys(equipFilters).length > 0) {
+    filters.equipment_filters = { filters: equipFilters };
+  }
+
+  const stats =
+    spec?.statGroups && spec.statGroups.length > 0
+      ? spec.statGroups.map((g) => ({
+          type: g.type,
+          ...(g.type === 'count' && typeof g.min === 'number' ? { value: { min: g.min } } : {}),
+          filters: g.filters.map((f) => ({
+            id: f.id,
+            ...(typeof f.min === 'number' ? { value: { min: f.min } } : {}),
+          })),
+        }))
+      : undefined;
 
   const queryPayload: Record<string, unknown> = {
     query: {
@@ -31,6 +62,7 @@ export function buildOfficialPoE2TradeUrl(options: {
         ? { name: options.itemNameEn, ...(options.baseTypeEn ? { type: options.baseTypeEn } : {}) }
         : { type: options.baseTypeEn ?? options.itemNameEn }),
       ...(Object.keys(filters).length > 0 ? { filters } : {}),
+      ...(stats ? { stats } : {}),
     },
     sort: { price: 'asc' },
   };

@@ -7,6 +7,28 @@
     "tier": "entry",
     "entryStrategy": "white-base",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 30
+            },
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 90
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 55
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Lightning Spear Amazon",
@@ -68,9 +90,28 @@
     "tier": "entry",
     "entryStrategy": "white-base",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 120,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 30
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 55
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
-      "Minion Army Infernalist",
       "Minion Army Lich",
+      "Minion Army Infernalist",
       "Storm Mage Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
@@ -129,6 +170,24 @@
     "tier": "entry",
     "entryStrategy": "white-base",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3759663284",
+              "min": 25
+            },
+            {
+              "id": "explicit.stat_681332047",
+              "min": 10
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Poisonburst Arrow Acolyte Of Chayula",
@@ -193,6 +252,43 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreaseSocketedGemLevel",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 75,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_9187492",
+              "min": 2
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_9187492",
+              "min": 2
+            },
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 80
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 40
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Charged Slash Eviscerate Knight",
       "Eviscerate Master At Arms",
@@ -253,10 +349,44 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreaseSocketedGemLevel",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 78,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 2
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 180,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 2
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 45
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "helmet",
@@ -312,6 +442,25 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minArmour": 800,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 90
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 40
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Thorns Ritualist",
       "Earthshatter Titan",
@@ -373,6 +522,24 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 110
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 65
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Charged Slash Eviscerate Knight",
       "Eviscerate Master At Arms",
@@ -434,10 +601,32 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2923486259",
+              "min": 18
+            },
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 80
+            },
+            {
+              "id": "pseudo.pseudo_total_elemental_resistance",
+              "min": 45
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Lightning Arrow Deadeye"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "ring",
@@ -496,6 +685,43 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "MovementVelocity",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 35
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 35
+            },
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 90
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 55
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Lightning Spear Amazon",
@@ -556,9 +782,43 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "MovementVelocity",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 35
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 120,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2250533757",
+              "min": 35
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 55
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
-      "Minion Army Infernalist",
       "Minion Army Lich",
+      "Minion Army Infernalist",
       "Storm Mage Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
@@ -616,6 +876,83 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreaseSocketedGemLevel",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 80,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_1545858329",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_591105508",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_2254480358",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_4226189338",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_1545858329",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_591105508",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_2254480358",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_4226189338",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            }
+          ]
+        },
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 15
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 40
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -676,6 +1013,45 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "BaseLocalDefences",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3489782002",
+              "min": 70
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 270,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 15
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 35
+            },
+            {
+              "id": "explicit.stat_124131830",
+              "min": 1
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Storm Mage Lich",
       "Cold Spark Pathfinder",
@@ -736,6 +1112,41 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "LocalPhysicalDamagePercent",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_1509134228",
+              "min": 135
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 310,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Poisonburst Arrow Acolyte Of Chayula",
@@ -796,6 +1207,41 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "LocalPhysicalDamagePercent",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 81,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_1509134228",
+              "min": 135
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 310,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Permafrost Bolt Witchhunter",
       "Stormblast Bolts Tactician",
@@ -856,6 +1302,41 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "LocalPhysicalDamagePercent",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 81,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_1509134228",
+              "min": 135
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 240,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Spear Amazon",
       "Ice Shot Amazon",
@@ -916,10 +1397,39 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreaseSocketedGemLevel",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 78,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 4
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 4
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "sceptre",
@@ -976,6 +1486,36 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "BaseLocalDefences",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3489782002",
+              "min": 80
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 500,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 50
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -1036,6 +1576,41 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "DefencesPercent",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_4015621042",
+              "min": 85
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 180,
+      "minEvasion": 500,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 110
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 50
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Freezing Trap Infiltrator",
@@ -1096,6 +1671,41 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "LocalPhysicalDamagePercent",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 82,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_1509134228",
+              "min": 135
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 310,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Earthshatter Titan",
       "Shield Wall Warbringer",
@@ -1156,6 +1766,43 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreasedAttackSpeed",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 78,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 13
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 80
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 40
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Charged Slash Eviscerate Knight",
       "Lightning Arrow Deadeye",
@@ -1215,6 +1862,51 @@
     "tier": "intermediate",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_1545858329",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_591105508",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_2254480358",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_4226189338",
+              "min": 4
+            },
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            }
+          ]
+        },
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 15
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 40
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -1293,6 +1985,30 @@
     "tier": "intermediate",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 310,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 15
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 35
+            },
+            {
+              "id": "explicit.stat_124131830",
+              "min": 1
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -1370,6 +2086,24 @@
     "tier": "intermediate",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_attributes",
+              "min": 45
+            },
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 45
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Thorns Ritualist",
@@ -1445,10 +2179,24 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 4
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "sceptre",
@@ -1521,6 +2269,47 @@
     "tier": "intermediate",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2254480358",
+              "min": 5
+            },
+            {
+              "id": "explicit.stat_1545858329",
+              "min": 5
+            },
+            {
+              "id": "explicit.stat_591105508",
+              "min": 5
+            },
+            {
+              "id": "explicit.stat_4226189338",
+              "min": 5
+            }
+          ]
+        },
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 22
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 50
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -1583,6 +2372,26 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 420,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Poisonburst Arrow Acolyte Of Chayula",
@@ -1658,6 +2467,26 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 420,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Shattering Palm Invoker",
       "Flicker Strike Invoker",
@@ -1733,10 +2562,46 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3981240776",
+              "min": 40
+            }
+          ]
+        },
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Lightning Arrow Deadeye"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "amulet",
@@ -1809,10 +2674,74 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "IncreaseSocketedGemLevel",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 78,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_124131830",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_2162097452",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        },
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_life",
+              "min": 80
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Lightning Arrow Deadeye"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "amulet",
@@ -1869,6 +2798,36 @@
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
     "boughtMagicModGroup": "BaseLocalDefences",
+    "magicTradeFilter": {
+      "rarity": "magic",
+      "minIlvl": 80,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3489782002",
+              "min": 22
+            }
+          ]
+        }
+      ]
+    },
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minEs": 110,
+      "statGroups": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "pseudo.pseudo_total_resistance",
+              "min": 45
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Freezing Trap Infiltrator",
       "Shrapnel And Dart Trap Infiltrator",
@@ -1928,6 +2887,26 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 420,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_1202301673",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Permafrost Bolt Witchhunter",
       "Stormblast Bolts Tactician",
@@ -2003,6 +2982,26 @@
     "tier": "high-end",
     "entryStrategy": "omen-craft",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "minPdps": 320,
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 12
+            },
+            {
+              "id": "explicit.stat_9187492",
+              "min": 3
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Spear Amazon",
       "Ice Shot Amazon",
@@ -2078,10 +3077,33 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 2,
+          "filters": [
+            {
+              "id": "explicit.stat_4015621042",
+              "min": 10
+            },
+            {
+              "id": "explicit.stat_2891184298",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_737908626",
+              "min": 10
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
+      "Minion Army Acolyte Of Chayula",
       "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Minion Army Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "jewel",
@@ -2137,6 +3159,25 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 2,
+          "filters": [
+            {
+              "id": "explicit.stat_681332047",
+              "min": 3
+            },
+            {
+              "id": "explicit.stat_3759663284",
+              "min": 8
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Lightning Spear Amazon",
@@ -2196,6 +3237,21 @@
     "tier": "entry",
     "entryStrategy": "midgame",
     "entryRarity": "normal",
+    "rareTradeFilter": {
+      "rarity": "rare",
+      "statGroups": [
+        {
+          "type": "count",
+          "min": 1,
+          "filters": [
+            {
+              "id": "explicit.stat_3771516363",
+              "min": 2
+            }
+          ]
+        }
+      ]
+    },
     "metaBuilds": [
       "Thorns Ritualist",
       "Earthshatter Titan",
