@@ -9,7 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { Sparkline } from '../../components/Sparkline';
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
@@ -101,6 +101,7 @@ export function MarketTab({
   const [subTab, setSubTab] = useState<MarketSubTab>('prices');
   const [category, setCategory] = useState<EconomyCategory | 'all'>('all');
   const [filterText, setFilterText] = useState('');
+  const deferredFilterText = useDeferredValue(filterText);
   const [editingTargetId, setEditingTargetId] = useState<string | null>(null);
   const [targetDraft, setTargetDraft] = useState('');
 
@@ -139,7 +140,7 @@ export function MarketTab({
 
   const filteredItems = useMemo(() => {
     if (!economy) return [];
-    const q = filterText.trim().toLowerCase();
+    const q = deferredFilterText.trim().toLowerCase();
     return economy.items.filter((item) => {
       if (category !== 'all' && item.category !== category) return false;
       if (!q) return true;
@@ -149,7 +150,7 @@ export function MarketTab({
         item.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q)
       );
     });
-  }, [economy, category, filterText, localizedNames]);
+  }, [economy, category, deferredFilterText, localizedNames]);
 
   const watchlistIds = useMemo(() => new Set(watchlist.map((w) => w.itemId)), [watchlist]);
 
@@ -175,20 +176,26 @@ export function MarketTab({
     setEditingTargetId(null);
   };
 
+  const subTabIndex = subTab === 'prices' ? 0 : subTab === 'watchlist' ? 1 : 2;
+
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Sub-navigation inside Market (keeps Bottom Tab Bar clean at 5 icons) */}
+      {/* Sub-navigation inside Market with smooth sliding gold pill */}
       <nav
         aria-label="Market sections"
-        className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#2A2622] bg-[#111115] p-1"
+        className="relative grid grid-cols-3 rounded-xl border border-[#2A2622] bg-[#111115] p-1"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-[#C8A45D] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+          style={{ transform: `translate3d(${subTabIndex * 100}%, 0, 0)` }}
+        />
+
         <button
           type="button"
           onClick={() => setSubTab('prices')}
-          className={`flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition ${
-            subTab === 'prices'
-              ? 'bg-[#C8A45D] text-[#0B0B0D]'
-              : 'text-[#9E9587] hover:text-[#E8E2D5]'
+          className={`relative z-10 flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition-colors duration-150 active:scale-95 ${
+            subTab === 'prices' ? 'text-[#0B0B0D]' : 'text-[#9E9587] hover:text-[#E8E2D5]'
           }`}
         >
           <TrendingUp className="h-3.5 w-3.5" />
@@ -198,17 +205,15 @@ export function MarketTab({
         <button
           type="button"
           onClick={() => setSubTab('watchlist')}
-          className={`flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition ${
-            subTab === 'watchlist'
-              ? 'bg-[#C8A45D] text-[#0B0B0D]'
-              : 'text-[#9E9587] hover:text-[#E8E2D5]'
+          className={`relative z-10 flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition-colors duration-150 active:scale-95 ${
+            subTab === 'watchlist' ? 'text-[#0B0B0D]' : 'text-[#9E9587] hover:text-[#E8E2D5]'
           }`}
         >
           <Star className="h-3.5 w-3.5" />
           Watchlist
           {watchlist.length > 0 && (
             <span
-              className={`rounded-full px-1.5 text-[10px] ${
+              className={`rounded-full px-1.5 text-[10px] transition-colors ${
                 subTab === 'watchlist'
                   ? 'bg-[#0B0B0D]/20 text-[#0B0B0D]'
                   : 'bg-[#26231F] text-[#C8A45D]'
@@ -222,10 +227,8 @@ export function MarketTab({
         <button
           type="button"
           onClick={() => setSubTab('profit')}
-          className={`flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition ${
-            subTab === 'profit'
-              ? 'bg-[#C8A45D] text-[#0B0B0D]'
-              : 'text-[#9E9587] hover:text-[#E8E2D5]'
+          className={`relative z-10 flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-bold transition-colors duration-150 active:scale-95 ${
+            subTab === 'profit' ? 'text-[#0B0B0D]' : 'text-[#9E9587] hover:text-[#E8E2D5]'
           }`}
         >
           <Coins className="h-3.5 w-3.5" />
@@ -234,28 +237,30 @@ export function MarketTab({
       </nav>
 
       {subTab === 'profit' && (
-        <ProfitCraftPanel
-          blueprints={profitBlueprints}
-          customBlueprints={customProfitBlueprints}
-          profitPrices={profitPrices}
-          priceOverrides={profitPriceOverrides}
-          baseOverrides={profitBaseOverrides}
-          economy={economy}
-          crafting={crafting}
-          leagueName={leagueName}
-          patch={patch}
-          gameLang={gameLang}
-          onSetPriceOverride={onSetProfitPriceOverride}
-          onSetBaseOverride={onSetProfitBaseOverride}
-          onSaveCustomBlueprint={onSaveCustomBlueprint}
-          onDeleteCustomBlueprint={onDeleteCustomBlueprint}
-          onOpenInCrafting={onOpenInCrafting}
-        />
+        <div key="market-profit" className="poe-anim-tab">
+          <ProfitCraftPanel
+            blueprints={profitBlueprints}
+            customBlueprints={customProfitBlueprints}
+            profitPrices={profitPrices}
+            priceOverrides={profitPriceOverrides}
+            baseOverrides={profitBaseOverrides}
+            economy={economy}
+            crafting={crafting}
+            leagueName={leagueName}
+            patch={patch}
+            gameLang={gameLang}
+            onSetPriceOverride={onSetProfitPriceOverride}
+            onSetBaseOverride={onSetProfitBaseOverride}
+            onSaveCustomBlueprint={onSaveCustomBlueprint}
+            onDeleteCustomBlueprint={onDeleteCustomBlueprint}
+            onOpenInCrafting={onOpenInCrafting}
+          />
+        </div>
       )}
 
       {/* Quick Currency Exchange Overview */}
       {subTab === 'prices' && (
-        <section className="poe-tooltip-frame rounded-xl p-3">
+        <section key="market-prices-head" className="poe-tooltip-frame poe-anim-tab rounded-xl p-3">
         <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
           <span className="font-semibold text-[#E5C682]">Exchange Rates • {economy.league}</span>
           <span>{economy.source}</span>
@@ -349,7 +354,7 @@ export function MarketTab({
 
       {/* Personal Watchlist with Target Price Alert */}
       {subTab === 'watchlist' && (
-        <section className="poe-card rounded-xl p-3.5">
+        <section key="market-watchlist" className="poe-card poe-anim-tab rounded-xl p-3.5">
         <div className="flex items-center justify-between">
           <h2 className="poe-serif flex items-center gap-1.5 text-sm font-bold text-[#E5C682]">
             <Star className="h-4 w-4 fill-[#C8A45D] text-[#C8A45D]" />
@@ -534,7 +539,7 @@ export function MarketTab({
             return (
               <div
                 key={item.id}
-                className={`poe-card rounded-xl p-3 transition ${
+                className={`poe-card poe-list-item rounded-xl p-3 transition ${
                   isHighlighted ? 'ring-2 ring-[#C8A45D]' : ''
                 }`}
               >

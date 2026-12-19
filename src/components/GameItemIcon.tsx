@@ -1,5 +1,5 @@
 import { Coins, Compass, Gem, Shield, Sparkles, Sword } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { DictionaryCategory, EconomyCategory, ItemRarity } from '../types/poe2';
 import { getRarityBorderClass } from '../utils/formatters';
 
@@ -52,7 +52,7 @@ function getBgTint(rarity?: ItemRarity, category?: DictionaryCategory | EconomyC
   return 'bg-gradient-to-b from-[#1B1A1F] to-[#0E0E12]';
 }
 
-export function GameItemIcon({
+export const GameItemIcon = memo(function GameItemIcon({
   src,
   alt,
   rarity,
@@ -61,6 +61,10 @@ export function GameItemIcon({
   className = '',
 }: GameItemIconProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
   const borderClass =
     category === 'custom'
       ? 'border-[#FFFF77]/45'
@@ -101,4 +105,4 @@ export function GameItemIcon({
       )}
     </div>
   );
-}
+});

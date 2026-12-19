@@ -12,7 +12,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import type { BilingualFuzzyMatcher } from '../../services/search/fuzzyMatcher';
@@ -66,9 +66,11 @@ export function GlossaryTab({
   onJumpToMarketItem,
 }: GlossaryTabProps) {
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [category, setCategory] = useState<DictionaryCategory | 'all'>('all');
   // Mini navigation stack inside the Item Detail Sheet (e.g. Unique -> Base -> Another Unique)
   const [detailStack, setDetailStack] = useState<DictionaryEntry[]>([]);
+  const [detailDir, setDetailDir] = useState<'none' | 'forward' | 'back'>('none');
 
   const economyMap = useMemo(() => {
     const map = new Map<string, EconomyItem>();
@@ -120,8 +122,8 @@ export function GlossaryTab({
 
   const results = useMemo(() => {
     if (!matcher) return [];
-    return matcher.search(query, { category, limit: 45 });
-  }, [matcher, query, category]);
+    return matcher.search(deferredQuery, { category, limit: 45 });
+  }, [matcher, deferredQuery, category]);
 
   const divineRate = economy?.rates.divineInExalted ?? 300;
   const langLabel =
@@ -136,14 +138,17 @@ export function GlossaryTab({
   };
 
   const openItemDetail = (entry: DictionaryEntry) => {
+    setDetailDir('none');
     setDetailStack([entry]);
   };
 
   const pushItemDetail = (entry: DictionaryEntry) => {
+    setDetailDir('forward');
     setDetailStack((prev) => [...prev, entry]);
   };
 
   const popItemDetail = () => {
+    setDetailDir('back');
     setDetailStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : []));
   };
 
@@ -265,7 +270,7 @@ export function GlossaryTab({
               <article
                 key={entry.id}
                 onClick={() => openItemDetail(entry)}
-                className={`poe-card cursor-pointer rounded-xl border-l-2 p-3 transition hover:border-[#C8A45D]/45 active:scale-[0.995] ${getRarityBorderClass(
+                className={`poe-card poe-list-item poe-press cursor-pointer rounded-xl border-l-2 p-3 hover:border-[#C8A45D]/45 ${getRarityBorderClass(
                   entry.rarity,
                   entry.category
                 )}`}
@@ -479,7 +484,16 @@ export function GlossaryTab({
         }
       >
         {activeDetail && (
-          <div className="mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-0.5 pb-1">
+          <div
+            key={`${activeDetail.id}-${detailStack.length}`}
+            className={`mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-0.5 pb-1 ${
+              detailDir === 'forward'
+                ? 'poe-anim-forward'
+                : detailDir === 'back'
+                ? 'poe-anim-back'
+                : ''
+            }`}
+          >
             {/* Live Price Strip (when tracked in economy) */}
             {activeDetailEcon && activeDetailPrice && (
               <div className="flex shrink-0 items-center justify-between rounded-xl border border-[#C8A45D]/35 bg-[#C8A45D]/10 px-3 py-2">

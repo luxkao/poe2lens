@@ -119,7 +119,8 @@ function levenshtein(a: string, b: string, maxDist = 4): number {
 
 export class BilingualFuzzyMatcher {
   private readonly entries: IndexedDictionaryEntry[];
-  private readonly fuse: Fuse<IndexedDictionaryEntry>;
+  private readonly entriesById: Map<string, IndexedDictionaryEntry>;
+  private fuse: Fuse<IndexedDictionaryEntry> | null = null;
 
   constructor(entries: DictionaryEntry[], localizedNames?: Record<string, string>) {
     this.entries = entries.map((entry) => {
@@ -140,25 +141,32 @@ export class BilingualFuzzyMatcher {
       };
     });
 
-    this.fuse = new Fuse(this.entries, {
-      includeScore: true,
-      threshold: 0.38,
-      ignoreLocation: true,
-      minMatchCharLength: 3,
-      keys: [
-        { name: 'en', weight: 0.28 },
-        { name: 'localizedName', weight: 0.28 },
-        { name: 'enNormalized', weight: 0.14 },
-        { name: 'locNormalized', weight: 0.14 },
-        { name: 'enSkeleton', weight: 0.08 },
-        { name: 'locSkeleton', weight: 0.08 },
-      ],
-    });
+    this.entriesById = new Map(this.entries.map((e) => [e.id, e]));
+  }
+
+  /** Lazily build the Fuse.js index on first fuzzy query to keep initial app startup instant. */
+  private getFuse(): Fuse<IndexedDictionaryEntry> {
+    if (!this.fuse) {
+      this.fuse = new Fuse(this.entries, {
+        includeScore: true,
+        threshold: 0.38,
+        ignoreLocation: true,
+        minMatchCharLength: 3,
+        keys: [
+          { name: 'en', weight: 0.28 },
+          { name: 'localizedName', weight: 0.28 },
+          { name: 'enNormalized', weight: 0.14 },
+          { name: 'locNormalized', weight: 0.14 },
+          { name: 'enSkeleton', weight: 0.08 },
+          { name: 'locSkeleton', weight: 0.08 },
+        ],
+      });
+    }
+    return this.fuse;
   }
 
   public getLocalizedName(entryId: string, fallback: string): string {
-    const found = this.entries.find((e) => e.id === entryId);
-    return found?.localizedName ?? fallback;
+    return this.entriesById.get(entryId)?.localizedName ?? fallback;
   }
 
   public search(
@@ -186,7 +194,7 @@ export class BilingualFuzzyMatcher {
     }
 
     const normalized = normalizeForOcrMatch(trimmed);
-    const rawResults = this.fuse.search(normalized || trimmed);
+    const rawResults = this.getFuse().search(normalized || trimmed);
 
     const filtered = rawResults.filter((r) =>
       category === 'all' ? true : r.item.category === category
@@ -303,7 +311,7 @@ export class BilingualFuzzyMatcher {
 
       // 2) Tight Fuse.js fallback on longer phrases (never allowed to hallucinate weak or substring matches!)
       if (!explicitQuestText && candidate.length >= 6) {
-        const fuseHits = this.fuse.search(candidate, { limit: 3 });
+        const fuseHits = this.getFuse().search(candidate, { limit: 3 });
         for (const hit of fuseHits) {
           const baseScore = hit.score ?? 0.6;
           if (baseScore > 0.24) continue;

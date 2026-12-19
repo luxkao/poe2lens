@@ -3075,7 +3075,7 @@ async function run(): Promise<void> {
     output.push(bp);
   }
 
-  await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
+  await fs.writeFile(OUTPUT_PATH, JSON.stringify(output), 'utf8');
   console.log(
     `[sync-meta-blueprints] Wrote ${output.length} validated multi-route Patch ${crafting.patch} blueprints to public/data/profit-blueprints.json.`
   );

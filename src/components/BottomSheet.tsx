@@ -10,6 +10,8 @@ interface BottomSheetProps {
   zIndexClass?: string;
 }
 
+const EXIT_DURATION_MS = 190;
+
 // Reference-counted body scroll lock so stacked modals/sheets never prematurely unlock background scroll
 let activeBodyLocks = 0;
 let savedHtmlOverflow = '';
@@ -37,8 +39,10 @@ function releaseBodyScrollLock() {
 
 /**
  * Mobile-first diegetic BottomSheet with:
+ * - Fast GPU-composited slide-up enter (210ms) and slide-down exit (190ms)
+ * - Snapshot preservation so content stays visible while sliding out
  * - Strict background scroll lock (prevents scrolling the page behind the sheet)
- * - Smooth touch/pointer swipe-down to dismiss on the top drag handle & header
+ * - Smooth touch/pointer swipe-down to dismiss with coupled backdrop fade
  * - Proper flex/min-h-0 containment so tall scrollable lists never squish or overlap
  */
 export function BottomSheet({
@@ -49,13 +53,52 @@ export function BottomSheet({
   maxHeightClass = 'max-h-[86dvh]',
   zIndexClass = 'z-50',
 }: BottomSheetProps) {
+  const [rendered, setRendered] = useState(open);
+  const [visible, setVisible] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Preserve last non-empty header/children so closing animations don't flash blank
+  const snapshotRef = useRef<{ header?: ReactNode; children: ReactNode }>({
+    header,
+    children,
+  });
+  if (open) {
+    snapshotRef.current = { header, children };
+  }
 
   const dragStartYRef = useRef<number | null>(null);
   const dragStartTimeRef = useRef<number>(0);
   const pointerIdRef = useRef<number | null>(null);
 
+  // Mount/unmount lifecycle with enter/exit animation frames
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setDragY(0);
+      setIsDragging(false);
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setVisible(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
+    } else if (rendered) {
+      setVisible(false);
+      const timer = window.setTimeout(() => {
+        setRendered(false);
+        setDragY(0);
+        setIsDragging(false);
+      }, EXIT_DURATION_MS);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, rendered]);
+
+  // Body scroll lock + Escape key while open
   useEffect(() => {
     if (!open) return;
     acquireBodyScrollLock();
@@ -66,12 +109,10 @@ export function BottomSheet({
     return () => {
       releaseBodyScrollLock();
       window.removeEventListener('keydown', onKeyDown);
-      setDragY(0);
-      setIsDragging(false);
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const beginDrag = (clientY: number, pointerId?: number) => {
     dragStartYRef.current = clientY;
@@ -97,7 +138,8 @@ export function BottomSheet({
     setIsDragging(false);
 
     if (delta >= 85 || (delta >= 32 && velocity >= 0.45)) {
-      setDragY(0);
+      // Trigger smooth slide-down exit from current dragged position
+      setVisible(false);
       onClose();
     } else {
       setDragY(0);
@@ -105,7 +147,6 @@ export function BottomSheet({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Allow interactive buttons/inputs inside header to work normally without hijacking clicks
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, a, input, select, textarea')) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -129,25 +170,55 @@ export function BottomSheet({
     setDragY(0);
   };
 
+  const dragProgress = Math.min(1, dragY / 280);
+  const backdropOpacity = visible ? Math.max(0, 1 - dragProgress * 0.75) : 0;
+  const sheetTransform = !visible
+    ? 'translate3d(0, 100%, 0)'
+    : dragY > 0
+    ? `translate3d(0, ${dragY}px, 0)`
+    : 'translate3d(0, 0, 0)';
+
+  const displayedHeader = open ? header : snapshotRef.current.header;
+  const displayedChildren = open ? children : snapshotRef.current.children;
+
   return (
     <div
-      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center bg-black/75 backdrop-blur-xs overscroll-none`}
-      onClick={onClose}
+      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center overscroll-none ${
+        open ? '' : 'pointer-events-none'
+      }`}
+      onClick={open ? onClose : undefined}
       onTouchMove={(e) => {
-        // Block backdrop touch scroll from moving the background page on iOS/Android
         if (e.target === e.currentTarget) {
           e.preventDefault();
         }
       }}
     >
+      {/* Dedicated GPU-animated backdrop layer (opacity only, no expensive blur animation) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-black/78"
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging
+            ? 'none'
+            : visible
+            ? 'opacity 180ms ease-out'
+            : `opacity ${EXIT_DURATION_MS}ms ease-in`,
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`poe-tooltip-frame flex ${maxHeightClass} w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border-b-0 overscroll-contain`}
+        className={`poe-tooltip-frame relative flex ${maxHeightClass} w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border-b-0 overscroll-contain will-change-transform`}
         style={{
-          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
-          transition: isDragging ? 'none' : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: sheetTransform,
+          transition: isDragging
+            ? 'none'
+            : visible
+            ? 'transform 210ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.4, 0, 1, 1)`,
           paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
         }}
       >
@@ -160,13 +231,13 @@ export function BottomSheet({
           className="shrink-0 touch-none select-none px-4 pt-3 pb-2"
         >
           <div className="mb-2.5 flex items-center justify-center py-1 cursor-grab active:cursor-grabbing">
-            <div className="h-1.5 w-12 rounded-full bg-white/25" />
+            <div className="h-1.5 w-12 rounded-full bg-white/25 transition-colors hover:bg-white/40" />
           </div>
-          {header}
+          {displayedHeader}
         </div>
 
         {/* Sheet Body — children can cleanly use flex-1 min-h-0 overflow-y-auto */}
-        <div className="flex min-h-0 flex-1 flex-col px-4">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col px-4">{displayedChildren}</div>
       </div>
     </div>
   );

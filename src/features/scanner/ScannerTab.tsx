@@ -1190,23 +1190,38 @@ export function ScannerTab({
       )}
 
       {/* Backdrop tap-to-dismiss when Result Bottom Sheet is open */}
-      {sheetOpen && (
-        <button
-          type="button"
-          aria-label="Dismiss result sheet"
-          onClick={dismissSheetAndFreeze}
-          className="absolute inset-0 z-30 bg-black/35"
-        />
-      )}
+      <button
+        type="button"
+        aria-label="Dismiss result sheet"
+        aria-hidden={!sheetOpen}
+        tabIndex={sheetOpen ? 0 : -1}
+        onClick={dismissSheetAndFreeze}
+        className={`absolute inset-0 z-30 bg-black/40 transition-opacity duration-200 ${
+          sheetOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      />
 
-      {/* Google Lens-style Swipeable Bottom Sheet */}
-      {sheetOpen && activeMatch && (
+      {/* Google Lens-style Swipeable Bottom Sheet (smooth slide-up & slide-down) */}
+      {activeMatch && (
         <div
           onTouchStart={handleSheetTouchStart}
           onTouchMove={handleSheetTouchMove}
           onTouchEnd={handleSheetTouchEnd}
-          style={{ transform: `translateY(${sheetDragY}px)` }}
-          className={`poe-tooltip-frame absolute inset-x-0 bottom-0 z-40 mx-auto max-w-2xl rounded-t-3xl border-b-0 px-4 pb-4 pt-2.5 transition-transform duration-150 ${getRarityBorderClass(
+          aria-hidden={!sheetOpen}
+          style={{
+            transform: sheetOpen
+              ? `translate3d(0, ${sheetDragY}px, 0)`
+              : 'translate3d(0, 105%, 0)',
+            transition:
+              sheetDragY > 0
+                ? 'none'
+                : sheetOpen
+                ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'transform 180ms cubic-bezier(0.4, 0, 1, 1)',
+          }}
+          className={`poe-tooltip-frame absolute inset-x-0 bottom-0 z-40 mx-auto max-w-2xl rounded-t-3xl border-b-0 px-4 pb-4 pt-2.5 will-change-transform ${
+            sheetOpen ? 'pointer-events-auto' : 'pointer-events-none'
+          } ${getRarityBorderClass(
             activeMatch.entry.rarity,
             activeMatch.entry.category
           )}`}

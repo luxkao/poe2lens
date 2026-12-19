@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { BottomNav } from './components/BottomNav';
-import { CraftingTab } from './features/crafting/CraftingTab';
-import { GlossaryTab } from './features/glossary/GlossaryTab';
-import { MarketTab } from './features/market/MarketTab';
-import { PlannerTab } from './features/planner/PlannerTab';
 import { ScannerTab } from './features/scanner/ScannerTab';
 import {
   loadCraftingData,
@@ -15,6 +11,21 @@ import {
   loadProfitBlueprints,
   loadProfitPrices,
 } from './services/data/dataLoader';
+
+// Code-split non-initial tabs to shrink cold-boot JS bundle; prefetched during idle time below.
+const loadCraftingTab = () =>
+  import('./features/crafting/CraftingTab').then((m) => ({ default: m.CraftingTab }));
+const loadGlossaryTab = () =>
+  import('./features/glossary/GlossaryTab').then((m) => ({ default: m.GlossaryTab }));
+const loadMarketTab = () =>
+  import('./features/market/MarketTab').then((m) => ({ default: m.MarketTab }));
+const loadPlannerTab = () =>
+  import('./features/planner/PlannerTab').then((m) => ({ default: m.PlannerTab }));
+
+const CraftingTab = lazy(loadCraftingTab);
+const GlossaryTab = lazy(loadGlossaryTab);
+const MarketTab = lazy(loadMarketTab);
+const PlannerTab = lazy(loadPlannerTab);
 import type {
   LeagueProfitPricesDataset,
   ProfitBlueprint,
@@ -118,47 +129,102 @@ export function App() {
     }
   };
 
-  // Load base datasets (meta + dictionary + crafting)
-  const loadStaticDatasets = useCallback(async () => {
-    setIsRefreshing(true);
-    setLoadError(null);
-    try {
-      const [metaRes, dictRes, craftRes, profitBpRes] = await Promise.all([
-        loadMetaData(),
-        loadDictionaryData(),
-        loadCraftingData(),
-        loadProfitBlueprints(),
-      ]);
+  const initialLangLoadedRef = useRef(false);
 
-      setMeta(metaRes.data);
-      setDictionary(dictRes.data);
-      setCrafting(craftRes.data);
-      setProfitBlueprints(profitBpRes.data);
-      setIsOfflineCache(metaRes.fromCache || dictRes.fromCache || craftRes.fromCache);
-
-      const savedLeague = localStore.getSelectedLeague();
-      const validSaved = metaRes.data.availableLeagues.some((l) => l.slug === savedLeague);
-      const targetLeague = validSaved && savedLeague ? savedLeague : metaRes.data.activeLeague;
-
-      setSelectedLeagueSlug(targetLeague);
-      localStore.setSelectedLeague(targetLeague);
-    } catch (err) {
-      setLoadError(
-        err instanceof Error
-          ? `Failed to load PoE 2 data: ${err.message}`
-          : 'Unexpected error loading game data.'
-      );
-    } finally {
-      setIsRefreshing(false);
+  // Prefetch lazy tab chunks during browser idle time so tab switching is instant
+  useEffect(() => {
+    const prefetchAll = () => {
+      void loadCraftingTab();
+      void loadGlossaryTab();
+      void loadMarketTab();
+      void loadPlannerTab();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
     }
+    const timer = window.setTimeout(prefetchAll, 500);
+    return () => window.clearTimeout(timer);
   }, []);
 
+  // Load base datasets (meta + dictionary + crafting + initial locale in parallel — avoids double Fuse rebuild)
+  const loadStaticDatasets = useCallback(
+    async (forceRefresh = false) => {
+      setIsRefreshing(true);
+      setLoadError(null);
+      try {
+        const [metaRes, dictRes, craftRes, profitBpRes, localeRes] = await Promise.all([
+          loadMetaData({
+            forceRefresh,
+            onBackgroundUpdate: (fresh) =>
+              setMeta((prev) =>
+                prev?.economyUpdatedAt === fresh.economyUpdatedAt &&
+                prev?.gamedataUpdatedAt === fresh.gamedataUpdatedAt
+                  ? prev
+                  : fresh
+              ),
+          }),
+          loadDictionaryData({
+            forceRefresh,
+            onBackgroundUpdate: (fresh) =>
+              setDictionary((prev) => (prev?.updatedAt === fresh.updatedAt ? prev : fresh)),
+          }),
+          loadCraftingData({
+            forceRefresh,
+            onBackgroundUpdate: (fresh) =>
+              setCrafting((prev) => (prev?.updatedAt === fresh.updatedAt ? prev : fresh)),
+          }),
+          loadProfitBlueprints({
+            forceRefresh,
+            onBackgroundUpdate: (fresh) =>
+              setProfitBlueprints((prev) => (prev.length === fresh.length ? prev : fresh)),
+          }),
+          loadLocaleMap(gameLang, { forceRefresh }),
+        ]);
+
+        setMeta(metaRes.data);
+        setDictionary(dictRes.data);
+        setCrafting(craftRes.data);
+        setProfitBlueprints(profitBpRes.data);
+        if (gameLang === 'en') {
+          setLocalizedNames({});
+        } else if (localeRes.data?.names) {
+          setLocalizedNames(localeRes.data.names);
+        }
+        initialLangLoadedRef.current = true;
+        setIsOfflineCache(metaRes.fromCache || dictRes.fromCache || craftRes.fromCache);
+
+        const savedLeague = localStore.getSelectedLeague();
+        const validSaved = metaRes.data.availableLeagues.some((l) => l.slug === savedLeague);
+        const targetLeague = validSaved && savedLeague ? savedLeague : metaRes.data.activeLeague;
+
+        setSelectedLeagueSlug(targetLeague);
+        localStore.setSelectedLeague(targetLeague);
+      } catch (err) {
+        setLoadError(
+          err instanceof Error
+            ? `Failed to load PoE 2 data: ${err.message}`
+            : 'Unexpected error loading game data.'
+        );
+      } finally {
+        setIsRefreshing(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   useEffect(() => {
-    void loadStaticDatasets();
+    void loadStaticDatasets(false);
   }, [loadStaticDatasets]);
 
-  // Load compact locale map on-demand whenever Console Game Language changes
+  // Load compact locale map on-demand whenever Console Game Language changes after boot
   useEffect(() => {
+    if (!initialLangLoadedRef.current) return;
     let cancelled = false;
     void (async () => {
       if (gameLang === 'en') {
@@ -176,13 +242,21 @@ export function App() {
   }, [gameLang]);
 
   // Load economy & profit prices for selected league
-  const loadSelectedLeagueEconomy = useCallback(async (slug: string) => {
+  const loadSelectedLeagueEconomy = useCallback(async (slug: string, forceRefresh = false) => {
     if (!slug) return;
     setIsRefreshing(true);
     try {
       const [res, profitPricesRes] = await Promise.all([
-        loadEconomyData(slug),
-        loadProfitPrices(slug),
+        loadEconomyData(slug, {
+          forceRefresh,
+          onBackgroundUpdate: (fresh) =>
+            setEconomy((prev) => (prev?.updatedAt === fresh.updatedAt ? prev : fresh)),
+        }),
+        loadProfitPrices(slug, {
+          forceRefresh,
+          onBackgroundUpdate: (fresh) =>
+            setProfitPrices((prev) => (prev?.updatedAt === fresh.updatedAt ? prev : fresh)),
+        }),
       ]);
       setEconomy(res.data);
       setProfitPrices(profitPricesRes.data);
@@ -202,7 +276,7 @@ export function App() {
 
   useEffect(() => {
     if (selectedLeagueSlug) {
-      void loadSelectedLeagueEconomy(selectedLeagueSlug);
+      void loadSelectedLeagueEconomy(selectedLeagueSlug, false);
     }
   }, [selectedLeagueSlug, loadSelectedLeagueEconomy]);
 
@@ -218,9 +292,9 @@ export function App() {
   };
 
   const handleRefreshAll = () => {
-    void loadStaticDatasets();
+    void loadStaticDatasets(true);
     if (selectedLeagueSlug) {
-      void loadSelectedLeagueEconomy(selectedLeagueSlug);
+      void loadSelectedLeagueEconomy(selectedLeagueSlug, true);
     }
     showToast('Refreshing PoE 2 data...');
   };
@@ -474,14 +548,19 @@ export function App() {
     [showToast]
   );
 
+  const handleSelectTab = useCallback((tab: AppTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
   const handleOpenInCrafting = (itemClassId?: string, baseId?: string, minIlvl?: number) => {
     setCraftingPrefill({ classId: itemClassId, baseId, ilvl: minIlvl });
-    setActiveTab('crafting');
+    handleSelectTab('crafting');
   };
 
   const handleJumpToMarketItem = (economyItemId: string) => {
     setHighlightedMarketItemId(economyItemId);
-    setActiveTab('market');
+    handleSelectTab('market');
     window.setTimeout(() => setHighlightedMarketItemId(null), 3500);
   };
 
@@ -528,83 +607,94 @@ export function App() {
             </div>
           )}
 
-          {activeTab === 'crafting' && (
-            <CraftingTab
-              crafting={crafting}
-              leagueName={activeLeagueName}
-              gameLang={gameLang}
-              localizedNames={localizedNames}
-              preselectedClassId={craftingPrefill.classId}
-              preselectedBaseId={craftingPrefill.baseId}
-              preselectedIlvl={craftingPrefill.ilvl}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="poe-card poe-anim-tab rounded-xl p-6 text-center text-xs text-[#9E9587]">
+                Loading...
+              </div>
+            }
+          >
+            <div key={activeTab} className="poe-anim-tab">
+              {activeTab === 'crafting' && (
+                <CraftingTab
+                  crafting={crafting}
+                  leagueName={activeLeagueName}
+                  gameLang={gameLang}
+                  localizedNames={localizedNames}
+                  preselectedClassId={craftingPrefill.classId}
+                  preselectedBaseId={craftingPrefill.baseId}
+                  preselectedIlvl={craftingPrefill.ilvl}
+                />
+              )}
 
-          {activeTab === 'glossary' && (
-            <GlossaryTab
-              matcher={matcher}
-              dictionary={dictionary}
-              localizedNames={localizedNames}
-              economy={economy}
-              leagueName={activeLeagueName}
-              gameLang={gameLang}
-              onOpenInCrafting={handleOpenInCrafting}
-              onJumpToMarketItem={handleJumpToMarketItem}
-            />
-          )}
+              {activeTab === 'glossary' && (
+                <GlossaryTab
+                  matcher={matcher}
+                  dictionary={dictionary}
+                  localizedNames={localizedNames}
+                  economy={economy}
+                  leagueName={activeLeagueName}
+                  gameLang={gameLang}
+                  onOpenInCrafting={handleOpenInCrafting}
+                  onJumpToMarketItem={handleJumpToMarketItem}
+                />
+              )}
 
-          {activeTab === 'market' && (
-            <MarketTab
-              economy={economy}
-              crafting={crafting}
-              leagueName={activeLeagueName}
-              patch={meta?.patch ?? '1.0.0'}
-              gameLang={gameLang}
-              localizedNames={localizedNames}
-              watchlist={watchlist}
-              highlightedItemId={highlightedMarketItemId}
-              profitBlueprints={profitBlueprints}
-              customProfitBlueprints={customProfitBlueprints}
-              profitPrices={profitPrices}
-              profitPriceOverrides={profitPriceOverrides}
-              profitBaseOverrides={profitBaseOverrides}
-              onToggleWatchlist={handleToggleWatchlist}
-              onUpdateWatchlistTarget={handleUpdateWatchlistTarget}
-              onAddToPlanner={(item) => handleAddEconomyItemToPlan(activePlanId, item)}
-              onSetProfitPriceOverride={handleSetProfitPriceOverride}
-              onSetProfitBaseOverride={handleSetProfitBaseOverride}
-              onSaveCustomBlueprint={handleSaveCustomBlueprint}
-              onDeleteCustomBlueprint={handleDeleteCustomBlueprint}
-              onOpenInCrafting={handleOpenInCrafting}
-            />
-          )}
+              {activeTab === 'market' && (
+                <MarketTab
+                  economy={economy}
+                  crafting={crafting}
+                  leagueName={activeLeagueName}
+                  patch={meta?.patch ?? '1.0.0'}
+                  gameLang={gameLang}
+                  localizedNames={localizedNames}
+                  watchlist={watchlist}
+                  highlightedItemId={highlightedMarketItemId}
+                  profitBlueprints={profitBlueprints}
+                  customProfitBlueprints={customProfitBlueprints}
+                  profitPrices={profitPrices}
+                  profitPriceOverrides={profitPriceOverrides}
+                  profitBaseOverrides={profitBaseOverrides}
+                  onToggleWatchlist={handleToggleWatchlist}
+                  onUpdateWatchlistTarget={handleUpdateWatchlistTarget}
+                  onAddToPlanner={(item) => handleAddEconomyItemToPlan(activePlanId, item)}
+                  onSetProfitPriceOverride={handleSetProfitPriceOverride}
+                  onSetProfitBaseOverride={handleSetProfitBaseOverride}
+                  onSaveCustomBlueprint={handleSaveCustomBlueprint}
+                  onDeleteCustomBlueprint={handleDeleteCustomBlueprint}
+                  onOpenInCrafting={handleOpenInCrafting}
+                />
+              )}
 
-          {activeTab === 'planner' && (
-            <PlannerTab
-              plans={plans}
-              activePlanId={activePlanId}
-              economy={economy}
-              gameLang={gameLang}
-              localizedNames={localizedNames}
-              onSelectPlan={handleSelectPlan}
-              onCreatePlan={handleCreatePlan}
-              onDeletePlan={handleDeletePlan}
-              onToggleItemObtained={handleToggleItemObtained}
-              onUpdateItemQty={handleUpdateItemQty}
-              onRemoveItem={handleRemovePlannerItem}
-              onAddEconomyItem={handleAddEconomyItemToPlan}
-              onAddCustomItem={handleAddCustomItemToPlan}
-            />
-          )}
+              {activeTab === 'planner' && (
+                <PlannerTab
+                  plans={plans}
+                  activePlanId={activePlanId}
+                  economy={economy}
+                  gameLang={gameLang}
+                  localizedNames={localizedNames}
+                  onSelectPlan={handleSelectPlan}
+                  onCreatePlan={handleCreatePlan}
+                  onDeletePlan={handleDeletePlan}
+                  onToggleItemObtained={handleToggleItemObtained}
+                  onUpdateItemQty={handleUpdateItemQty}
+                  onRemoveItem={handleRemovePlannerItem}
+                  onAddEconomyItem={handleAddEconomyItemToPlan}
+                  onAddCustomItem={handleAddCustomItemToPlan}
+                />
+              )}
+            </div>
+          </Suspense>
         </main>
       )}
 
-      {/* Subtle Toast above docked Bottom Tab Bar */}
+      {/* Subtle animated Toast above docked Bottom Tab Bar */}
       {toastMessage && (
         <div
+          key={toastMessage}
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#C8A45D]/60 bg-[#141418]/95 px-4 py-2 text-xs font-semibold text-[#E5C682] shadow-lg backdrop-blur-md"
+          className="poe-anim-toast fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#C8A45D]/60 bg-[#141418]/95 px-4 py-2 text-xs font-semibold text-[#E5C682] shadow-lg backdrop-blur-md"
         >
           {toastMessage}
         </div>
@@ -613,7 +703,7 @@ export function App() {
       {/* Docked Bottom Tab Bar kept intact across all tabs */}
       <BottomNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         watchlistCount={watchlist.length}
         pendingPlannerCount={pendingPlannerCount}
       />

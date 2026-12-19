@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 interface SparklineProps {
   data: number[];
   width?: number;
@@ -6,7 +8,7 @@ interface SparklineProps {
   className?: string;
 }
 
-export function Sparkline({
+export const Sparkline = memo(function Sparkline({
   data,
   width = 76,
   height = 26,
@@ -56,4 +58,4 @@ export function Sparkline({
       />
     </svg>
   );
-}
+});

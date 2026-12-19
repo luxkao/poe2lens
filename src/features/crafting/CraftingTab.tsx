@@ -13,7 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
@@ -85,6 +85,7 @@ export function CraftingTab({
   const [pickerStep, setPickerStep] = useState<'class' | 'base'>('class');
   const [pickerClassId, setPickerClassId] = useState<string | null>(null);
   const [baseSearch, setBaseSearch] = useState('');
+  const deferredBaseSearch = useDeferredValue(baseSearch);
 
   // Mod Slot Picker Modal (opened by tapping any Prefix or Suffix slot)
   const [modPickerTarget, setModPickerTarget] = useState<{
@@ -92,6 +93,7 @@ export function CraftingTab({
     index: 0 | 1 | 2;
   } | null>(null);
   const [modSearch, setModSearch] = useState('');
+  const deferredModSearch = useDeferredValue(modSearch);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [expandedModGroupId, setExpandedModGroupId] = useState<string | null>(null);
 
@@ -219,18 +221,18 @@ export function CraftingTab({
 
   const filteredPickerBases = useMemo(() => {
     if (!pickerActiveClass) return [];
-    const q = baseSearch.trim().toLowerCase();
+    const q = deferredBaseSearch.trim().toLowerCase();
     if (!q) return pickerActiveClass.bases;
     return pickerActiveClass.bases.filter((b) => {
       const loc = getBaseLocalized(b.id, b.pt, b.en) ?? '';
       return b.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
     });
-  }, [pickerActiveClass, baseSearch, gameLang, localizedNames]);
+  }, [pickerActiveClass, deferredBaseSearch, gameLang, localizedNames]);
 
   // Mod Picker filtered list
   const pickerModList = useMemo(() => {
     if (!modPickerTarget) return [];
-    const q = modSearch.trim().toLowerCase();
+    const q = deferredModSearch.trim().toLowerCase();
     return allClassMods.filter(({ group }) => {
       if (group.slot !== modPickerTarget.slot) return false;
       if (selectedTags.length > 0 && !selectedTags.some((t) => group.tags.includes(t))) {
@@ -242,7 +244,7 @@ export function CraftingTab({
         group.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [allClassMods, modPickerTarget, selectedTags, modSearch]);
+  }, [allClassMods, modPickerTarget, selectedTags, deferredModSearch]);
 
   const openItemPicker = () => {
     if (activeClass) {
@@ -870,7 +872,7 @@ export function CraftingTab({
         }
       >
         {pickerStep === 'class' ? (
-          <>
+          <div key="picker-step-class" className="poe-anim-back flex min-h-0 flex-1 flex-col">
             <div className="mt-1 grid shrink-0 grid-cols-3 gap-1.5">
               {SLOT_GROUPS.map((sg) => {
                 const active = sg.id === pickerSlotGroup;
@@ -879,7 +881,7 @@ export function CraftingTab({
                     key={sg.id}
                     type="button"
                     onClick={() => setPickerSlotGroup(sg.id)}
-                    className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
+                    className={`min-h-[36px] rounded-xl border text-xs font-semibold transition active:scale-95 ${
                       active
                         ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
                         : 'border-[#2A2622] bg-[#0F0F13] text-[#9E9587]'
@@ -902,7 +904,7 @@ export function CraftingTab({
                       setBaseSearch('');
                       setPickerStep('base');
                     }}
-                    className={`flex shrink-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
+                    className={`poe-press flex shrink-0 items-center gap-2.5 rounded-xl border p-2.5 text-left ${
                       cls.id === selectedClassId
                         ? 'border-[#C8A45D] bg-[#C8A45D]/15'
                         : 'border-[#2A2622] bg-[#0F0F13] hover:border-[#C8A45D]/50'
@@ -918,10 +920,10 @@ export function CraftingTab({
                 ))}
               </div>
             </div>
-          </>
+          </div>
         ) : (
           pickerActiveClass && (
-            <>
+            <div key={`picker-step-base-${pickerActiveClass.id}`} className="poe-anim-forward flex min-h-0 flex-1 flex-col">
               {/* Primary quick action: Skip specific base (optional!) */}
               <button
                 type="button"
@@ -1012,7 +1014,7 @@ export function CraftingTab({
                   })}
                 </div>
               </div>
-            </>
+            </div>
           )
         )}
       </BottomSheet>
@@ -1119,7 +1121,7 @@ export function CraftingTab({
                     return (
                       <div
                         key={group.id}
-                        className={`shrink-0 overflow-hidden rounded-xl border ${
+                        className={`poe-list-item shrink-0 overflow-hidden rounded-xl border transition-colors ${
                           usedElsewhere
                             ? 'border-[#23201D] bg-[#0C0C0F] opacity-50'
                             : 'border-[#2A2622] bg-[#111116]'
@@ -1172,7 +1174,7 @@ export function CraftingTab({
                         </div>
 
                         {isExpanded && (
-                          <div className="border-t border-[#26231F] bg-[#0B0B0E] px-2.5 py-1.5">
+                          <div className="poe-anim-pop border-t border-[#26231F] bg-[#0B0B0E] px-2.5 py-1.5">
                             <div className="flex flex-col divide-y divide-[#1E1C19]">
                               {availableTiers.map((tier) => (
                                 <button

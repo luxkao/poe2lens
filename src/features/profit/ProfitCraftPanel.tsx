@@ -18,7 +18,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { fetchMarketValidation } from '../../services/profit/marketValidation';
@@ -165,6 +165,7 @@ export function ProfitCraftPanel({
 
   // Top Control Bar state
   const [budgetRaw, setBudgetRaw] = useState('');
+  const deferredBudgetRaw = useDeferredValue(budgetRaw);
   const [budgetUnit, setBudgetUnit] = useState<'ex' | 'div'>('ex');
   const [riskMode, setRiskMode] = useState<BudgetRiskMode>('p90');
   const [sortKey, setSortKey] = useState<ProfitSortKey>('profit');
@@ -245,12 +246,12 @@ export function ProfitCraftPanel({
 
   // Parse user budget in Exalted Orbs (null = empty/unfiltered)
   const budgetExalted = useMemo(() => {
-    const trimmed = budgetRaw.trim().replace(',', '.');
+    const trimmed = deferredBudgetRaw.trim().replace(',', '.');
     if (!trimmed) return null;
     const parsed = Number(trimmed);
     if (!Number.isFinite(parsed) || parsed <= 0) return null;
     return budgetUnit === 'div' ? parsed * divineRate : parsed;
-  }, [budgetRaw, budgetUnit, divineRate]);
+  }, [deferredBudgetRaw, budgetUnit, divineRate]);
 
   // Merge official + custom blueprints and compute EV / P90 / Profit / ROI
   const allMetrics = useMemo<ProfitBlueprintMetrics[]>(() => {
@@ -752,7 +753,7 @@ export function ProfitCraftPanel({
                 key={bp.id}
                 type="button"
                 onClick={() => openDetailDrawer(m)}
-                className="poe-card w-full rounded-2xl p-3.5 text-left transition hover:border-[#C8A45D]/50 active:scale-[0.99]"
+                className="poe-card poe-list-item poe-press w-full rounded-2xl p-3.5 text-left hover:border-[#C8A45D]/50"
               >
                 {/* Header: Icon + Title + Tier + Safety Badge */}
                 <div className="flex items-start gap-2.5">
@@ -1073,7 +1074,7 @@ export function ProfitCraftPanel({
 
                 {/* Collapsible Base & Sell Price Override Editor */}
                 {showOverrideEditor && (
-                  <div className="mt-2.5 flex flex-col gap-2 border-t border-[#23201D] pt-2.5">
+                  <div className="poe-anim-pop mt-2.5 flex flex-col gap-2 border-t border-[#23201D] pt-2.5">
                     <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
                       <span className="font-medium text-[#D6CFC2]">Edit Base &amp; Sell Prices</span>
                       {(selectedMetrics.isManualPriceOverride ||
@@ -1419,7 +1420,7 @@ export function ProfitCraftPanel({
                   </button>
 
                   {showMathDetails && (
-                    <div className="flex flex-col gap-2 border-t border-[#201D19] px-3 py-2.5 text-[10px] leading-relaxed text-[#9E9587]">
+                    <div className="poe-anim-pop flex flex-col gap-2 border-t border-[#201D19] px-3 py-2.5 text-[10px] leading-relaxed text-[#9E9587]">
                       <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-[#23201C] bg-[#111116] p-2 text-center font-mono">
                         <div>
                           <div className="text-[9px] text-[#7D756A]">P50 Median</div>
