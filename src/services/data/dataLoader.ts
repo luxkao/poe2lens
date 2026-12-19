@@ -1,4 +1,8 @@
 import type {
+  LeagueProfitPricesDataset,
+  ProfitBlueprint,
+} from '../../features/profit/types';
+import type {
   CraftingDataset,
   DictionaryDataset,
   GameLanguageCode,
@@ -85,4 +89,32 @@ export async function loadEconomyData(leagueSlug: string): Promise<{
     `economy/${leagueSlug}.json`,
     `poe2:economy:${leagueSlug}`
   );
+}
+
+export async function loadProfitBlueprints(): Promise<{
+  data: ProfitBlueprint[];
+  fromCache: boolean;
+}> {
+  try {
+    return await fetchJsonWithOfflineFallback<ProfitBlueprint[]>(
+      'profit-blueprints.json',
+      'poe2:profit-blueprints'
+    );
+  } catch {
+    return { data: [], fromCache: false };
+  }
+}
+
+export async function loadProfitPrices(leagueSlug: string): Promise<{
+  data: LeagueProfitPricesDataset | null;
+  fromCache: boolean;
+}> {
+  try {
+    return await fetchJsonWithOfflineFallback<LeagueProfitPricesDataset>(
+      `profit-prices/${leagueSlug}.json`,
+      `poe2:profit-prices:${leagueSlug}`
+    );
+  } catch {
+    return { data: null, fromCache: false };
+  }
 }

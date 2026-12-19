@@ -12,7 +12,13 @@ import {
   loadEconomyData,
   loadLocaleMap,
   loadMetaData,
+  loadProfitBlueprints,
+  loadProfitPrices,
 } from './services/data/dataLoader';
+import type {
+  LeagueProfitPricesDataset,
+  ProfitBlueprint,
+} from './features/profit/types';
 import { BilingualFuzzyMatcher } from './services/search/fuzzyMatcher';
 import { localStore } from './services/storage/localStore';
 import type {
@@ -41,6 +47,8 @@ export function App() {
   const [crafting, setCrafting] = useState<CraftingDataset | null>(null);
   const [economy, setEconomy] = useState<LeagueEconomyData | null>(null);
   const [localizedNames, setLocalizedNames] = useState<Record<string, string>>({});
+  const [profitBlueprints, setProfitBlueprints] = useState<ProfitBlueprint[]>([]);
+  const [profitPrices, setProfitPrices] = useState<LeagueProfitPricesDataset | null>(null);
 
   const [selectedLeagueSlug, setSelectedLeagueSlug] = useState<string>(
     () => localStore.getSelectedLeague() ?? ''
@@ -59,11 +67,18 @@ export function App() {
   const [activePlanId, setActivePlanId] = useState<string>(
     () => localStore.getActivePlanId() ?? localStore.getBuildPlans()[0]?.id ?? ''
   );
+  const [customProfitBlueprints, setCustomProfitBlueprints] = useState<ProfitBlueprint[]>(() =>
+    localStore.getCustomProfitBlueprints()
+  );
+  const [profitPriceOverrides, setProfitPriceOverrides] = useState<Record<string, number>>(() =>
+    localStore.getProfitPriceOverrides(localStore.getSelectedLeague() ?? '')
+  );
 
   // Cross-tab shortcuts
   const [craftingPrefill, setCraftingPrefill] = useState<{
     classId?: string;
     baseId?: string;
+    ilvl?: number;
   }>({});
   const [highlightedMarketItemId, setHighlightedMarketItemId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -105,15 +120,17 @@ export function App() {
     setIsRefreshing(true);
     setLoadError(null);
     try {
-      const [metaRes, dictRes, craftRes] = await Promise.all([
+      const [metaRes, dictRes, craftRes, profitBpRes] = await Promise.all([
         loadMetaData(),
         loadDictionaryData(),
         loadCraftingData(),
+        loadProfitBlueprints(),
       ]);
 
       setMeta(metaRes.data);
       setDictionary(dictRes.data);
       setCrafting(craftRes.data);
+      setProfitBlueprints(profitBpRes.data);
       setIsOfflineCache(metaRes.fromCache || dictRes.fromCache || craftRes.fromCache);
 
       const savedLeague = localStore.getSelectedLeague();
@@ -155,13 +172,18 @@ export function App() {
     };
   }, [gameLang]);
 
-  // Load economy for selected league
+  // Load economy & profit prices for selected league
   const loadSelectedLeagueEconomy = useCallback(async (slug: string) => {
     if (!slug) return;
     setIsRefreshing(true);
     try {
-      const res = await loadEconomyData(slug);
+      const [res, profitPricesRes] = await Promise.all([
+        loadEconomyData(slug),
+        loadProfitPrices(slug),
+      ]);
       setEconomy(res.data);
+      setProfitPrices(profitPricesRes.data);
+      setProfitPriceOverrides(localStore.getProfitPriceOverrides(slug));
       if (res.fromCache) setIsOfflineCache(true);
     } catch (err) {
       setLoadError(
@@ -396,8 +418,46 @@ export function App() {
     return active ? active.items.filter((i) => !i.obtained).length : 0;
   }, [plans, activePlanId]);
 
-  const handleOpenInCrafting = (itemClassId?: string, baseId?: string) => {
-    setCraftingPrefill({ classId: itemClassId, baseId });
+  const handleSetProfitPriceOverride = useCallback(
+    (blueprintId: string, priceExalted: number | null) => {
+      if (!selectedLeagueSlug) return;
+      const updated = localStore.setProfitPriceOverride(
+        selectedLeagueSlug,
+        blueprintId,
+        priceExalted
+      );
+      setProfitPriceOverrides(updated);
+      showToast(priceExalted === null ? 'Sell price reset to synced value' : 'Sell price override saved');
+    },
+    [selectedLeagueSlug, showToast]
+  );
+
+  const handleSaveCustomBlueprint = useCallback(
+    (blueprint: ProfitBlueprint) => {
+      setCustomProfitBlueprints((prev) => {
+        const next = [blueprint, ...prev.filter((b) => b.id !== blueprint.id)];
+        localStore.setCustomProfitBlueprints(next);
+        return next;
+      });
+      showToast(`"${blueprint.titleEn}" saved to Profit Craft`);
+    },
+    [showToast]
+  );
+
+  const handleDeleteCustomBlueprint = useCallback(
+    (blueprintId: string) => {
+      setCustomProfitBlueprints((prev) => {
+        const next = prev.filter((b) => b.id !== blueprintId);
+        localStore.setCustomProfitBlueprints(next);
+        return next;
+      });
+      showToast('Custom blueprint deleted');
+    },
+    [showToast]
+  );
+
+  const handleOpenInCrafting = (itemClassId?: string, baseId?: string, minIlvl?: number) => {
+    setCraftingPrefill({ classId: itemClassId, baseId, ilvl: minIlvl });
     setActiveTab('crafting');
   };
 
@@ -458,6 +518,7 @@ export function App() {
               localizedNames={localizedNames}
               preselectedClassId={craftingPrefill.classId}
               preselectedBaseId={craftingPrefill.baseId}
+              preselectedIlvl={craftingPrefill.ilvl}
             />
           )}
 
@@ -475,14 +536,24 @@ export function App() {
           {activeTab === 'market' && (
             <MarketTab
               economy={economy}
+              crafting={crafting}
               leagueName={activeLeagueName}
+              patch={meta?.patch ?? '1.0.0'}
               gameLang={gameLang}
               localizedNames={localizedNames}
               watchlist={watchlist}
               highlightedItemId={highlightedMarketItemId}
+              profitBlueprints={profitBlueprints}
+              customProfitBlueprints={customProfitBlueprints}
+              profitPrices={profitPrices}
+              profitPriceOverrides={profitPriceOverrides}
               onToggleWatchlist={handleToggleWatchlist}
               onUpdateWatchlistTarget={handleUpdateWatchlistTarget}
               onAddToPlanner={(item) => handleAddEconomyItemToPlan(activePlanId, item)}
+              onSetProfitPriceOverride={handleSetProfitPriceOverride}
+              onSaveCustomBlueprint={handleSaveCustomBlueprint}
+              onDeleteCustomBlueprint={handleDeleteCustomBlueprint}
+              onOpenInCrafting={handleOpenInCrafting}
             />
           )}
 

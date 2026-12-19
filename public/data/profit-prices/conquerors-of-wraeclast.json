@@ -1,0 +1,63 @@
+{
+  "league": "Conquerors of Wraeclast",
+  "leagueSlug": "conquerors-of-wraeclast",
+  "updatedAt": "2026-12-19T14:41:34.807Z",
+  "prices": {
+    "boots-ms-life-res": {
+      "blueprintId": "boots-ms-life-res",
+      "sellPriceExalted": 95,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "quiver-bow-proj-speed": {
+      "blueprintId": "quiver-bow-proj-speed",
+      "sellPriceExalted": 135,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "wand-plus-spell-skills": {
+      "blueprintId": "wand-plus-spell-skills",
+      "sellPriceExalted": 480,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "focus-es-spell-crit": {
+      "blueprintId": "focus-es-spell-crit",
+      "sellPriceExalted": 420,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "ring-breach-attr-res": {
+      "blueprintId": "ring-breach-attr-res",
+      "sellPriceExalted": 260,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "amulet-spirit-plus-skills": {
+      "blueprintId": "amulet-spirit-plus-skills",
+      "sellPriceExalted": 3800,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "bow-gemini-phys-endgame": {
+      "blueprintId": "bow-gemini-phys-endgame",
+      "sellPriceExalted": 5200,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "quarterstaff-monk-phys-crit": {
+      "blueprintId": "quarterstaff-monk-phys-crit",
+      "sellPriceExalted": 2900,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "source": "Estimated meta baseline (editable)"
+    }
+  }
+}

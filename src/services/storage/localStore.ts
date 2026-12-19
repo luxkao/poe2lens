@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import type { ProfitBlueprint } from '../../features/profit/types';
 import {
   GAME_LANGUAGES,
   type BuildPlan,
@@ -16,6 +17,8 @@ const KEYS = {
   WATCHLIST: 'poe2c_watchlist',
   PLANS: 'poe2c_build_plans',
   ACTIVE_PLAN: 'poe2c_active_plan_id',
+  CUSTOM_PROFIT_BLUEPRINTS: 'poe2c_custom_profit_blueprints',
+  PROFIT_PRICE_OVERRIDES: 'poe2c_profit_price_overrides',
 } as const;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
@@ -211,5 +214,41 @@ export const localStore = {
     } catch {
       // noop
     }
+  },
+
+  getCustomProfitBlueprints(): ProfitBlueprint[] {
+    return safeReadJson<ProfitBlueprint[]>(KEYS.CUSTOM_PROFIT_BLUEPRINTS, []);
+  },
+
+  setCustomProfitBlueprints(blueprints: ProfitBlueprint[]): void {
+    safeWriteJson(KEYS.CUSTOM_PROFIT_BLUEPRINTS, blueprints);
+  },
+
+  getProfitPriceOverrides(leagueSlug: string): Record<string, number> {
+    const all = safeReadJson<Record<string, Record<string, number>>>(
+      KEYS.PROFIT_PRICE_OVERRIDES,
+      {}
+    );
+    return all[leagueSlug] ?? {};
+  },
+
+  setProfitPriceOverride(
+    leagueSlug: string,
+    blueprintId: string,
+    priceExalted: number | null
+  ): Record<string, number> {
+    const all = safeReadJson<Record<string, Record<string, number>>>(
+      KEYS.PROFIT_PRICE_OVERRIDES,
+      {}
+    );
+    const leagueMap = { ...(all[leagueSlug] ?? {}) };
+    if (priceExalted === null || !Number.isFinite(priceExalted) || priceExalted < 0) {
+      delete leagueMap[blueprintId];
+    } else {
+      leagueMap[blueprintId] = priceExalted;
+    }
+    all[leagueSlug] = leagueMap;
+    safeWriteJson(KEYS.PROFIT_PRICE_OVERRIDES, all);
+    return leagueMap;
   },
 };

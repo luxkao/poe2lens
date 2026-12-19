@@ -35,6 +35,7 @@ interface CraftingTabProps {
   localizedNames: Record<string, string>;
   preselectedClassId?: string;
   preselectedBaseId?: string;
+  preselectedIlvl?: number;
 }
 
 type ForgeRarity = 'magic' | 'rare';
@@ -61,6 +62,7 @@ export function CraftingTab({
   localizedNames,
   preselectedClassId,
   preselectedBaseId,
+  preselectedIlvl,
 }: CraftingTabProps) {
   // Diegetic Forge state: starts empty until user taps '+' (or arrives from Scanner/Glossary)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function CraftingTab({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [expandedModGroupId, setExpandedModGroupId] = useState<string | null>(null);
 
-  // Handle deep-link from Scanner or Glossary
+  // Handle deep-link from Scanner, Glossary, or Profit Craft
   useEffect(() => {
     if (!crafting) return;
     if (preselectedClassId) {
@@ -106,7 +108,10 @@ export function CraftingTab({
         setSpecialModifierId(null);
       }
     }
-  }, [crafting, preselectedClassId, preselectedBaseId]);
+    if (typeof preselectedIlvl === 'number' && preselectedIlvl >= 1) {
+      setIlvl(Math.min(84, preselectedIlvl));
+    }
+  }, [crafting, preselectedClassId, preselectedBaseId, preselectedIlvl]);
 
   const activeClass = useMemo(() => {
     if (!crafting || !selectedClassId) return null;

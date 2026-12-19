@@ -1,0 +1,1180 @@
+import {
+  AlertTriangle,
+  Coins,
+  ExternalLink,
+  Hammer,
+  Pencil,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { GameItemIcon } from '../../components/GameItemIcon';
+import { calculateBlueprintProfit } from '../../services/profit/profitCalculator';
+import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
+import type {
+  CraftingDataset,
+  GameLanguageCode,
+  LeagueEconomyData,
+} from '../../types/poe2';
+import { formatPriceSmart } from '../../utils/formatters';
+import type {
+  BudgetRiskMode,
+  CraftStep,
+  LeagueProfitPricesDataset,
+  ProfitBlueprint,
+  ProfitBlueprintMetrics,
+  ProfitSortKey,
+  RiskTier,
+} from './types';
+
+interface ProfitCraftPanelProps {
+  blueprints: ProfitBlueprint[];
+  customBlueprints: ProfitBlueprint[];
+  profitPrices: LeagueProfitPricesDataset | null;
+  priceOverrides: Record<string, number>;
+  economy: LeagueEconomyData;
+  crafting: CraftingDataset | null;
+  leagueName: string;
+  patch: string;
+  gameLang: GameLanguageCode;
+  onSetPriceOverride: (blueprintId: string, priceExalted: number | null) => void;
+  onSaveCustomBlueprint: (blueprint: ProfitBlueprint) => void;
+  onDeleteCustomBlueprint: (blueprintId: string) => void;
+  onOpenInCrafting: (itemClassId?: string, baseId?: string, minIlvl?: number) => void;
+}
+
+const TIER_META: Record<RiskTier, { label: string; badgeClass: string }> = {
+  entry: {
+    label: 'Entry',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  },
+  intermediate: {
+    label: 'Intermediate',
+    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+  },
+  'high-end': {
+    label: 'High-End',
+    badgeClass: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
+  },
+};
+
+const QUICK_CURRENCIES = [
+  { id: 'orb-of-augmentation', label: 'Transmute / Augment' },
+  { id: 'curr-orb-of-alchemy', label: 'Orb of Alchemy' },
+  { id: 'curr-regal-orb', label: 'Regal Orb' },
+  { id: 'curr-exalted-orb', label: 'Exalted Orb' },
+  { id: 'curr-chaos-orb', label: 'Chaos Orb' },
+  { id: 'curr-orb-of-annulment', label: 'Orb of Annulment' },
+  { id: 'omen-greater-exaltation', label: 'Omen of Greater Exaltation' },
+  { id: 'omen-sinistral-exaltation', label: 'Omen of Sinistral Exaltation' },
+  { id: 'omen-dextral-exaltation', label: 'Omen of Dextral Exaltation' },
+  { id: 'omen-whittling', label: 'Omen of Whittling' },
+];
+
+function formatCompactPrice(exalted: number, divineRate: number): string {
+  const smart = formatPriceSmart(Math.abs(exalted), divineRate);
+  return exalted < 0 ? `-${smart.primary}` : smart.primary;
+}
+
+export function ProfitCraftPanel({
+  blueprints,
+  customBlueprints,
+  profitPrices,
+  priceOverrides,
+  economy,
+  crafting,
+  leagueName,
+  patch,
+  gameLang,
+  onSetPriceOverride,
+  onSaveCustomBlueprint,
+  onDeleteCustomBlueprint,
+  onOpenInCrafting,
+}: ProfitCraftPanelProps) {
+  const divineRate = economy.rates.divineInExalted || 300;
+
+  // Top Control Bar state
+  const [budgetRaw, setBudgetRaw] = useState('');
+  const [budgetUnit, setBudgetUnit] = useState<'ex' | 'div'>('ex');
+  const [riskMode, setRiskMode] = useState<BudgetRiskMode>('p90');
+  const [sortKey, setSortKey] = useState<ProfitSortKey>('profit');
+  const [tierFilter, setTierFilter] = useState<RiskTier | 'all'>('all');
+
+  // Detail Drawer state
+  const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
+  const [overrideInput, setOverrideInput] = useState('');
+  const [overrideUnit, setOverrideUnit] = useState<'ex' | 'div'>('ex');
+
+  // Custom Blueprint Creator Modal state
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftTier, setDraftTier] = useState<RiskTier>('intermediate');
+  const [draftBaseName, setDraftBaseName] = useState('');
+  const [draftIlvl, setDraftIlvl] = useState('82');
+  const [draftBaseCost, setDraftBaseCost] = useState('10');
+  const [draftSellPrice, setDraftSellPrice] = useState('250');
+  const [draftSellUnit, setDraftSellUnit] = useState<'ex' | 'div'>('ex');
+  const [draftConsumesBase, setDraftConsumesBase] = useState(true);
+  const [draftSteps, setDraftSteps] = useState<
+    Array<{
+      action: string;
+      currencyId: string;
+      qty: string;
+      hitPct: string;
+      instruction: string;
+      stopCondition: string;
+    }>
+  >([
+    {
+      action: 'Transmute + Augment',
+      currencyId: 'orb-of-augmentation',
+      qty: '1',
+      hitPct: '12',
+      instruction: 'Roll ilvl 82+ base fishing for T1 primary mod.',
+      stopCondition: 'Discard or reforge base if primary mod misses.',
+    },
+    {
+      action: 'Regal + Exalted Slam',
+      currencyId: 'curr-exalted-orb',
+      qty: '2',
+      hitPct: '35',
+      instruction: 'Upgrade with Regal and slam Exalted Orbs to finish.',
+      stopCondition: 'List as-is if 3+ useful mods land.',
+    },
+  ]);
+
+  // Base icon lookup from crafting dataset
+  const baseLookup = useMemo(() => {
+    const byName = new Map<string, { iconUrl?: string; classId: string; baseId: string }>();
+    for (const cls of crafting?.itemClasses ?? []) {
+      for (const b of cls.bases) {
+        byName.set(b.en.toLowerCase(), {
+          iconUrl: b.iconUrl ?? cls.iconUrl,
+          classId: cls.id,
+          baseId: b.id,
+        });
+      }
+    }
+    return byName;
+  }, [crafting]);
+
+  // Parse user budget in Exalted Orbs (null = empty/unfiltered)
+  const budgetExalted = useMemo(() => {
+    const trimmed = budgetRaw.trim().replace(',', '.');
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0) return null;
+    return budgetUnit === 'div' ? parsed * divineRate : parsed;
+  }, [budgetRaw, budgetUnit, divineRate]);
+
+  // Merge official + custom blueprints and compute EV / P90 / Profit / ROI
+  const allMetrics = useMemo<ProfitBlueprintMetrics[]>(() => {
+    const merged = [...customBlueprints, ...blueprints];
+    return merged.map((bp) =>
+      calculateBlueprintProfit({
+        blueprint: bp,
+        economy,
+        crafting,
+        leagueProfitPrices: profitPrices,
+        manualSellPriceOverrideExalted:
+          typeof priceOverrides[bp.id] === 'number' ? priceOverrides[bp.id] : null,
+      })
+    );
+  }, [blueprints, customBlueprints, economy, crafting, profitPrices, priceOverrides]);
+
+  // Filter by tier + budget/risk profile, then sort
+  const visibleMetrics = useMemo(() => {
+    const filtered = allMetrics.filter((m) => {
+      if (tierFilter !== 'all' && m.blueprint.tier !== tierFilter) return false;
+      if (budgetExalted !== null) {
+        if (riskMode === 'p90' && m.p90BudgetExalted > budgetExalted) return false;
+        if (riskMode === 'ev' && m.evCostExalted > budgetExalted) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortKey === 'cost') {
+        return a.evCostExalted - b.evCostExalted;
+      }
+      if (sortKey === 'roi') {
+        const aRoi = a.roiPercent ?? -Infinity;
+        const bRoi = b.roiPercent ?? -Infinity;
+        return bRoi - aRoi;
+      }
+      const aProf = a.netProfitExalted ?? -Infinity;
+      const bProf = b.netProfitExalted ?? -Infinity;
+      return bProf - aProf;
+    });
+  }, [allMetrics, tierFilter, budgetExalted, riskMode, sortKey]);
+
+  const selectedMetrics = useMemo(() => {
+    if (!selectedBlueprintId) return null;
+    return allMetrics.find((m) => m.blueprint.id === selectedBlueprintId) ?? null;
+  }, [allMetrics, selectedBlueprintId]);
+
+  const openDetailDrawer = (metrics: ProfitBlueprintMetrics) => {
+    setSelectedBlueprintId(metrics.blueprint.id);
+    if (metrics.sellPriceExalted !== null) {
+      if (metrics.sellPriceExalted >= divineRate) {
+        setOverrideUnit('div');
+        setOverrideInput((metrics.sellPriceExalted / divineRate).toFixed(2));
+      } else {
+        setOverrideUnit('ex');
+        setOverrideInput(String(Math.round(metrics.sellPriceExalted)));
+      }
+    } else {
+      setOverrideUnit('ex');
+      setOverrideInput('');
+    }
+  };
+
+  const applyManualOverride = () => {
+    if (!selectedMetrics) return;
+    const parsed = Number(overrideInput.replace(',', '.'));
+    if (!overrideInput.trim() || !Number.isFinite(parsed) || parsed < 0) {
+      onSetPriceOverride(selectedMetrics.blueprint.id, null);
+      return;
+    }
+    const exVal = overrideUnit === 'div' ? parsed * divineRate : parsed;
+    onSetPriceOverride(selectedMetrics.blueprint.id, Number(exVal.toFixed(2)));
+  };
+
+  const handleCreateCustomBlueprint = () => {
+    const title = draftTitle.trim();
+    const baseName = draftBaseName.trim();
+    if (!title || !baseName) return;
+
+    const ilvl = Math.max(1, Math.min(100, Number(draftIlvl) || 82));
+    const baseCost = Math.max(0, Number(draftBaseCost.replace(',', '.')) || 0);
+    const sellParsed = Number(draftSellPrice.replace(',', '.'));
+    const sellEx =
+      draftSellPrice.trim() && Number.isFinite(sellParsed) && sellParsed >= 0
+        ? draftSellUnit === 'div'
+          ? sellParsed * divineRate
+          : sellParsed
+        : undefined;
+
+    const matchedBase = baseLookup.get(baseName.toLowerCase());
+
+    const steps: CraftStep[] = draftSteps
+      .filter((s) => s.action.trim().length > 0)
+      .map((s, idx) => {
+        const pct = Math.max(0.5, Math.min(100, Number(s.hitPct.replace(',', '.')) || 25));
+        const qty = Math.max(0.1, Number(s.qty.replace(',', '.')) || 1);
+        const instr = s.instruction.trim() || s.action.trim();
+        const stop = s.stopCondition.trim() || 'Stop once target modifiers land.';
+        return {
+          order: idx + 1,
+          action: s.action.trim(),
+          currencyId: s.currencyId,
+          currencyQtyPerTry: qty,
+          consumesBaseOnFail: idx === 0 ? draftConsumesBase : false,
+          fallbackHitChance: Number((pct / 100).toFixed(4)),
+          instructionEn: instr,
+          instructionPt: instr,
+          stopConditionEn: stop,
+          stopConditionPt: stop,
+        };
+      });
+
+    if (steps.length === 0) return;
+
+    const newBp: ProfitBlueprint = {
+      id: `custom-bp-${Date.now()}`,
+      patch,
+      titleEn: title,
+      titlePt: title,
+      tier: draftTier,
+      itemClassId: matchedBase?.classId,
+      baseId: matchedBase?.baseId,
+      baseItemEn: baseName,
+      baseItemPt: baseName,
+      minIlvl: ilvl,
+      baseCostExaltedFallback: baseCost,
+      targetModsEn: steps.map((s) => s.action),
+      tradeQueryUrl: buildOfficialPoE2TradeUrl({
+        leagueName,
+        itemNameEn: baseName,
+        baseTypeEn: baseName,
+      }),
+      steps,
+      isCustom: true,
+      manualSellPriceExalted: sellEx,
+    };
+
+    onSaveCustomBlueprint(newBp);
+    setCreatorOpen(false);
+    setDraftTitle('');
+    setDraftBaseName('');
+  };
+
+  const usePtText = gameLang === 'pt-BR';
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* 5.1 TOP CONTROL BAR: Budget + Risk Profile + Sort + Create */}
+      <section className="poe-tooltip-frame rounded-2xl p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Coins className="h-4 w-4 text-[#C8A45D]" />
+            <h2 className="poe-serif text-sm font-bold text-[#E5C682]">Profit Crafting</h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCreatorOpen(true)}
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-2.5 text-[11px] font-bold text-[#F3DFAF] active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            My Blueprint
+          </button>
+        </div>
+
+        {/* Budget Input + Ex/Div Switch */}
+        <div className="mt-2.5 flex items-center gap-2">
+          <div className="relative flex-1">
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              value={budgetRaw}
+              onChange={(e) => setBudgetRaw(e.target.value)}
+              placeholder="My Budget (empty = show all)"
+              aria-label="My Budget"
+              className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-3 pr-16 text-xs font-semibold text-[#E8E2D5] placeholder:font-normal placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+            />
+            {budgetRaw && (
+              <button
+                type="button"
+                onClick={() => setBudgetRaw('')}
+                aria-label="Clear budget"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8E867A] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex h-10 shrink-0 rounded-xl border border-[#2A2622] bg-[#0B0B0D] p-0.5">
+            <button
+              type="button"
+              onClick={() => setBudgetUnit('ex')}
+              className={`rounded-lg px-2.5 text-xs font-bold transition ${
+                budgetUnit === 'ex'
+                  ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                  : 'text-[#9E9587]'
+              }`}
+            >
+              Ex
+            </button>
+            <button
+              type="button"
+              onClick={() => setBudgetUnit('div')}
+              className={`rounded-lg px-2.5 text-xs font-bold transition ${
+                budgetUnit === 'div'
+                  ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                  : 'text-[#9E9587]'
+              }`}
+            >
+              Div
+            </button>
+          </div>
+        </div>
+
+        {/* Risk Profile Toggle (Safe P90 vs Aggressive EV) */}
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setRiskMode('p90')}
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold transition ${
+              riskMode === 'p90'
+                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                : 'border-[#2A2622] bg-[#101014] text-[#9E9587]'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Safe (P90 Budget)
+          </button>
+          <button
+            type="button"
+            onClick={() => setRiskMode('ev')}
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold transition ${
+              riskMode === 'ev'
+                ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
+                : 'border-[#2A2622] bg-[#101014] text-[#9E9587]'
+            }`}
+          >
+            <TrendingUp className="h-3.5 w-3.5" />
+            Aggressive (EV Avg)
+          </button>
+        </div>
+
+        {/* Sort + Tier Filter Chips */}
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          {(
+            [
+              { id: 'profit', label: 'Highest Profit' },
+              { id: 'roi', label: 'Highest ROI %' },
+              { id: 'cost', label: 'Lowest Cost' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setSortKey(opt.id)}
+              className={`min-h-[30px] shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${
+                sortKey === opt.id
+                  ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
+                  : 'border-[#2A2622] bg-[#121216] text-[#B9B1A3]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <span className="mx-0.5 h-4 w-px shrink-0 bg-[#2A2622]" />
+          {(['all', 'entry', 'intermediate', 'high-end'] as const).map((tier) => (
+            <button
+              key={tier}
+              type="button"
+              onClick={() => setTierFilter(tier)}
+              className={`min-h-[30px] shrink-0 rounded-full border px-2.5 text-[11px] font-medium ${
+                tierFilter === tier
+                  ? 'border-[#C8A45D]/70 bg-[#C8A45D]/20 text-[#E5C682]'
+                  : 'border-[#2A2622] bg-[#101014] text-[#8E867A]'
+              }`}
+            >
+              {tier === 'all' ? 'All Tiers' : TIER_META[tier].label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 5.2 OPPORTUNITY CARDS LIST */}
+      {visibleMetrics.length === 0 ? (
+        <div className="poe-card rounded-2xl p-6 text-center">
+          <p className="text-xs font-semibold text-[#D6CFC2]">
+            No blueprints match your current budget and risk profile.
+          </p>
+          <p className="mt-1 text-[11px] text-[#8E867A]">
+            Try switching from Safe (P90) to Aggressive (EV), increasing your budget, or creating a
+            custom blueprint.
+          </p>
+          {budgetExalted !== null && riskMode === 'p90' && (
+            <button
+              type="button"
+              onClick={() => setRiskMode('ev')}
+              className="mt-3 rounded-xl border border-amber-500/50 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-300"
+            >
+              Switch to Aggressive (EV)
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {visibleMetrics.map((m) => {
+            const bp = m.blueprint;
+            const tierMeta = TIER_META[bp.tier];
+            const baseInfo = baseLookup.get(bp.baseItemEn.toLowerCase());
+            const isSafeP90 =
+              budgetExalted !== null && budgetExalted >= m.p90BudgetExalted;
+            const isRiskyEv =
+              budgetExalted !== null &&
+              !isSafeP90 &&
+              budgetExalted >= m.evCostExalted;
+            const profitPositive = (m.netProfitExalted ?? 0) >= 0;
+
+            return (
+              <button
+                key={bp.id}
+                type="button"
+                onClick={() => openDetailDrawer(m)}
+                className="poe-card w-full rounded-2xl p-3.5 text-left transition hover:border-[#C8A45D]/50 active:scale-[0.99]"
+              >
+                {/* Header: Icon + Title + Tier + Safety Badge */}
+                <div className="flex items-start gap-2.5">
+                  <GameItemIcon
+                    src={baseInfo?.iconUrl}
+                    alt={bp.baseItemEn}
+                    category="base"
+                    rarity="rare"
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${tierMeta.badgeClass}`}
+                      >
+                        {tierMeta.label}
+                      </span>
+                      {bp.isCustom && (
+                        <span className="rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#E5C682]">
+                          Custom
+                        </span>
+                      )}
+                      {isSafeP90 && (
+                        <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9px] font-bold text-emerald-300">
+                          🟢 Safe (P90)
+                        </span>
+                      )}
+                      {isRiskyEv && (
+                        <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300">
+                          🟡 Risky (EV)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="poe-serif mt-1 truncate text-sm font-bold text-[#F3E5C8]">
+                      {bp.titleEn}
+                    </div>
+                    <div className="truncate text-[11px] text-[#9E9587]">
+                      {bp.baseItemEn}
+                      {usePtText && bp.baseItemPt !== bp.baseItemEn ? ` (${bp.baseItemPt})` : ''} •
+                      ilvl {bp.minIlvl}+
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3 Compact Financial Metric Columns */}
+                <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-[#24211D] bg-[#0B0B0D]/85 p-2">
+                  <div>
+                    <div className="text-[9px] uppercase tracking-wide text-[#8E867A]">EV Cost</div>
+                    <div className="mt-0.5 text-xs font-bold text-[#E8E2D5]">
+                      {formatCompactPrice(m.evCostExalted, divineRate)}
+                    </div>
+                    <div className="text-[10px] text-[#7D756A]">
+                      P90: {formatCompactPrice(m.p90BudgetExalted, divineRate)}
+                    </div>
+                  </div>
+
+                  <div className="border-x border-[#23201C] px-2">
+                    <div className="flex items-center gap-1 text-[9px] uppercase tracking-wide text-[#8E867A]">
+                      <span>Est. Sell</span>
+                      {m.isManualPriceOverride && (
+                        <Pencil className="h-2.5 w-2.5 text-[#E5C682]" />
+                      )}
+                    </div>
+                    {m.sellPriceExalted !== null ? (
+                      <>
+                        <div className="mt-0.5 text-xs font-bold text-[#E5C682]">
+                          {formatCompactPrice(m.sellPriceExalted, divineRate)}
+                        </div>
+                        <div className="text-[10px] text-[#7D756A]">
+                          {m.isManualPriceOverride
+                            ? 'Manual'
+                            : m.sampleSize && m.sampleSize > 0
+                            ? `${m.sampleSize} listings`
+                            : 'Est. meta'}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="mt-1 text-[11px] font-semibold text-amber-300">
+                        Set price →
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pl-1 text-right">
+                    <div className="text-[9px] uppercase tracking-wide text-[#8E867A]">
+                      Profit / ROI
+                    </div>
+                    {m.netProfitExalted !== null ? (
+                      <>
+                        <div
+                          className={`mt-0.5 text-xs font-bold ${
+                            profitPositive ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {profitPositive ? '+' : ''}
+                          {formatCompactPrice(m.netProfitExalted, divineRate)}
+                        </div>
+                        <div
+                          className={`font-mono text-[10px] font-semibold ${
+                            profitPositive ? 'text-emerald-300/85' : 'text-rose-300/85'
+                          }`}
+                        >
+                          {m.roiPercent !== null
+                            ? `${m.roiPercent >= 0 ? '+' : ''}${m.roiPercent}% ROI`
+                            : '—'}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="mt-1 text-xs text-[#7D756A]">—</div>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* 5.3 BLUEPRINT DETAIL DRAWER (Override + Trade + Craft Stepper)    */}
+      {/* ================================================================= */}
+      {selectedMetrics && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
+          onClick={() => setSelectedBlueprintId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="poe-tooltip-frame flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+          >
+            <div className="mb-2 flex items-center justify-center">
+              <div className="h-1 w-10 rounded-full bg-white/20" />
+            </div>
+
+            {/* Header */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                      TIER_META[selectedMetrics.blueprint.tier].badgeClass
+                    }`}
+                  >
+                    {TIER_META[selectedMetrics.blueprint.tier].label}
+                  </span>
+                  <span className="text-[10px] text-[#9E9587]">
+                    Patch {selectedMetrics.blueprint.patch} • ilvl{' '}
+                    {selectedMetrics.blueprint.minIlvl}+
+                  </span>
+                </div>
+                <h3 className="poe-serif mt-0.5 text-base font-bold text-[#F3E5C8]">
+                  {selectedMetrics.blueprint.titleEn}
+                </h3>
+                <p className="text-xs text-[#A8A092]">
+                  Base: {selectedMetrics.blueprint.baseItemEn}
+                  {usePtText &&
+                  selectedMetrics.blueprint.baseItemPt !== selectedMetrics.blueprint.baseItemEn
+                    ? ` (${selectedMetrics.blueprint.baseItemPt})`
+                    : ''}{' '}
+                  • ~{formatCompactPrice(selectedMetrics.baseCostExalted, divineRate)}/base
+                  {selectedMetrics.baseConsumedOnStep1Fail ? ' (cycled on Step 1)' : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBlueprintId(null)}
+                aria-label="Close blueprint details"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-3 overflow-y-auto pr-0.5">
+              {/* Interactive Financial Summary + Sell Price Override */}
+              <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/90 p-3">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <div className="text-[10px] text-[#8E867A]">EV Cost</div>
+                    <div className="text-sm font-bold text-[#E8E2D5]">
+                      {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-[#8E867A]">P90 Budget</div>
+                    <div className="text-sm font-bold text-amber-300">
+                      {formatCompactPrice(selectedMetrics.p90BudgetExalted, divineRate)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-[#8E867A]">Net Profit</div>
+                    <div
+                      className={`text-sm font-bold ${
+                        (selectedMetrics.netProfitExalted ?? 0) >= 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {selectedMetrics.netProfitExalted !== null
+                        ? `${selectedMetrics.netProfitExalted >= 0 ? '+' : ''}${formatCompactPrice(
+                            selectedMetrics.netProfitExalted,
+                            divineRate
+                          )}`
+                        : '—'}
+                    </div>
+                    {selectedMetrics.roiPercent !== null && (
+                      <div className="font-mono text-[10px] text-[#9E9587]">
+                        {selectedMetrics.roiPercent >= 0 ? '+' : ''}
+                        {selectedMetrics.roiPercent}% ROI
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Manual Sell Price Override Row */}
+                <div className="mt-3 border-t border-[#23201D] pt-2.5">
+                  <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
+                    <span className="flex items-center gap-1 font-medium text-[#D6CFC2]">
+                      <Pencil className="h-3 w-3 text-[#C8A45D]" />
+                      Manual Sell Price Override
+                    </span>
+                    {selectedMetrics.isManualPriceOverride && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSetPriceOverride(selectedMetrics.blueprint.id, null);
+                          setOverrideInput('');
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] text-[#C8A45D] hover:underline"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      value={overrideInput}
+                      onChange={(e) => setOverrideInput(e.target.value)}
+                      placeholder="Enter sell price..."
+                      className="h-9 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                    />
+                    <div className="flex h-9 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setOverrideUnit('ex')}
+                        className={`rounded px-2 text-[11px] font-bold ${
+                          overrideUnit === 'ex'
+                            ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                            : 'text-[#8E867A]'
+                        }`}
+                      >
+                        Ex
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOverrideUnit('div')}
+                        className={`rounded px-2 text-[11px] font-bold ${
+                          overrideUnit === 'div'
+                            ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                            : 'text-[#8E867A]'
+                        }`}
+                      >
+                        Div
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={applyManualOverride}
+                      className="h-9 rounded-lg bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Target Mods Chips */}
+              {selectedMetrics.blueprint.targetModsEn.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedMetrics.blueprint.targetModsEn.map((mod) => (
+                    <span
+                      key={mod}
+                      className="rounded-lg border border-[#5D7CE8]/35 bg-[#121936] px-2 py-1 text-[11px] font-medium text-[#C5D1FF]"
+                    >
+                      {mod}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Numbered Craft Stepper */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#E5C682]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#C8A45D]" />
+                  Crafting Steps
+                </div>
+
+                {selectedMetrics.stepMetrics.map((sm) => {
+                  const pctLabel = `${Number((sm.hitChance * 100).toFixed(1))}%`;
+                  const instruction = usePtText
+                    ? sm.step.instructionPt
+                    : sm.step.instructionEn ?? sm.step.instructionPt;
+                  const stopRule = usePtText
+                    ? sm.step.stopConditionPt
+                    : sm.step.stopConditionEn ?? sm.step.stopConditionPt;
+
+                  return (
+                    <div
+                      key={sm.step.order}
+                      className="rounded-xl border border-[#2A2622] bg-[#111116] p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A45D] font-mono text-xs font-bold text-[#0B0B0D]">
+                            {sm.step.order}
+                          </span>
+                          <div>
+                            <div className="text-xs font-bold text-[#F3E5C8]">
+                              {sm.step.action}
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] text-[#9E9587]">
+                              {sm.currencyIconUrl && (
+                                <GameItemIcon
+                                  src={sm.currencyIconUrl}
+                                  alt={sm.currencyNameEn}
+                                  category="currency"
+                                  size="xs"
+                                />
+                              )}
+                              <span>
+                                {sm.step.currencyQtyPerTry}× {sm.currencyNameEn} (
+                                {formatCompactPrice(sm.costPerTryExalted, divineRate)}/try)
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right font-mono text-[10px]">
+                          <div className="font-bold text-[#E5C682]">
+                            {pctLabel}{' '}
+                            <span className="font-normal text-[#8E867A]">
+                              ({sm.probabilitySource === 'dynamic_weight' ? 'weight' : 'est'})
+                            </span>
+                          </div>
+                          <div className="text-[#9E9587]">
+                            EV {sm.expectedTries.toFixed(1)}× • P90 {sm.p90Tries}×
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="mt-2 text-xs leading-relaxed text-[#CFC7B8]">{instruction}</p>
+
+                      {/* Highlighted Amber Stop / Discard Condition */}
+                      <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-200">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        <span>
+                          <strong className="font-semibold text-amber-300">Stop rule: </strong>
+                          {stopRule}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Action Buttons: Open Base in Forge + Official PoE 2 Trade + Delete Custom */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bp = selectedMetrics.blueprint;
+                    const lookup = baseLookup.get(bp.baseItemEn.toLowerCase());
+                    setSelectedBlueprintId(null);
+                    onOpenInCrafting(
+                      bp.itemClassId ?? lookup?.classId,
+                      bp.baseId ?? lookup?.baseId,
+                      bp.minIlvl
+                    );
+                  }}
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
+                >
+                  <Hammer className="h-4 w-4" />
+                  Open in Forge
+                </button>
+
+                <a
+                  href={buildOfficialPoE2TradeUrl({
+                    leagueName,
+                    itemNameEn: selectedMetrics.blueprint.baseItemEn,
+                    baseTypeEn: selectedMetrics.blueprint.baseItemEn,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  PoE 2 Trade
+                </a>
+              </div>
+
+              {selectedMetrics.blueprint.isCustom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteCustomBlueprint(selectedMetrics.blueprint.id);
+                    setSelectedBlueprintId(null);
+                  }}
+                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-semibold text-rose-300 active:scale-95"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Custom Blueprint
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* 5.4 CUSTOM BLUEPRINT CREATOR MODAL (+ My Blueprint)               */}
+      {/* ================================================================= */}
+      {creatorOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
+          onClick={() => setCreatorOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="poe-tooltip-frame flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+          >
+            <div className="mb-2 flex items-center justify-center">
+              <div className="h-1 w-10 rounded-full bg-white/20" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="poe-serif text-base font-bold text-[#E5C682]">
+                Create Personal Blueprint
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreatorOpen(false)}
+                aria-label="Close creator"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2.5 overflow-y-auto pr-0.5">
+              <input
+                type="text"
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                placeholder="Craft Title (e.g. Chaos Res + Life Belt)"
+                className="h-10 rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-3 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+              />
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['entry', 'intermediate', 'high-end'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setDraftTier(tier)}
+                    className={`min-h-[34px] rounded-xl border text-[11px] font-semibold ${
+                      draftTier === tier
+                        ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
+                        : 'border-[#2A2622] bg-[#101014] text-[#8E867A]'
+                    }`}
+                  >
+                    {TIER_META[tier].label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={draftBaseName}
+                  onChange={(e) => setDraftBaseName(e.target.value)}
+                  placeholder="Base Item (e.g. Gemini Bow)"
+                  className="h-10 rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-3 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                />
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={draftIlvl}
+                  onChange={(e) => setDraftIlvl(e.target.value)}
+                  placeholder="Min ilvl (82)"
+                  className="h-10 rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-3 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-[#9E9587]">Base Cost (Exalted)</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={draftBaseCost}
+                    onChange={(e) => setDraftBaseCost(e.target.value)}
+                    className="mt-0.5 h-9 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-[#9E9587]">Target Sell Price</label>
+                  <div className="mt-0.5 flex gap-1">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      value={draftSellPrice}
+                      onChange={(e) => setDraftSellPrice(e.target.value)}
+                      className="h-9 min-w-0 flex-1 rounded-xl border border-[#2A2622] bg-[#0B0B0D] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDraftSellUnit((u) => (u === 'ex' ? 'div' : 'ex'))}
+                      className="h-9 rounded-xl border border-[#C8A45D]/50 bg-[#C8A45D]/15 px-2.5 text-[11px] font-bold text-[#E5C682]"
+                    >
+                      {draftSellUnit.toUpperCase()}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-[#CFC7B8]">
+                <input
+                  type="checkbox"
+                  checked={draftConsumesBase}
+                  onChange={(e) => setDraftConsumesBase(e.target.checked)}
+                  className="accent-[#C8A45D]"
+                />
+                Step 1 discards base on fail (multiplies base cost in EV &amp; P90)
+              </label>
+
+              {/* Dynamic Steps */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#E5C682]">Craft Steps</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftSteps((prev) => [
+                        ...prev,
+                        {
+                          action: `Step ${prev.length + 1}`,
+                          currencyId: 'curr-exalted-orb',
+                          qty: '1',
+                          hitPct: '30',
+                          instruction: '',
+                          stopCondition: '',
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C8A45D]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Step
+                  </button>
+                </div>
+
+                {draftSteps.map((step, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col gap-1.5 rounded-xl border border-[#2A2622] bg-[#0E0E13] p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase text-[#C8A45D]">
+                        Step {idx + 1}
+                      </span>
+                      {draftSteps.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftSteps((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[10px] text-rose-400"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <input
+                      type="text"
+                      value={step.action}
+                      onChange={(e) =>
+                        setDraftSteps((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, action: e.target.value } : s))
+                        )
+                      }
+                      placeholder="Step action (e.g. Regal + Exalted)"
+                      className="h-9 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2.5 text-xs text-[#E8E2D5]"
+                    />
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <select
+                        value={step.currencyId}
+                        onChange={(e) =>
+                          setDraftSteps((prev) =>
+                            prev.map((s, i) =>
+                              i === idx ? { ...s, currencyId: e.target.value } : s
+                            )
+                          )
+                        }
+                        className="col-span-2 h-9 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-[11px] text-[#E8E2D5]"
+                      >
+                        {QUICK_CURRENCIES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={step.qty}
+                        onChange={(e) =>
+                          setDraftSteps((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, qty: e.target.value } : s))
+                          )
+                        }
+                        placeholder="Qty"
+                        aria-label="Quantity per try"
+                        className="h-9 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-xs text-[#E8E2D5]"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label className="shrink-0 text-[10px] text-[#9E9587]">Est. Hit Chance (%)</label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={step.hitPct}
+                        onChange={(e) =>
+                          setDraftSteps((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, hitPct: e.target.value } : s))
+                          )
+                        }
+                        className="h-8 w-20 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-xs text-[#E5C682]"
+                      />
+                    </div>
+
+                    <input
+                      type="text"
+                      value={step.stopCondition}
+                      onChange={(e) =>
+                        setDraftSteps((prev) =>
+                          prev.map((s, i) =>
+                            i === idx ? { ...s, stopCondition: e.target.value } : s
+                          )
+                        )
+                      }
+                      placeholder="Stop / discard rule"
+                      className="h-8 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2.5 text-[11px] text-amber-200 placeholder:text-[#736B60]"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={!draftTitle.trim() || !draftBaseName.trim()}
+                onClick={handleCreateCustomBlueprint}
+                className="mt-1 min-h-[44px] rounded-xl bg-[#C8A45D] text-xs font-bold text-[#0B0B0D] disabled:opacity-40 active:scale-95"
+              >
+                Save Personal Blueprint
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -59,7 +59,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /\/data\/(meta|dictionary-pt-en|crafting-mods)\.json$/i,
+            urlPattern: /\/data\/(meta|dictionary-pt-en|crafting-mods|profit-blueprints)\.json$/i,
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'poe2-gamedata-cache',
@@ -87,7 +87,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/data\/economy\/.*\.json$/i,
+            urlPattern: /\/data\/(economy|profit-prices)\/.*\.json$/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'poe2-economy-cache',

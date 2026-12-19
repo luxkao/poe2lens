@@ -12,7 +12,8 @@
     "test": "vitest run",
     "sync:economy": "tsx scripts/sync-data/fetch-economy.ts",
     "sync:gamedata": "tsx scripts/sync-data/fetch-gamedata.ts",
-    "sync:all": "npm run sync:gamedata && npm run sync:economy"
+    "sync:profit-prices": "tsx scripts/sync-data/fetch-profit-prices.ts",
+    "sync:all": "npm run sync:gamedata && npm run sync:economy && npm run sync:profit-prices"
   },
   "dependencies": {
     "fuse.js": "^7.1.0",

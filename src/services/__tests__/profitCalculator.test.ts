@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  LeagueProfitPricesDataset,
+  ProfitBlueprint,
+} from '../../features/profit/types';
+import type { CraftingDataset, LeagueEconomyData } from '../../types/poe2';
+import {
+  calculateBlueprintProfit,
+  computeExpectedTries,
+  computeP90Tries,
+} from '../profit/profitCalculator';
+
+const mockEconomy: LeagueEconomyData = {
+  game: 'Path of Exile 2',
+  patch: '1.0.0',
+  league: 'Conquerors of Wraeclast',
+  leagueSlug: 'conquerors-of-wraeclast',
+  updatedAt: '2026-12-19T10:00:00.000Z',
+  source: 'test',
+  rates: {
+    divineInExalted: 300,
+    divineInChaos: 20,
+    exaltedInChaos: 1 / 15,
+  },
+  items: [
+    {
+      id: 'curr-exalted-orb',
+      en: 'Exalted Orb',
+      pt: 'Orbe Exaltado',
+      category: 'currency',
+      priceExalted: 1,
+      priceDivine: 1 / 300,
+      change7d: 0,
+      sparkline7d: [1, 1, 1],
+    },
+    {
+      id: 'curr-chaos-orb',
+      en: 'Chaos Orb',
+      pt: 'Orbe do Caos',
+      category: 'currency',
+      priceExalted: 15,
+      priceDivine: 0.05,
+      change7d: 2,
+      sparkline7d: [14, 15, 15],
+    },
+    {
+      id: 'omen-whittling',
+      en: 'Omen of Whittling',
+      pt: 'Presságio do Entalhe',
+      category: 'omen',
+      priceExalted: 800,
+      priceDivine: 2.67,
+      change7d: 5,
+      sparkline7d: [750, 780, 800],
+    },
+  ],
+};
+
+const mockCrafting: CraftingDataset = {
+  game: 'Path of Exile 2',
+  patch: '1.0.0',
+  updatedAt: '2026-12-19T10:00:00.000Z',
+  availableTags: ['Caster', 'Speed'],
+  itemClasses: [
+    {
+      id: 'wand',
+      en: 'Wand',
+      pt: 'Varinha',
+      slotGroup: 'weapon',
+      bases: [
+        {
+          id: 'b-attuned-wand',
+          en: 'Attuned Wand',
+          pt: 'Varinha Ajustada',
+          dropLevel: 2,
+          tags: ['wand'],
+        },
+      ],
+    },
+  ],
+  modGroups: [
+    {
+      id: 'm-prefix-spell',
+      modGroup: 'GlobalSpellGemsLevel',
+      slot: 'prefix',
+      labelEn: '+# to Level of all Spell Skills',
+      labelPt: '+# Nível de Magias',
+      tags: ['Caster'],
+      applicableClasses: ['wand'],
+      spawnTags: ['wand'],
+      tiers: [
+        { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 81, weight: 100, statEn: '+5', statPt: '+5' },
+      ],
+    },
+    {
+      id: 'm-prefix-other',
+      modGroup: 'OtherPrefix',
+      slot: 'prefix',
+      labelEn: 'Other Prefix',
+      labelPt: 'Outro Prefixo',
+      tags: ['Caster'],
+      applicableClasses: ['wand'],
+      spawnTags: ['wand'],
+      tiers: [
+        { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 1, weight: 900, statEn: 'x', statPt: 'x' },
+      ],
+    },
+  ],
+  specialModifiers: [],
+};
+
+describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
+  it('computes geometric expected tries E[N] and P90 tries accurately', () => {
+    expect(computeExpectedTries(0.25)).toBe(4);
+    expect(computeExpectedTries(0.04)).toBe(25);
+
+    // p >= 0.9 => N_90 = 1
+    expect(computeP90Tries(0.9)).toBe(1);
+    expect(computeP90Tries(0.95)).toBe(1);
+
+    // p = 0.25 => ceil(ln(0.1) / ln(0.75)) = ceil(8.0039) = 9
+    expect(computeP90Tries(0.25)).toBe(9);
+    // p = 0.10 => ceil(ln(0.1) / ln(0.9)) = ceil(21.854) = 22
+    expect(computeP90Tries(0.1)).toBe(22);
+    // p = 0.04 => ceil(ln(0.1) / ln(0.96)) = ceil(56.405) = 57
+    expect(computeP90Tries(0.04)).toBe(57);
+  });
+
+  it('calculates dynamic weight probability, EV Cost, P90 Budget, Net Profit and ROI', () => {
+    const bp: ProfitBlueprint = {
+      id: 'test-wand',
+      patch: '1.0.0',
+      titleEn: 'Test Wand',
+      titlePt: 'Varinha Teste',
+      tier: 'intermediate',
+      itemClassId: 'wand',
+      baseId: 'b-attuned-wand',
+      baseItemEn: 'Attuned Wand',
+      baseItemPt: 'Varinha Ajustada',
+      minIlvl: 81,
+      baseCostExaltedFallback: 5,
+      targetModsEn: ['+5 Spell Skills'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Roll +5 Spell',
+          currencyId: 'curr-chaos-orb', // 15 Ex
+          currencyQtyPerTry: 1,
+          consumesBaseOnFail: false,
+          targetModGroup: 'GlobalSpellGemsLevel', // weight 100 / 1000 = 0.10 -> E[N]=10, P90=22
+          fallbackHitChance: 0.04,
+          instructionPt: 'Passo 1',
+          stopConditionPt: 'Parar',
+        },
+        {
+          order: 2,
+          action: 'Finish Exalted',
+          currencyId: 'curr-exalted-orb', // 1 Ex * 2 = 2 Ex
+          currencyQtyPerTry: 2,
+          fallbackHitChance: 0.25, // E[N]=4, P90=9
+          instructionPt: 'Passo 2',
+          stopConditionPt: 'Parar',
+        },
+      ],
+    };
+
+    const syncedPrices: LeagueProfitPricesDataset = {
+      league: 'Conquerors of Wraeclast',
+      leagueSlug: 'conquerors-of-wraeclast',
+      updatedAt: '2026-12-19T10:00:00.000Z',
+      prices: {
+        'test-wand': {
+          blueprintId: 'test-wand',
+          sellPriceExalted: 326,
+          sampleSize: 6,
+          updatedAt: '2026-12-19T10:00:00.000Z',
+        },
+      },
+    };
+
+    const res = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: mockCrafting,
+      leagueProfitPrices: syncedPrices,
+    });
+
+    // Step 1 dynamic probability = 100 / 1000 = 0.10
+    expect(res.stepMetrics[0].probabilitySource).toBe('dynamic_weight');
+    expect(res.stepMetrics[0].hitChance).toBeCloseTo(0.1, 4);
+    expect(res.stepMetrics[0].expectedTries).toBeCloseTo(10, 4);
+    expect(res.stepMetrics[0].p90Tries).toBe(22);
+
+    // Step 2 fallback probability = 0.25 -> E[N] = 4, P90 = 9
+    expect(res.stepMetrics[1].probabilitySource).toBe('fallback');
+    expect(res.stepMetrics[1].expectedTries).toBe(4);
+    expect(res.stepMetrics[1].p90Tries).toBe(9);
+
+    // EV Cost = 5 (base) + 10*15 (step1) + 4*2 (step2) = 163 Ex
+    expect(res.evCostExalted).toBe(163);
+    // P90 Budget = 5 (base) + 22*15 (step1) + 9*2 (step2) = 353 Ex
+    expect(res.p90BudgetExalted).toBe(353);
+    // Net Profit = 326 - 163 = 163 Ex => ROI = 100%
+    expect(res.netProfitExalted).toBe(163);
+    expect(res.roiPercent).toBe(100);
+  });
+
+  it('multiplies base cost on Step 1 when consumesBaseOnFail is true and supports null prices + manual overrides', () => {
+    const discardBp: ProfitBlueprint = {
+      id: 'discard-base-bp',
+      patch: '1.0.0',
+      titleEn: 'Base Cycling Craft',
+      titlePt: 'Craft Descarte de Base',
+      tier: 'entry',
+      baseItemEn: 'Daggerfoot Shoes',
+      baseItemPt: 'Sapatos Ponta de Adaga',
+      minIlvl: 82,
+      baseCostExaltedFallback: 10,
+      targetModsEn: ['35% MS'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Transmute + Augment',
+          currencyId: 'curr-exalted-orb', // 1 Ex
+          currencyQtyPerTry: 1,
+          consumesBaseOnFail: true,
+          fallbackHitChance: 0.25, // E[N] = 4, P90 = 9
+          instructionPt: 'Descartar se falhar',
+          stopConditionPt: 'Descartar',
+        },
+      ],
+    };
+
+    // Missing price dataset -> graceful null profit/ROI
+    const noPrice = calculateBlueprintProfit({
+      blueprint: discardBp,
+      economy: mockEconomy,
+      crafting: null,
+      leagueProfitPrices: null,
+    });
+
+    // EV = 4 * 10 (base) + 4 * 1 (curr) = 44 Ex
+    // P90 = 9 * 10 (base) + 9 * 1 (curr) = 99 Ex
+    expect(noPrice.evCostExalted).toBe(44);
+    expect(noPrice.p90BudgetExalted).toBe(99);
+    expect(noPrice.sellPriceExalted).toBeNull();
+    expect(noPrice.netProfitExalted).toBeNull();
+    expect(noPrice.roiPercent).toBeNull();
+
+    // With manual sell price override = 88 Ex -> Net Profit = 44 Ex, ROI = 100%
+    const withOverride = calculateBlueprintProfit({
+      blueprint: discardBp,
+      economy: mockEconomy,
+      crafting: null,
+      leagueProfitPrices: null,
+      manualSellPriceOverrideExalted: 88,
+    });
+    expect(withOverride.isManualPriceOverride).toBe(true);
+    expect(withOverride.netProfitExalted).toBe(44);
+    expect(withOverride.roiPercent).toBe(100);
+  });
+});
