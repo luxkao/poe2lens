@@ -48,10 +48,12 @@ interface MarketTabProps {
   customProfitBlueprints: ProfitBlueprint[];
   profitPrices: LeagueProfitPricesDataset | null;
   profitPriceOverrides: Record<string, number>;
+  profitBaseOverrides: Record<string, number>;
   onToggleWatchlist: (item: EconomyItem) => void;
   onUpdateWatchlistTarget: (itemId: string, targetPriceExalted?: number) => void;
   onAddToPlanner: (item: EconomyItem) => void;
   onSetProfitPriceOverride: (blueprintId: string, priceExalted: number | null) => void;
+  onSetProfitBaseOverride: (blueprintId: string, baseCostExalted: number | null) => void;
   onSaveCustomBlueprint: (blueprint: ProfitBlueprint) => void;
   onDeleteCustomBlueprint: (blueprintId: string) => void;
   onOpenInCrafting: (itemClassId?: string, baseId?: string, minIlvl?: number) => void;
@@ -86,10 +88,12 @@ export function MarketTab({
   customProfitBlueprints,
   profitPrices,
   profitPriceOverrides,
+  profitBaseOverrides,
   onToggleWatchlist,
   onUpdateWatchlistTarget,
   onAddToPlanner,
   onSetProfitPriceOverride,
+  onSetProfitBaseOverride,
   onSaveCustomBlueprint,
   onDeleteCustomBlueprint,
   onOpenInCrafting,
@@ -235,12 +239,14 @@ export function MarketTab({
           customBlueprints={customProfitBlueprints}
           profitPrices={profitPrices}
           priceOverrides={profitPriceOverrides}
+          baseOverrides={profitBaseOverrides}
           economy={economy}
           crafting={crafting}
           leagueName={leagueName}
           patch={patch}
           gameLang={gameLang}
           onSetPriceOverride={onSetProfitPriceOverride}
+          onSetBaseOverride={onSetProfitBaseOverride}
           onSaveCustomBlueprint={onSaveCustomBlueprint}
           onDeleteCustomBlueprint={onDeleteCustomBlueprint}
           onOpenInCrafting={onOpenInCrafting}

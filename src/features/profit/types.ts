@@ -38,6 +38,7 @@ export interface ProfitBlueprint {
   tier: RiskTier;
   entryStrategy?: EntryStrategy;
   entryRarity?: 'normal' | 'magic' | 'rare';
+  boughtMagicModGroup?: string; // Mod group already present on a purchased Magic base (validated against Step 1 Essence collision)
   metaBuilds?: string[]; // Popular Patch 1.0 meta builds demanding this item
   metaSource?: string; // e.g. "Maxroll PoE 2 1.0 Meta"
   itemClassId?: string; // Matches crafting-mods.json itemClasses[].id (for Forge shortcut)
@@ -95,11 +96,34 @@ export interface CraftStepMetrics {
   matchedTierSummary?: string;
 }
 
+export type LiquidityTier = 'low' | 'medium' | 'high';
+
+export interface MarketValidationSnapshot {
+  available: boolean;
+  reason?: string;
+  league: string;
+  baseItemEn: string;
+  rarity: 'magic' | 'rare';
+  minIlvl: number;
+  lowestListingExalted: number | null;
+  medianExalted: number | null;
+  conservativeSellExalted: number | null;
+  listingCount: number;
+  liquidity: LiquidityTier;
+  checkedAt: string;
+  cached?: boolean;
+}
+
 export interface ProfitBlueprintMetrics {
   blueprint: ProfitBlueprint;
   baseCostExalted: number;
+  isManualBaseOverride: boolean;
   baseConsumedOnStep1Fail: boolean;
   usesReforgeRecycling: boolean;
+  cascadesOnStep2Fail: boolean;
+  cascadeMultiplierEv: number;
+  evBaseComponentExalted: number;
+  evStepsComponentExalted: number;
   evCostExalted: number;
   p50CostExalted: number;
   p90BudgetExalted: number;

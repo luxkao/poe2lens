@@ -46,6 +46,23 @@ const BASIC_VENDOR_ORBS = new Set([
   'curr-orb-of-augmentation',
 ]);
 
+/**
+ * Maps PoE 2 Greater/Perfect Essences to the exact modGroup(s) they guarantee.
+ * Used by the universal anti-collision invariant so no `magic-essence` blueprint can
+ * ever apply an Essence onto a Magic base that already carries the same modGroup!
+ */
+const ESSENCE_MOD_GROUPS: Record<string, string[]> = {
+  'essence-greater-enhancement': ['DefencesPercent'],
+  'essence-perfect-enhancement': ['DefencesPercent'],
+  'essence-greater-body': ['IncreasedLife'],
+  'essence-greater-abrasion': ['PhysicalDamage'],
+  'essence-perfect-abrasion': ['PhysicalDamage'],
+  'essence-greater-haste': ['IncreasedAttackSpeed', 'IncreasedCastSpeed', 'MovementVelocity'],
+  'essence-perfect-haste': ['IncreasedAttackSpeed', 'IncreasedCastSpeed', 'MovementVelocity'],
+  'essence-greater-sorcery': ['WeaponCasterDamagePrefix', 'IncreasedMana'],
+  'essence-perfect-sorcery': ['WeaponCasterDamagePrefix', 'IncreasedMana'],
+};
+
 describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Blueprints)', () => {
   it('contains zero [DNT-UNUSED] placeholders and zero PoE 1 contamination across datasets', () => {
     for (const cls of crafting.itemClasses) {
@@ -307,6 +324,22 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
           maxActualPlus,
           `Blueprint "${bp.id}" claims +${claimedPlus} ${skillType} Skills on "${bp.baseItemEn}" (ilvl ${bp.minIlvl}), but Patch ${crafting.patch} max on this base is +${maxActualPlus}!`
         ).toBeGreaterThanOrEqual(claimedPlus);
+      }
+
+      // Universal anti-collision invariant for magic-essence blueprints:
+      // The modGroup already bought on the Magic base MUST NOT collide with the Step 1 Essence modGroup!
+      if (bp.entryStrategy === 'magic-essence') {
+        expect(
+          bp.boughtMagicModGroup,
+          `Magic+Essence blueprint "${bp.id}" must declare boughtMagicModGroup for collision validation`
+        ).toBeTruthy();
+
+        const step1 = bp.steps[0];
+        const essenceGroups = ESSENCE_MOD_GROUPS[step1?.currencyId?.toLowerCase() ?? ''] ?? [];
+        expect(
+          essenceGroups.includes(bp.boughtMagicModGroup!),
+          `Essence collision on "${bp.id}": Magic base modGroup "${bp.boughtMagicModGroup}" collides with Step 1 "${step1?.currencyId}" (${essenceGroups.join(',')})!`
+        ).toBe(false);
       }
 
       // Mathematical invariants

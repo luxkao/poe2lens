@@ -192,6 +192,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreaseSocketedGemLevel",
     "metaBuilds": [
       "Charged Slash Eviscerate Knight",
       "Eviscerate Master At Arms",
@@ -251,6 +252,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreaseSocketedGemLevel",
     "metaBuilds": [
       "Minion Army Spirit Walker",
       "Minion Army Infernalist",
@@ -493,6 +495,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "MovementVelocity",
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Lightning Spear Amazon",
@@ -552,6 +555,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "MovementVelocity",
     "metaBuilds": [
       "Minion Army Infernalist",
       "Minion Army Lich",
@@ -611,6 +615,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreaseSocketedGemLevel",
     "metaBuilds": [
       "Minion Army Lich",
       "Storm Mage Lich",
@@ -665,15 +670,16 @@
   {
     "id": "focus-magic-es-essence",
     "patch": "1.0.0",
-    "titleEn": "Magic T1 % ES Focus + Greater Essence of Enhancement",
-    "titlePt": "Foco Mágico T1 % ES + Essência de Aprimoramento",
+    "titleEn": "Magic T1 Flat ES Focus + Greater Essence of Enhancement",
+    "titlePt": "Foco Mágico T1 ES Flat + Essência de Aprimoramento",
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "BaseLocalDefences",
     "metaBuilds": [
-      "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Storm Mage Lich",
+      "Cold Spark Pathfinder",
+      "Essence Drain Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "focus",
@@ -683,23 +689,23 @@
     "minIlvl": 82,
     "baseCostExaltedFallback": 35,
     "targetModsEn": [
-      "T1 % Energy Shield (Bought on Magic Base)",
-      "Guaranteed Defence/ES Prefix (Greater Essence of Enhancement)",
+      "T1 Flat +# Maximum Energy Shield (Bought on Magic Base — avoids % ES collision)",
+      "Guaranteed % Increased Energy Shield Prefix (Greater Essence of Enhancement)",
       "Increased Cast Speed / Spell Crit / +1 Spell Skills"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Buy Magic T1 ES Focus + Greater Essence of Enhancement",
+        "action": "Buy Magic T1 Flat ES Focus + Greater Essence of Enhancement",
         "currencyId": "essence-greater-enhancement",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": false,
         "fallbackHitChance": 1,
-        "instructionEn": "Buy a Magic ilvl 82+ Tasalian Focus with T1 % ES (or T1 Flat ES) and apply Greater Essence of Enhancement to guarantee a second defensive roll on Rare upgrade.",
-        "instructionPt": "Compre um Foco Tasaliano Mágico ilvl 82+ com T1 % ES (ou T1 Flat ES) e aplique Essência Maior do Aprimoramento para garantir segundo mod defensivo.",
-        "stopConditionEn": "Deterministic upgrade (100%); check total ES before slamming Omens.",
-        "stopConditionPt": "Upgrade determinístico (100%); verifique o ES total antes de usar Presságios.",
+        "instructionEn": "Buy a Magic ilvl 82+ Tasalian Focus with T1 Flat +# ES (NOT % ES, since Greater Essence of Enhancement adds the % Energy Shield prefix) and apply Greater Essence of Enhancement.",
+        "instructionPt": "Compre um Foco Tasaliano Mágico ilvl 82+ com T1 ES Flat (+# ES, NÃO % ES, pois a Essência Maior do Aprimoramento adiciona justamente o prefixo de % ES) e aplique a Essência.",
+        "stopConditionEn": "Deterministic upgrade (100%): combines Flat ES + % ES with zero modGroup collision.",
+        "stopConditionPt": "Upgrade determinístico (100%): combina ES Flat + % ES sem colisão de grupo de mod.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Zero base loss on Step 1.",
         "salvageNotePt": "Zero perda de base no Passo 1."
@@ -729,6 +735,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "LocalPhysicalDamagePercent",
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Poisonburst Arrow Acolyte Of Chayula",
@@ -788,6 +795,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "LocalPhysicalDamagePercent",
     "metaBuilds": [
       "Permafrost Bolt Witchhunter",
       "Stormblast Bolts Tactician",
@@ -847,6 +855,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "LocalPhysicalDamagePercent",
     "metaBuilds": [
       "Lightning Spear Amazon",
       "Ice Shot Amazon",
@@ -906,6 +915,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreaseSocketedGemLevel",
     "metaBuilds": [
       "Minion Army Spirit Walker",
       "Minion Army Infernalist",
@@ -960,15 +970,16 @@
   {
     "id": "body-es-magic-essence",
     "patch": "1.0.0",
-    "titleEn": "Magic T1 % ES Robe + Greater Essence of Enhancement",
-    "titlePt": "Armadura Mágica T1 % ES + Essência de Aprimoramento",
+    "titleEn": "Magic T1 Flat ES Robe + Greater Essence of Enhancement",
+    "titlePt": "Armadura Mágica T1 ES Flat + Essência de Aprimoramento",
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "BaseLocalDefences",
     "metaBuilds": [
-      "Minion Army Spirit Walker",
-      "Minion Army Infernalist",
-      "Minion Army Acolyte Of Chayula"
+      "Minion Army Lich",
+      "Storm Mage Lich",
+      "Infernal Legion Lich"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "body_armour",
@@ -978,23 +989,23 @@
     "minIlvl": 82,
     "baseCostExaltedFallback": 55,
     "targetModsEn": [
-      "T1 % Increased Energy Shield (Bought on Magic Base)",
-      "Guaranteed Second ES / Defence Prefix (Greater Essence of Enhancement)",
+      "T1 Flat +# Maximum Energy Shield (Bought on Magic Base — avoids % ES collision)",
+      "Guaranteed % Increased Energy Shield Prefix (Greater Essence of Enhancement)",
       "High Spirit (Prefix) or Dual Resistances (Suffix)"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Buy Magic T1 % ES Robe + Greater Essence of Enhancement",
+        "action": "Buy Magic T1 Flat ES Robe + Greater Essence of Enhancement",
         "currencyId": "essence-greater-enhancement",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": false,
         "fallbackHitChance": 1,
-        "instructionEn": "Buy a Magic ilvl 82+ Feathered Raiment (pure ES) with T1 % ES and apply Greater Essence of Enhancement to force a second ES prefix.",
-        "instructionPt": "Compre uma Indumentária Emplumada Mágica ilvl 82+ (ES puro) com T1 % ES e aplique Essência Maior do Aprimoramento.",
-        "stopConditionEn": "Deterministic upgrade (100%); if total ES reaches 600+ you are in high-profit territory.",
-        "stopConditionPt": "Upgrade determinístico (100%); se o ES passar de 600+ já está em faixa de alto lucro.",
+        "instructionEn": "Buy a Magic ilvl 82+ Feathered Raiment (pure ES) with T1 Flat +# ES (NOT % ES, because Greater Essence of Enhancement adds the % ES prefix) and apply the Essence.",
+        "instructionPt": "Compre uma Indumentária Emplumada Mágica ilvl 82+ (ES puro) com T1 ES Flat (+# ES, NÃO % ES, pois a Essência adiciona o % ES) e aplique Essência Maior do Aprimoramento.",
+        "stopConditionEn": "Deterministic upgrade (100%): combines Flat ES + % ES cleanly; 600+ ES enters high-profit territory.",
+        "stopConditionPt": "Upgrade determinístico (100%): combina ES Flat + % ES sem colisão; 600+ ES entra em faixa de alto lucro.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Zero base loss on Step 1.",
         "salvageNotePt": "Zero perda de base no Passo 1."
@@ -1024,6 +1035,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "DefencesPercent",
     "metaBuilds": [
       "Lightning Arrow Deadeye",
       "Freezing Trap Infiltrator",
@@ -1083,6 +1095,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "LocalPhysicalDamagePercent",
     "metaBuilds": [
       "Earthshatter Titan",
       "Shield Wall Warbringer",
@@ -1142,6 +1155,7 @@
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreasedAttackSpeed",
     "metaBuilds": [
       "Charged Slash Eviscerate Knight",
       "Lightning Arrow Deadeye",
@@ -1794,6 +1808,7 @@
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "IncreaseSocketedGemLevel",
     "metaBuilds": [
       "Minion Army Spirit Walker",
       "Minion Army Infernalist",
@@ -1848,15 +1863,16 @@
   {
     "id": "helmet-ev-es-magic-essence",
     "patch": "1.0.0",
-    "titleEn": "Magic T1 EV/ES Mask + Greater Essence of Enhancement",
-    "titlePt": "Máscara EV/ES Mágica + Essência de Aprimoramento",
+    "titleEn": "Magic T1 Flat EV/ES Mask + Greater Essence of Enhancement",
+    "titlePt": "Máscara Mágica T1 EV/ES Flat + Essência de Aprimoramento",
     "tier": "entry",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
+    "boughtMagicModGroup": "BaseLocalDefences",
     "metaBuilds": [
       "Freezing Trap Infiltrator",
       "Shrapnel And Dart Trap Infiltrator",
-      "Minion Army Acolyte Of Chayula"
+      "Shattering Palm Invoker"
     ],
     "metaSource": "Maxroll PoE 2 Meta (128 guides)",
     "itemClassId": "helmet",
@@ -1866,23 +1882,23 @@
     "minIlvl": 80,
     "baseCostExaltedFallback": 28,
     "targetModsEn": [
-      "T1 % Evasion and Energy Shield (Bought on Magic Base)",
-      "Guaranteed Second Defence Roll (Greater Essence of Enhancement)",
+      "T1 Flat +# Evasion & Energy Shield (Bought on Magic Base — avoids % Defence collision)",
+      "Guaranteed % Increased EV/ES Prefix (Greater Essence of Enhancement)",
       "Crit Chance / Resistances / Attributes (Suffix)"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Buy Magic T1 EV/ES Mask + Greater Essence of Enhancement",
+        "action": "Buy Magic T1 Flat EV/ES Mask + Greater Essence of Enhancement",
         "currencyId": "essence-greater-enhancement",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": false,
         "fallbackHitChance": 1,
-        "instructionEn": "Buy Magic ilvl 80+ Grinning Mask (EV/ES) with T1 % EV/ES and apply Greater Essence of Enhancement to guarantee a strong hybrid defence rare.",
-        "instructionPt": "Compre uma Máscara Sorridente Mágica ilvl 80+ (EV/ES) com T1 % EV/ES e aplique Essência Maior do Aprimoramento.",
-        "stopConditionEn": "Deterministic upgrade (100%).",
-        "stopConditionPt": "Upgrade determinístico (100%).",
+        "instructionEn": "Buy Magic ilvl 80+ Grinning Mask (EV/ES) with T1 Flat +# EV/ES (NOT % EV/ES, since Greater Essence of Enhancement adds % Defences) and apply the Essence.",
+        "instructionPt": "Compre uma Máscara Sorridente Mágica ilvl 80+ (EV/ES) com T1 EV/ES Flat (NÃO % EV/ES, pois a Essência adiciona o % Defesa) e aplique Essência Maior do Aprimoramento.",
+        "stopConditionEn": "Deterministic upgrade (100%): combines Flat EV/ES + % EV/ES cleanly.",
+        "stopConditionPt": "Upgrade determinístico (100%): combina EV/ES Flat + % EV/ES sem colisão.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Zero base loss on Step 1.",
         "salvageNotePt": "Zero perda de base no Passo 1."

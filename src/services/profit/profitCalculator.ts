@@ -490,6 +490,7 @@ export function calculateBlueprintProfit(params: {
   crafting: CraftingDataset | null;
   leagueProfitPrices?: LeagueProfitPricesDataset | null;
   manualSellPriceOverrideExalted?: number | null;
+  manualBaseCostOverrideExalted?: number | null;
 }): ProfitBlueprintMetrics {
   const {
     blueprint,
@@ -497,14 +498,21 @@ export function calculateBlueprintProfit(params: {
     crafting,
     leagueProfitPrices,
     manualSellPriceOverrideExalted,
+    manualBaseCostOverrideExalted,
   } = params;
 
   const syncedPriceEntry = leagueProfitPrices?.prices[blueprint.id] ?? null;
 
-  const baseCostExalted =
-    typeof syncedPriceEntry?.baseCostExalted === 'number' && syncedPriceEntry.baseCostExalted >= 0
-      ? syncedPriceEntry.baseCostExalted
-      : Math.max(0, blueprint.baseCostExaltedFallback);
+  const hasManualBaseOverride =
+    typeof manualBaseCostOverrideExalted === 'number' &&
+    Number.isFinite(manualBaseCostOverrideExalted) &&
+    manualBaseCostOverrideExalted >= 0;
+
+  const baseCostExalted = hasManualBaseOverride
+    ? manualBaseCostOverrideExalted
+    : typeof syncedPriceEntry?.baseCostExalted === 'number' && syncedPriceEntry.baseCostExalted >= 0
+    ? syncedPriceEntry.baseCostExalted
+    : Math.max(0, blueprint.baseCostExaltedFallback);
 
   const orderedSteps = [...blueprint.steps].sort((a, b) => a.order - b.order);
 
@@ -631,8 +639,13 @@ export function calculateBlueprintProfit(params: {
   return {
     blueprint,
     baseCostExalted,
+    isManualBaseOverride: hasManualBaseOverride,
     baseConsumedOnStep1Fail,
     usesReforgeRecycling,
+    cascadesOnStep2Fail: Boolean(secondStep?.step.resetsToStep1OnFail),
+    cascadeMultiplierEv: Number(cascadeEvMult.toFixed(2)),
+    evBaseComponentExalted: Number(evBaseComponent.toFixed(2)),
+    evStepsComponentExalted: Number(evStepsTotal.toFixed(2)),
     evCostExalted,
     p50CostExalted,
     p90BudgetExalted,

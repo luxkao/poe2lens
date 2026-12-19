@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   ChevronDown,
   ChevronUp,
@@ -6,6 +7,7 @@ import {
   ExternalLink,
   Hammer,
   Info,
+  Loader2,
   Pencil,
   Plus,
   Recycle,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
+import { fetchMarketValidation } from '../../services/profit/marketValidation';
 import { calculateBlueprintProfit } from '../../services/profit/profitCalculator';
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
 import type {
@@ -31,6 +34,7 @@ import type {
   CraftStep,
   EntryStrategy,
   LeagueProfitPricesDataset,
+  MarketValidationSnapshot,
   ProfitBlueprint,
   ProfitBlueprintMetrics,
   ProfitSortKey,
@@ -43,12 +47,14 @@ interface ProfitCraftPanelProps {
   customBlueprints: ProfitBlueprint[];
   profitPrices: LeagueProfitPricesDataset | null;
   priceOverrides: Record<string, number>;
+  baseOverrides: Record<string, number>;
   economy: LeagueEconomyData;
   crafting: CraftingDataset | null;
   leagueName: string;
   patch: string;
   gameLang: GameLanguageCode;
   onSetPriceOverride: (blueprintId: string, priceExalted: number | null) => void;
+  onSetBaseOverride: (blueprintId: string, baseCostExalted: number | null) => void;
   onSaveCustomBlueprint: (blueprint: ProfitBlueprint) => void;
   onDeleteCustomBlueprint: (blueprintId: string) => void;
   onOpenInCrafting: (itemClassId?: string, baseId?: string, minIlvl?: number) => void;
@@ -139,17 +145,21 @@ export function ProfitCraftPanel({
   customBlueprints,
   profitPrices,
   priceOverrides,
+  baseOverrides,
   economy,
   crafting,
   leagueName,
   patch,
   gameLang,
   onSetPriceOverride,
+  onSetBaseOverride,
   onSaveCustomBlueprint,
   onDeleteCustomBlueprint,
   onOpenInCrafting,
 }: ProfitCraftPanelProps) {
   const divineRate = economy.rates.divineInExalted || 300;
+  const chaosRate =
+    economy.rates.exaltedInChaos > 0 ? 1 / economy.rates.exaltedInChaos : 15;
 
   // Top Control Bar state
   const [budgetRaw, setBudgetRaw] = useState('');
@@ -163,8 +173,12 @@ export function ProfitCraftPanel({
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
   const [overrideInput, setOverrideInput] = useState('');
   const [overrideUnit, setOverrideUnit] = useState<'ex' | 'div'>('ex');
+  const [baseOverrideInput, setBaseOverrideInput] = useState('');
+  const [baseOverrideUnit, setBaseOverrideUnit] = useState<'ex' | 'div'>('ex');
   const [showOverrideEditor, setShowOverrideEditor] = useState(false);
   const [showMathDetails, setShowMathDetails] = useState(false);
+  const [marketValidation, setMarketValidation] = useState<MarketValidationSnapshot | null>(null);
+  const [isCheckingMarket, setIsCheckingMarket] = useState(false);
 
   // Custom Blueprint Creator Modal state
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -239,9 +253,11 @@ export function ProfitCraftPanel({
         leagueProfitPrices: profitPrices,
         manualSellPriceOverrideExalted:
           typeof priceOverrides[bp.id] === 'number' ? priceOverrides[bp.id] : null,
+        manualBaseCostOverrideExalted:
+          typeof baseOverrides[bp.id] === 'number' ? baseOverrides[bp.id] : null,
       })
     );
-  }, [blueprints, customBlueprints, economy, crafting, profitPrices, priceOverrides]);
+  }, [blueprints, customBlueprints, economy, crafting, profitPrices, priceOverrides, baseOverrides]);
 
   // Filter by tier + route strategy + budget/risk profile, then sort
   const visibleMetrics = useMemo(() => {
@@ -278,6 +294,8 @@ export function ProfitCraftPanel({
   const openDetailDrawer = (metrics: ProfitBlueprintMetrics) => {
     setSelectedBlueprintId(metrics.blueprint.id);
     setShowMathDetails(false);
+    setMarketValidation(null);
+    setIsCheckingMarket(false);
     setShowOverrideEditor(metrics.sellPriceExalted === null);
     if (metrics.sellPriceExalted !== null) {
       if (metrics.sellPriceExalted >= divineRate) {
@@ -291,17 +309,53 @@ export function ProfitCraftPanel({
       setOverrideUnit('ex');
       setOverrideInput('');
     }
+    if (metrics.baseCostExalted >= divineRate) {
+      setBaseOverrideUnit('div');
+      setBaseOverrideInput((metrics.baseCostExalted / divineRate).toFixed(2));
+    } else {
+      setBaseOverrideUnit('ex');
+      setBaseOverrideInput(String(Number(metrics.baseCostExalted.toFixed(1))));
+    }
   };
 
   const applyManualOverride = () => {
     if (!selectedMetrics) return;
-    const parsed = Number(overrideInput.replace(',', '.'));
-    if (!overrideInput.trim() || !Number.isFinite(parsed) || parsed < 0) {
+    const parsedSell = Number(overrideInput.replace(',', '.'));
+    if (!overrideInput.trim() || !Number.isFinite(parsedSell) || parsedSell < 0) {
       onSetPriceOverride(selectedMetrics.blueprint.id, null);
-      return;
+    } else {
+      const exVal = overrideUnit === 'div' ? parsedSell * divineRate : parsedSell;
+      onSetPriceOverride(selectedMetrics.blueprint.id, Number(exVal.toFixed(2)));
     }
-    const exVal = overrideUnit === 'div' ? parsed * divineRate : parsed;
-    onSetPriceOverride(selectedMetrics.blueprint.id, Number(exVal.toFixed(2)));
+
+    const parsedBase = Number(baseOverrideInput.replace(',', '.'));
+    if (!baseOverrideInput.trim() || !Number.isFinite(parsedBase) || parsedBase < 0) {
+      onSetBaseOverride(selectedMetrics.blueprint.id, null);
+    } else {
+      const baseExVal = baseOverrideUnit === 'div' ? parsedBase * divineRate : parsedBase;
+      const defaultBase = selectedMetrics.blueprint.baseCostExaltedFallback;
+      if (Math.abs(baseExVal - defaultBase) > 0.01 || selectedMetrics.isManualBaseOverride) {
+        onSetBaseOverride(selectedMetrics.blueprint.id, Number(baseExVal.toFixed(2)));
+      }
+    }
+  };
+
+  const handleCheckLiveMarket = async () => {
+    if (!selectedMetrics || isCheckingMarket) return;
+    setIsCheckingMarket(true);
+    try {
+      const res = await fetchMarketValidation({
+        league: leagueName,
+        baseItemEn: selectedMetrics.blueprint.baseItemEn,
+        rarity: 'rare',
+        minIlvl: selectedMetrics.blueprint.minIlvl,
+        divineRate,
+        chaosRate,
+      });
+      setMarketValidation(res);
+    } finally {
+      setIsCheckingMarket(false);
+    }
   };
 
   const handleCreateCustomBlueprint = () => {
@@ -836,11 +890,12 @@ export function ProfitCraftPanel({
                   </div>
                 </div>
 
-                {/* Slim Status Row: Win Chance + Median P50 + Tap-to-Edit Sell Price */}
+                {/* Slim Status Row: Cost < Sell + Median P50 + Tap-to-Edit Base & Sell */}
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#23201D] pt-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                     {selectedMetrics.profitProbabilityPercent !== null && (
                       <span
+                        title="Probability that a single run's craft cost stays below sell price (not market liquidity)"
                         className={`rounded-full border px-2 py-0.5 font-mono font-semibold ${
                           selectedMetrics.profitProbabilityPercent >= 70
                             ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
@@ -849,7 +904,7 @@ export function ProfitCraftPanel({
                             : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
                         }`}
                       >
-                        Win {selectedMetrics.profitProbabilityPercent}%
+                        Cost &lt; Sell: {selectedMetrics.profitProbabilityPercent}%
                       </span>
                     )}
                     <span className="rounded-full border border-[#2A2622] bg-[#141418] px-2 py-0.5 font-mono text-[#B9B1A3]">
@@ -889,48 +944,98 @@ export function ProfitCraftPanel({
                   </button>
                 </div>
 
-                {/* Collapsible Manual Sell Price Override Editor */}
+                {/* Collapsible Base & Sell Price Override Editor */}
                 {showOverrideEditor && (
-                  <div className="mt-2.5 border-t border-[#23201D] pt-2.5">
+                  <div className="mt-2.5 flex flex-col gap-2 border-t border-[#23201D] pt-2.5">
                     <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
-                      <span className="font-medium text-[#D6CFC2]">Edit Sell Price</span>
-                      {selectedMetrics.isManualPriceOverride && (
+                      <span className="font-medium text-[#D6CFC2]">Edit Base &amp; Sell Prices</span>
+                      {(selectedMetrics.isManualPriceOverride ||
+                        selectedMetrics.isManualBaseOverride) && (
                         <button
                           type="button"
                           onClick={() => {
                             onSetPriceOverride(selectedMetrics.blueprint.id, null);
+                            onSetBaseOverride(selectedMetrics.blueprint.id, null);
                             setOverrideInput('');
+                            setBaseOverrideInput(
+                              String(selectedMetrics.blueprint.baseCostExaltedFallback)
+                            );
+                            setBaseOverrideUnit('ex');
                           }}
                           className="inline-flex items-center gap-1 text-[10px] text-[#C8A45D] hover:underline"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          Reset
+                          Reset both
                         </button>
                       )}
                     </div>
 
                     {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
-                      <p className="mt-1 text-[10px] leading-snug text-amber-200/85">
-                        Seed baseline — verify comparable listings on PoE 2 Trade and enter your
-                        real sell price.
+                      <p className="text-[10px] leading-snug text-amber-200/85">
+                        Seed baseline — verify Magic/Rare listings on PoE 2 Trade and enter your
+                        real Base &amp; Sell prices below.
                       </p>
                     )}
 
-                    <div className="mt-1.5 flex items-center gap-1.5">
+                    {/* Base Price Row */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-10 shrink-0 text-[10px] font-semibold text-[#9E9587]">
+                        Base
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        value={baseOverrideInput}
+                        onChange={(e) => setBaseOverrideInput(e.target.value)}
+                        placeholder="Base cost..."
+                        className="h-8 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                      />
+                      <div className="flex h-8 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setBaseOverrideUnit('ex')}
+                          className={`rounded px-2 text-[10px] font-bold ${
+                            baseOverrideUnit === 'ex'
+                              ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                              : 'text-[#8E867A]'
+                          }`}
+                        >
+                          Ex
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBaseOverrideUnit('div')}
+                          className={`rounded px-2 text-[10px] font-bold ${
+                            baseOverrideUnit === 'div'
+                              ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                              : 'text-[#8E867A]'
+                          }`}
+                        >
+                          Div
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Sell Price Row + Apply */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-10 shrink-0 text-[10px] font-semibold text-[#9E9587]">
+                        Sell
+                      </span>
                       <input
                         type="number"
                         inputMode="decimal"
                         min="0"
                         value={overrideInput}
                         onChange={(e) => setOverrideInput(e.target.value)}
-                        placeholder="Enter sell price..."
-                        className="h-9 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                        placeholder="Sell price..."
+                        className="h-8 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
                       />
-                      <div className="flex h-9 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
+                      <div className="flex h-8 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
                         <button
                           type="button"
                           onClick={() => setOverrideUnit('ex')}
-                          className={`rounded px-2 text-[11px] font-bold ${
+                          className={`rounded px-2 text-[10px] font-bold ${
                             overrideUnit === 'ex'
                               ? 'bg-[#C8A45D] text-[#0B0B0D]'
                               : 'text-[#8E867A]'
@@ -941,7 +1046,7 @@ export function ProfitCraftPanel({
                         <button
                           type="button"
                           onClick={() => setOverrideUnit('div')}
-                          className={`rounded px-2 text-[11px] font-bold ${
+                          className={`rounded px-2 text-[10px] font-bold ${
                             overrideUnit === 'div'
                               ? 'bg-[#C8A45D] text-[#0B0B0D]'
                               : 'text-[#8E867A]'
@@ -956,7 +1061,7 @@ export function ProfitCraftPanel({
                           applyManualOverride();
                           setShowOverrideEditor(false);
                         }}
-                        className="h-9 rounded-lg bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                        className="h-8 rounded-lg bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
                       >
                         Apply
                       </button>
@@ -1108,13 +1213,54 @@ export function ProfitCraftPanel({
                           </div>
                         </div>
                         <div>
-                          <div className="text-[9px] text-[#7D756A]">Win Chance</div>
+                          <div className="text-[9px] text-[#7D756A]">Cost &lt; Sell</div>
                           <div className="font-bold text-emerald-300">
                             {selectedMetrics.profitProbabilityPercent !== null
                               ? `${selectedMetrics.profitProbabilityPercent}%`
                               : '—'}
                           </div>
                         </div>
+                      </div>
+
+                      {/* Exact Line-by-Line EV Cost Decomposition */}
+                      <div className="rounded-lg border border-[#23201C] bg-[#111116] p-2 font-mono">
+                        <div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-[#C8A45D]">
+                          EV Cost Breakdown
+                        </div>
+                        <div className="flex items-center justify-between text-[#CFC7B8]">
+                          <span>
+                            Bases
+                            {selectedMetrics.cascadesOnStep2Fail
+                              ? ` (${formatCompactPrice(selectedMetrics.baseCostExalted, divineRate)} × ${selectedMetrics.cascadeMultiplierEv} cycles)`
+                              : selectedMetrics.usesReforgeRecycling
+                              ? ' (3:1 Reforge)'
+                              : ''}
+                          </span>
+                          <span>
+                            {formatCompactPrice(selectedMetrics.evBaseComponentExalted, divineRate)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[#CFC7B8]">
+                          <span>
+                            Currencies / Omens
+                            {selectedMetrics.cascadesOnStep2Fail
+                              ? ` (S1+S2 × ${selectedMetrics.cascadeMultiplierEv})`
+                              : ''}
+                          </span>
+                          <span>
+                            {formatCompactPrice(selectedMetrics.evStepsComponentExalted, divineRate)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between border-t border-[#26231F] pt-1 font-bold text-[#F3E5C8]">
+                          <span>Total EV Cost</span>
+                          <span>{formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}</span>
+                        </div>
+                        {selectedMetrics.cascadesOnStep2Fail && (
+                          <div className="mt-1 font-sans text-[9px] text-amber-200/80">
+                            Step 2 failure restarts from Step 1 (conservative cascade: full cycle
+                            cost × {selectedMetrics.cascadeMultiplierEv}× avg).
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-col gap-1 font-mono">
@@ -1145,14 +1291,122 @@ export function ProfitCraftPanel({
                           ? '3:1 Reforge Bench reduces failed base consumption by 33%. '
                           : ''}
                         <code className="text-[#C8A45D]">E[N]=1/p</code>,{' '}
-                        <code className="text-[#C8A45D]">P90=⌈ln(0.1)/ln(1−p)⌉</code>. P90 is the
-                        reserve covering ~90% of runs (not a profit guarantee). PoE 2 server weights
-                        are not exposed in client files; tier weights are calibrated estimates.
+                        <code className="text-[#C8A45D]">P90=⌈ln(0.1)/ln(1−p)⌉</code>. Cost &lt;
+                        Sell measures crafting-cost variance (not market sell speed). PoE 2 server
+                        weights are not exposed in client files; tier weights are calibrated
+                        estimates.
                         {selectedMetrics.blueprint.metaSource
                           ? ` Source: ${selectedMetrics.blueprint.metaSource}.`
                           : ''}
                       </p>
                     </div>
+                  )}
+                </div>
+
+                {/* Live Market Validation (Cloudflare Pages Dynamic Proxy) */}
+                <div className="rounded-xl border border-[#24211D] bg-[#0B0B0D]/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#D6CFC2]">
+                      <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                      Market Validation
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isCheckingMarket}
+                      onClick={() => void handleCheckLiveMarket()}
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 text-[10px] font-bold text-emerald-300 active:scale-95 disabled:opacity-60"
+                    >
+                      {isCheckingMarket ? (
+                        <>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Checking...
+                        </>
+                      ) : (
+                        'Check Live Trade'
+                      )}
+                    </button>
+                  </div>
+
+                  {marketValidation && marketValidation.available && (
+                    <div className="mt-2 flex flex-col gap-2">
+                      <div className="grid grid-cols-4 gap-1 rounded-lg border border-[#23201C] bg-[#111116] p-2 text-center font-mono text-[10px]">
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">Lowest</div>
+                          <div className="font-bold text-[#E8E2D5]">
+                            {marketValidation.lowestListingExalted !== null
+                              ? formatCompactPrice(
+                                  marketValidation.lowestListingExalted,
+                                  divineRate
+                                )
+                              : '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">Median</div>
+                          <div className="font-bold text-[#E5C682]">
+                            {marketValidation.medianExalted !== null
+                              ? formatCompactPrice(marketValidation.medianExalted, divineRate)
+                              : '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">Listings</div>
+                          <div className="font-bold text-[#E8E2D5]">
+                            {marketValidation.listingCount}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">Liquidity</div>
+                          <div
+                            className={`font-bold uppercase ${
+                              marketValidation.liquidity === 'high'
+                                ? 'text-emerald-400'
+                                : marketValidation.liquidity === 'medium'
+                                ? 'text-amber-300'
+                                : 'text-rose-300'
+                            }`}
+                          >
+                            {marketValidation.liquidity}
+                          </div>
+                        </div>
+                      </div>
+
+                      {marketValidation.conservativeSellExalted !== null && (
+                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                          <span className="text-[#9E9587]">
+                            Conservative sell (90% median):{' '}
+                            <strong className="font-mono text-[#E5C682]">
+                              {formatCompactPrice(
+                                marketValidation.conservativeSellExalted,
+                                divineRate
+                              )}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (marketValidation.conservativeSellExalted !== null) {
+                                onSetPriceOverride(
+                                  selectedMetrics.blueprint.id,
+                                  marketValidation.conservativeSellExalted
+                                );
+                              }
+                            }}
+                            className="rounded-md border border-[#C8A45D]/50 bg-[#C8A45D]/20 px-2 py-1 font-semibold text-[#F3DFAF] active:scale-95"
+                          >
+                            Use Price
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {marketValidation && !marketValidation.available && (
+                    <p className="mt-1.5 text-[10px] leading-snug text-[#9E9587]">
+                      {marketValidation.reason === 'static_host_no_proxy'
+                        ? 'Live Trade proxy requires the Cloudflare Pages URL (currently on static GitHub Pages). Tap Rare Price below to verify directly and enter your price.'
+                        : `Trade API temporarily restricted (${marketValidation.reason ?? 'rate limit'}). Tap Rare Price below to verify directly on PoE 2 Trade.`}
+                    </p>
                   )}
                 </div>
               </div>

@@ -19,6 +19,7 @@ const KEYS = {
   ACTIVE_PLAN: 'poe2c_active_plan_id',
   CUSTOM_PROFIT_BLUEPRINTS: 'poe2c_custom_profit_blueprints',
   PROFIT_PRICE_OVERRIDES: 'poe2c_profit_price_overrides',
+  PROFIT_BASE_OVERRIDES: 'poe2c_profit_base_overrides',
 } as const;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
@@ -249,6 +250,34 @@ export const localStore = {
     }
     all[leagueSlug] = leagueMap;
     safeWriteJson(KEYS.PROFIT_PRICE_OVERRIDES, all);
+    return leagueMap;
+  },
+
+  getProfitBaseOverrides(leagueSlug: string): Record<string, number> {
+    const all = safeReadJson<Record<string, Record<string, number>>>(
+      KEYS.PROFIT_BASE_OVERRIDES,
+      {}
+    );
+    return all[leagueSlug] ?? {};
+  },
+
+  setProfitBaseOverride(
+    leagueSlug: string,
+    blueprintId: string,
+    baseCostExalted: number | null
+  ): Record<string, number> {
+    const all = safeReadJson<Record<string, Record<string, number>>>(
+      KEYS.PROFIT_BASE_OVERRIDES,
+      {}
+    );
+    const leagueMap = { ...(all[leagueSlug] ?? {}) };
+    if (baseCostExalted === null || !Number.isFinite(baseCostExalted) || baseCostExalted < 0) {
+      delete leagueMap[blueprintId];
+    } else {
+      leagueMap[blueprintId] = baseCostExalted;
+    }
+    all[leagueSlug] = leagueMap;
+    safeWriteJson(KEYS.PROFIT_BASE_OVERRIDES, all);
     return leagueMap;
   },
 };

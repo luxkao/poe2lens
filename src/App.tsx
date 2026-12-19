@@ -73,6 +73,9 @@ export function App() {
   const [profitPriceOverrides, setProfitPriceOverrides] = useState<Record<string, number>>(() =>
     localStore.getProfitPriceOverrides(localStore.getSelectedLeague() ?? '')
   );
+  const [profitBaseOverrides, setProfitBaseOverrides] = useState<Record<string, number>>(() =>
+    localStore.getProfitBaseOverrides(localStore.getSelectedLeague() ?? '')
+  );
 
   // Cross-tab shortcuts
   const [craftingPrefill, setCraftingPrefill] = useState<{
@@ -184,6 +187,7 @@ export function App() {
       setEconomy(res.data);
       setProfitPrices(profitPricesRes.data);
       setProfitPriceOverrides(localStore.getProfitPriceOverrides(slug));
+      setProfitBaseOverrides(localStore.getProfitBaseOverrides(slug));
       if (res.fromCache) setIsOfflineCache(true);
     } catch (err) {
       setLoadError(
@@ -432,6 +436,20 @@ export function App() {
     [selectedLeagueSlug, showToast]
   );
 
+  const handleSetProfitBaseOverride = useCallback(
+    (blueprintId: string, baseCostExalted: number | null) => {
+      if (!selectedLeagueSlug) return;
+      const updated = localStore.setProfitBaseOverride(
+        selectedLeagueSlug,
+        blueprintId,
+        baseCostExalted
+      );
+      setProfitBaseOverrides(updated);
+      showToast(baseCostExalted === null ? 'Base price reset to default' : 'Base price override saved');
+    },
+    [selectedLeagueSlug, showToast]
+  );
+
   const handleSaveCustomBlueprint = useCallback(
     (blueprint: ProfitBlueprint) => {
       setCustomProfitBlueprints((prev) => {
@@ -547,10 +565,12 @@ export function App() {
               customProfitBlueprints={customProfitBlueprints}
               profitPrices={profitPrices}
               profitPriceOverrides={profitPriceOverrides}
+              profitBaseOverrides={profitBaseOverrides}
               onToggleWatchlist={handleToggleWatchlist}
               onUpdateWatchlistTarget={handleUpdateWatchlistTarget}
               onAddToPlanner={(item) => handleAddEconomyItemToPlan(activePlanId, item)}
               onSetProfitPriceOverride={handleSetProfitPriceOverride}
+              onSetProfitBaseOverride={handleSetProfitBaseOverride}
               onSaveCustomBlueprint={handleSaveCustomBlueprint}
               onDeleteCustomBlueprint={handleDeleteCustomBlueprint}
               onOpenInCrafting={handleOpenInCrafting}

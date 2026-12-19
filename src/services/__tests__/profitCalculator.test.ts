@@ -452,5 +452,19 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
     expect(reforgeRes.usesReforgeRecycling).toBe(true);
     expect(reforgeRes.evCostExalted).toBe(30);
     expect(reforgeRes.profitProbabilityPercent!).toBeGreaterThan(res.profitProbabilityPercent!);
+
+    // Manual Base Cost Override overrides fallback cleanly and exposes EV breakdown
+    const baseOverrideRes = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: null,
+      manualBaseCostOverrideExalted: 20,
+      manualSellPriceOverrideExalted: 100,
+    });
+    expect(baseOverrideRes.isManualBaseOverride).toBe(true);
+    expect(baseOverrideRes.baseCostExalted).toBe(20);
+    expect(baseOverrideRes.evBaseComponentExalted).toBe(80);
+    expect(baseOverrideRes.evStepsComponentExalted).toBe(0);
+    expect(baseOverrideRes.evCostExalted).toBe(80);
   });
 });
