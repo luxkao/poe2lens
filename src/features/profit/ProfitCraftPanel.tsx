@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { fetchMarketValidation } from '../../services/profit/marketValidation';
 import { calculateBlueprintProfit } from '../../services/profit/profitCalculator';
@@ -909,21 +910,12 @@ export function ProfitCraftPanel({
       {/* ================================================================= */}
       {/* 5.3 BLUEPRINT DETAIL DRAWER (Override + Trade + Craft Stepper)    */}
       {/* ================================================================= */}
-      {selectedMetrics && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
-          onClick={() => closeDetailDrawer()}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="poe-tooltip-frame flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="mb-2 flex items-center justify-center">
-              <div className="h-1 w-10 rounded-full bg-white/20" />
-            </div>
-
-            {/* Header */}
+      <BottomSheet
+        open={Boolean(selectedMetrics)}
+        onClose={closeDetailDrawer}
+        maxHeightClass="max-h-[88dvh]"
+        header={
+          selectedMetrics && (
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -980,8 +972,11 @@ export function ProfitCraftPanel({
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <div className="mt-3 flex flex-col gap-3 overflow-y-auto pr-0.5">
+          )
+        }
+      >
+        {selectedMetrics && (
+          <div className="mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-0.5">
               {/* Clean Financial Summary + Collapsible Sell Price Override */}
               <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/90 p-3">
                 <div className="grid grid-cols-3 gap-2 text-center">
@@ -1857,49 +1852,40 @@ export function ProfitCraftPanel({
                     onDeleteCustomBlueprint(selectedMetrics.blueprint.id);
                     closeDetailDrawer();
                   }}
-                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-semibold text-rose-300 active:scale-95"
+                  className="flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-semibold text-rose-300 active:scale-95"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete Custom Blueprint
                 </button>
               )}
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </BottomSheet>
 
       {/* ================================================================= */}
       {/* 5.4 CUSTOM BLUEPRINT CREATOR MODAL (+ My Blueprint)               */}
       {/* ================================================================= */}
-      {creatorOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
-          onClick={() => setCreatorOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="poe-tooltip-frame flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="mb-2 flex items-center justify-center">
-              <div className="h-1 w-10 rounded-full bg-white/20" />
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="poe-serif text-base font-bold text-[#E5C682]">
-                Create Personal Blueprint
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCreatorOpen(false)}
-                aria-label="Close creator"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-3 flex flex-col gap-2.5 overflow-y-auto pr-0.5">
+      <BottomSheet
+        open={creatorOpen}
+        onClose={() => setCreatorOpen(false)}
+        maxHeightClass="max-h-[88dvh]"
+        header={
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="poe-serif text-base font-bold text-[#E5C682]">
+              Create Personal Blueprint
+            </h3>
+            <button
+              type="button"
+              onClick={() => setCreatorOpen(false)}
+              aria-label="Close creator"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        }
+      >
+        <div className="mt-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
               <input
                 type="text"
                 value={draftTitle}
@@ -2115,14 +2101,12 @@ export function ProfitCraftPanel({
                 type="button"
                 disabled={!draftTitle.trim() || !draftBaseName.trim()}
                 onClick={handleCreateCustomBlueprint}
-                className="mt-1 min-h-[44px] rounded-xl bg-[#C8A45D] text-xs font-bold text-[#0B0B0D] disabled:opacity-40 active:scale-95"
+                className="mt-1 min-h-[44px] shrink-0 rounded-xl bg-[#C8A45D] text-xs font-bold text-[#0B0B0D] disabled:opacity-40 active:scale-95"
               >
                 Save Personal Blueprint
               </button>
-            </div>
-          </div>
         </div>
-      )}
+      </BottomSheet>
     </div>
   );
 }

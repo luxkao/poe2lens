@@ -36,6 +36,7 @@ const PATCH_VERSION = process.env.POE2_PATCH_OVERRIDE || '1.0.0';
 
 const POE2_CDN = 'https://web.poecdn.com';
 const POE2SCOUT_API_BASE = 'https://api.poe2scout.com/poe2';
+const POE2WIKI_API = 'https://www.poe2wiki.net/w/api.php';
 const EE2_RAW_BASE =
   'https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data';
 
@@ -1992,12 +1993,215 @@ async function fetchSupplementaryIcons(): Promise<Map<string, string>> {
   return iconByEn;
 }
 
+interface WikiItemRecord {
+  name: string;
+  baseItem?: string;
+  classId?: string;
+  rarity?: string;
+  dropEnabled?: boolean;
+  isDropRestricted?: boolean;
+  dropText?: string;
+  description?: string;
+  helpText?: string;
+  stats: string[];
+}
+
+interface WikiPassiveRecord {
+  name: string;
+  stats: string[];
+  isKeystone: boolean;
+}
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+
+/**
+ * Strips PoE 2 Wiki MediaWiki / hoverbox HTML markup cleanly into readable plain text.
+ * Preserves activator item names (e.g. "The Last Flame") while removing nested tooltip dumps.
+ */
+function cleanPoE2WikiText(raw?: string | null): string {
+  if (!raw) return '';
+  let s = decodeHtmlEntities(raw);
+  // Strip nested hoverbox popup tooltip bodies (keep only the visible link activator!)
+  s = s.replace(
+    /<span[^>]*class="[^"]*hoverbox__display[^"]*"[^>]*>[\s\S]*?<\/span>\s*<\/span>\s*<\/span>/gi,
+    ''
+  );
+  // Fallback: remove any item-box tooltip dump if nesting depth differs
+  s = s.replace(/<span[^>]*class="[^"]*item-box[^"]*"[^>]*>[\s\S]*$/gi, '');
+  // Convert <br> tags to newline markers before stripping HTML
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+  // Strip [[File:...]] embeds
+  s = s.replace(/\[\[File:[^\]]+\]\]/gi, '');
+  // Convert [[Target|Display]] -> Display, and [[Page]] -> Page
+  s = s.replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1');
+  s = s.replace(/\[\[([^\]]+)\]\]/g, '$1');
+  // Strip remaining HTML tags
+  s = s.replace(/<[^>]+>/g, '');
+  // Clean per-line whitespace
+  return s
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function splitWikiStatLines(raw?: string | null, maxLines = 8): string[] {
+  const cleaned = cleanPoE2WikiText(raw);
+  if (!cleaned) return [];
+  return cleaned
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && l.length <= 180)
+    .slice(0, maxLines);
+}
+
+async function fetchCargoPaginated<T>(
+  table: string,
+  fields: string,
+  where: string,
+  maxPages = 8
+): Promise<T[]> {
+  const out: T[] = [];
+  const pageSize = 500;
+  for (let page = 0; page < maxPages; page++) {
+    const offset = page * pageSize;
+    const url = `${POE2WIKI_API}?action=cargoquery&tables=${encodeURIComponent(
+      table
+    )}&fields=${encodeURIComponent(fields)}&where=${encodeURIComponent(
+      where
+    )}&limit=${pageSize}&offset=${offset}&format=json`;
+    const res = await tryFetchJson<{ cargoquery?: Array<{ title: T }> }>(url, 15000);
+    const rows = (res?.cargoquery ?? []).map((r) => r.title);
+    if (rows.length === 0) break;
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
+async function fetchPoE2WikiEnrichment(): Promise<{
+  uniquesByName: Map<string, WikiItemRecord>;
+  itemsByName: Map<string, WikiItemRecord>;
+  passivesByName: Map<string, WikiPassiveRecord>;
+}> {
+  const uniquesByName = new Map<string, WikiItemRecord>();
+  const itemsByName = new Map<string, WikiItemRecord>();
+  const passivesByName = new Map<string, WikiPassiveRecord>();
+
+  type RawWikiItem = {
+    name?: string | null;
+    'base item'?: string | null;
+    'class id'?: string | null;
+    rarity?: string | null;
+    'drop enabled'?: string | null;
+    'is drop restricted'?: string | null;
+    'drop text'?: string | null;
+    description?: string | null;
+    'help text'?: string | null;
+    'explicit stat text'?: string | null;
+    'stat text'?: string | null;
+  };
+  type RawWikiPassive = {
+    name?: string | null;
+    'stat text'?: string | null;
+    'is keystone'?: string | null;
+  };
+
+  const [uniqueRows, generalItemRows, passiveRows] = await Promise.all([
+    fetchCargoPaginated<RawWikiItem>(
+      'items',
+      'items.name,items.base_item,items.class_id,items.rarity,items.drop_enabled,items.is_drop_restricted,items.drop_text,items.description,items.explicit_stat_text,items.stat_text',
+      'items.rarity="Unique"',
+      4
+    ),
+    fetchCargoPaginated<RawWikiItem>(
+      'items',
+      'items.name,items.class_id,items.rarity,items.description,items.help_text,items.stat_text',
+      '(items.description IS NOT NULL OR items.stat_text IS NOT NULL) AND items.rarity!="Unique"',
+      6
+    ),
+    fetchCargoPaginated<RawWikiPassive>(
+      'passive_skills',
+      'passive_skills.name,passive_skills.stat_text,passive_skills.is_keystone',
+      'passive_skills.name IS NOT NULL AND passive_skills.stat_text IS NOT NULL',
+      4
+    ),
+  ]);
+
+  for (const r of uniqueRows) {
+    const name = cleanPoE2WikiText(r.name);
+    if (!name) continue;
+    const stats = splitWikiStatLines(r['explicit stat text'] || r['stat text'], 8);
+    const dropText = cleanPoE2WikiText(r['drop text']).replace(/\n/g, ' ').trim();
+    const rec: WikiItemRecord = {
+      name,
+      baseItem: cleanPoE2WikiText(r['base item']) || undefined,
+      classId: r['class id'] ?? undefined,
+      rarity: 'Unique',
+      dropEnabled: r['drop enabled'] !== '0',
+      isDropRestricted: r['is drop restricted'] === '1',
+      dropText: dropText || undefined,
+      description: cleanPoE2WikiText(r.description).replace(/\n/g, ' ').trim() || undefined,
+      stats,
+    };
+    uniquesByName.set(name.toLowerCase(), rec);
+  }
+
+  for (const r of generalItemRows) {
+    const name = cleanPoE2WikiText(r.name);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const desc = cleanPoE2WikiText(r.description).replace(/\n/g, ' ').trim();
+    const help = cleanPoE2WikiText(r['help text']).replace(/\n/g, ' ').trim();
+    const stats = splitWikiStatLines(r['stat text'], 6);
+    if (!desc && stats.length === 0) continue;
+    if (!itemsByName.has(key)) {
+      itemsByName.set(key, {
+        name,
+        classId: r['class id'] ?? undefined,
+        rarity: r.rarity ?? undefined,
+        description: desc || undefined,
+        helpText: help || undefined,
+        stats,
+      });
+    }
+  }
+
+  for (const r of passiveRows) {
+    const name = cleanPoE2WikiText(r.name);
+    if (!name) continue;
+    const stats = splitWikiStatLines(r['stat text'], 6);
+    if (stats.length === 0) continue;
+    const key = name.toLowerCase();
+    if (!passivesByName.has(key)) {
+      passivesByName.set(key, {
+        name,
+        stats,
+        isKeystone: r['is keystone'] === '1',
+      });
+    }
+  }
+
+  console.log(
+    `[sync-gamedata] Enriched from PoE 2 Wiki: ${uniquesByName.size} Uniques, ${itemsByName.size} Items/Gems/Currencies, ${passivesByName.size} Passives.`
+  );
+  return { uniquesByName, itemsByName, passivesByName };
+}
+
 async function run(): Promise<void> {
   console.log(`[sync-gamedata] Syncing PoE 2 exact multi-language data (Patch ${PATCH_VERSION})...`);
   await fs.mkdir(PUBLIC_DATA_DIR, { recursive: true });
   await fs.mkdir(LOCALES_DIR, { recursive: true });
 
-  // 1) Fetch supplementary icons + Exiled-Exchange-2 exact items/stats + RePoE PoE 2 crafting bases & mods
+  // 1) Fetch supplementary icons + Exiled-Exchange-2 exact items/stats + RePoE PoE 2 crafting bases & mods + PoE 2 Wiki metadata
   const [
     iconByEn,
     ee2ItemsByLocale,
@@ -2006,6 +2210,7 @@ async function run(): Promise<void> {
     gggStatsLocalized,
     repoeBases,
     repoeMods,
+    wikiEnrichment,
   ] = await Promise.all([
     fetchSupplementaryIcons(),
     Promise.all(
@@ -2035,6 +2240,7 @@ async function run(): Promise<void> {
       'https://repoe-fork.github.io/poe2/base_items.json'
     ),
     tryFetchJson<Record<string, RePoEMod>>('https://repoe-fork.github.io/poe2/mods.json'),
+    fetchPoE2WikiEnrichment(),
   ]);
 
   const now = new Date().toISOString();
@@ -2249,17 +2455,49 @@ async function run(): Promise<void> {
     finalItemClasses = repoeBuilt.itemClasses;
     finalModGroups = repoeBuilt.modGroups;
 
-    // Link dictionary base items to their exact Crafting Helper itemClassId so "Open in Crafting" preloads them!
-    const classIdByBaseLower = new Map<string, { classId: string; baseId: string }>();
+    // Link dictionary base items to their exact Crafting Helper itemClassId + real stats/implicits!
+    const baseMetaByLower = new Map<
+      string,
+      {
+        classId: string;
+        classEn: string;
+        baseId: string;
+        dropLevel: number;
+        implicitEn?: string;
+        reqSummary?: string;
+      }
+    >();
     for (const cls of finalItemClasses) {
       for (const b of cls.bases) {
-        classIdByBaseLower.set(b.en.toLowerCase(), { classId: cls.id, baseId: b.id });
+        const reqParts: string[] = [];
+        if (b.requirements?.level) reqParts.push(`Lvl ${b.requirements.level}`);
+        if (b.requirements?.str) reqParts.push(`${b.requirements.str} Str`);
+        if (b.requirements?.dex) reqParts.push(`${b.requirements.dex} Dex`);
+        if (b.requirements?.int) reqParts.push(`${b.requirements.int} Int`);
+        baseMetaByLower.set(b.en.toLowerCase(), {
+          classId: cls.id,
+          classEn: cls.en,
+          baseId: b.id,
+          dropLevel: b.dropLevel,
+          implicitEn: b.implicitEn,
+          reqSummary: reqParts.length > 0 ? reqParts.join(', ') : undefined,
+        });
       }
     }
     for (const e of entriesByKey.values()) {
       if (e.category === 'base') {
-        const hit = classIdByBaseLower.get(e.en.toLowerCase());
-        if (hit) e.itemClass = hit.classId;
+        const hit = baseMetaByLower.get(e.en.toLowerCase());
+        if (hit) {
+          e.itemClass = hit.classId;
+          e.dropLevel = hit.dropLevel;
+          if (hit.implicitEn) e.implicitEn = hit.implicitEn;
+          const descParts = [`${hit.classEn} • Drop Lvl ${hit.dropLevel}`];
+          if (hit.implicitEn) descParts.push(`Implicit: ${hit.implicitEn}`);
+          else if (hit.reqSummary) descParts.push(`Req: ${hit.reqSummary}`);
+          if (e.descriptionEn === 'Path of Exile 2 Base Item.' || !e.descriptionEn) {
+            e.descriptionEn = descParts.join(' • ');
+          }
+        }
       }
     }
 
@@ -2293,6 +2531,119 @@ async function run(): Promise<void> {
     ...mod,
     iconUrl: iconByEn.get(mod.en.toLowerCase()),
   }));
+
+  // 6) Apply PoE 2 Wiki enrichment (real descriptions, stats, Unique drop sources & Orb of Chance eligibility)
+  const GENERIC_DESCS = new Set([
+    'Path of Exile 2 Base Item.',
+    'Path of Exile 2 Currency / Crafting item.',
+    'Path of Exile 2 Skill / Spirit Gem.',
+    'Path of Exile 2 Support Gem.',
+    'Path of Exile 2 Passive Tree Notable.',
+  ]);
+  const NON_CHANCEABLE_UNIQUE_CLASSES = new Set([
+    'Jewel',
+    'Relic',
+    'Waystone',
+    'Map',
+    'Tablet',
+    'MapFragment',
+    'UniqueFragment',
+    'Quiver',
+  ]);
+  // Note: Quivers ARE chanceable in PoE 2 — only non-equippable relics/tablets/fragments/waystones cannot be chanced
+  NON_CHANCEABLE_UNIQUE_CLASSES.delete('Quiver');
+
+  let wikiEnrichedCount = 0;
+  let chanceableUniqueCount = 0;
+  let dropOnlyUniqueCount = 0;
+
+  for (const e of entriesByKey.values()) {
+    const lower = e.en.toLowerCase();
+
+    if (e.category === 'unique') {
+      const w = wikiEnrichment.uniquesByName.get(lower);
+      if (w) {
+        if (w.baseItem) e.baseTypeEn = w.baseItem;
+        if (w.stats.length > 0) {
+          e.statsEn = w.stats;
+          if (!e.descriptionEn || e.descriptionEn.startsWith('Unique ')) {
+            e.descriptionEn = w.stats.slice(0, 2).join(' • ');
+          }
+        } else if (w.description && (!e.descriptionEn || e.descriptionEn.startsWith('Unique '))) {
+          e.descriptionEn = w.description;
+        }
+
+        const hasDropRestriction =
+          Boolean(w.isDropRestricted) ||
+          w.dropEnabled === false ||
+          (w.dropText ? /drops from|only|cannot be chanced|vendor|corrupt|trial of|breach|ritual|delirium|expedition|pinnacle|arbiter/i.test(w.dropText) : false);
+        const nonChanceClass = Boolean(
+          w.classId && NON_CHANCEABLE_UNIQUE_CLASSES.has(w.classId)
+        );
+        const isChanceable = !hasDropRestriction && !nonChanceClass && Boolean(e.baseTypeEn);
+        e.chanceable = isChanceable;
+
+        if (isChanceable) chanceableUniqueCount++;
+        else dropOnlyUniqueCount++;
+
+        if (w.dropText) {
+          e.acquisitionEn = w.dropText;
+        } else if (isChanceable && e.baseTypeEn) {
+          e.acquisitionEn = `World Drop • Can be obtained with an Orb of Chance on a Normal ${e.baseTypeEn}.`;
+        } else if (w.dropEnabled === false) {
+          e.acquisitionEn = 'Cannot drop naturally (special recipe, corruption, or event-only).';
+        } else {
+          e.acquisitionEn = 'Drop-restricted Unique — cannot be obtained with an Orb of Chance.';
+        }
+        wikiEnrichedCount++;
+      }
+      continue;
+    }
+
+    if (e.category === 'notable' || e.category === 'keystone') {
+      const p = wikiEnrichment.passivesByName.get(lower);
+      if (p) {
+        e.statsEn = p.stats;
+        if (GENERIC_DESCS.has(e.descriptionEn) || !e.descriptionEn) {
+          e.descriptionEn = p.stats.slice(0, 2).join(' • ');
+        }
+        wikiEnrichedCount++;
+      }
+      continue;
+    }
+
+    const wItem = wikiEnrichment.itemsByName.get(lower);
+    if (wItem) {
+      // Fix misclassified PoE 2 crafting currencies (e.g. Abyssal Bones / Collarbones / Ribs / Jawbones)
+      if (
+        e.category === 'base' &&
+        wItem.classId &&
+        (wItem.classId === 'StackableCurrency' ||
+          wItem.classId === 'DelveStackableSocketableCurrency' ||
+          wItem.classId === 'Currency')
+      ) {
+        e.category = 'currency';
+        e.rarity = 'currency';
+      }
+      if (wItem.stats.length > 0) {
+        e.statsEn = wItem.stats;
+      }
+      if (GENERIC_DESCS.has(e.descriptionEn) || !e.descriptionEn) {
+        if (wItem.description) {
+          e.descriptionEn = wItem.description;
+        } else if (wItem.stats.length > 0) {
+          e.descriptionEn = wItem.stats.slice(0, 2).join(' • ');
+        } else if (wItem.helpText) {
+          e.descriptionEn = wItem.helpText;
+        }
+      }
+      wikiEnrichedCount++;
+    }
+  }
+
+  console.log(
+    `[sync-gamedata] Applied real PoE 2 descriptions/metadata to ${wikiEnrichedCount} entries (${chanceableUniqueCount} chanceable Uniques, ${dropOnlyUniqueCount} drop-only Uniques).`
+  );
 
   const entries = Array.from(entriesByKey.values());
   const supportedLocales: GameLanguageCode[] = ['pt-BR', 'es', 'de', 'fr', 'ru', 'ja', 'en'];

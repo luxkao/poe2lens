@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
   calculateCraftingOdds,
@@ -827,206 +828,204 @@ export function CraftingTab({
       {/* =================================================================== */}
       {/* MODAL 1: DIEGETIC ITEM FORGE PICKER (Step 1 Class -> Step 2 Optional Base) */}
       {/* =================================================================== */}
-      {itemPickerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
-          onClick={() => setItemPickerOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="poe-tooltip-frame flex max-h-[84dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="mb-2 flex items-center justify-center">
-              <div className="h-1 w-10 rounded-full bg-white/20" />
+      <BottomSheet
+        open={itemPickerOpen}
+        onClose={() => setItemPickerOpen(false)}
+        maxHeightClass="max-h-[84dvh]"
+        header={
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {pickerStep === 'base' && (
+                <button
+                  type="button"
+                  onClick={() => setPickerStep('class')}
+                  aria-label="Back to item classes"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#E5C682]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              )}
+              <div>
+                <h3 className="poe-serif text-base font-bold text-[#E5C682]">
+                  {pickerStep === 'class'
+                    ? 'Choose Item Type'
+                    : `${pickerActiveClass?.en ?? 'Item'} Base (Optional)`}
+                </h3>
+                <p className="text-[11px] text-[#9E9587]">
+                  {pickerStep === 'class'
+                    ? 'Step 1 of 2 — Pick any PoE 2 weapon, armour, or jewellery class'
+                    : 'Use all bases of this class or narrow to a specific base'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setItemPickerOpen(false)}
+              aria-label="Close item picker"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        }
+      >
+        {pickerStep === 'class' ? (
+          <>
+            <div className="mt-1 grid shrink-0 grid-cols-3 gap-1.5">
+              {SLOT_GROUPS.map((sg) => {
+                const active = sg.id === pickerSlotGroup;
+                return (
+                  <button
+                    key={sg.id}
+                    type="button"
+                    onClick={() => setPickerSlotGroup(sg.id)}
+                    className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
+                      active
+                        ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
+                        : 'border-[#2A2622] bg-[#0F0F13] text-[#9E9587]'
+                    }`}
+                  >
+                    {sg.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {pickerStep === 'base' && (
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+              <div className="grid grid-cols-2 gap-2 pb-1">
+                {pickerClasses.map((cls) => (
                   <button
+                    key={cls.id}
                     type="button"
-                    onClick={() => setPickerStep('class')}
-                    aria-label="Back to item classes"
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#E5C682]"
+                    onClick={() => {
+                      setPickerClassId(cls.id);
+                      setBaseSearch('');
+                      setPickerStep('base');
+                    }}
+                    className={`flex shrink-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
+                      cls.id === selectedClassId
+                        ? 'border-[#C8A45D] bg-[#C8A45D]/15'
+                        : 'border-[#2A2622] bg-[#0F0F13] hover:border-[#C8A45D]/50'
+                    }`}
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <GameItemIcon src={cls.iconUrl} alt={cls.en} category="base" size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-bold text-[#E8E2D5]">{cls.en}</div>
+                      <div className="text-[10px] text-[#9E9587]">{cls.bases.length} bases</div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#6F675C]" />
                   </button>
-                )}
-                <div>
-                  <h3 className="poe-serif text-base font-bold text-[#E5C682]">
-                    {pickerStep === 'class'
-                      ? 'Choose Item Type'
-                      : `${pickerActiveClass?.en ?? 'Item'} Base (Optional)`}
-                  </h3>
-                  <p className="text-[11px] text-[#9E9587]">
-                    {pickerStep === 'class'
-                      ? 'Step 1 of 2 — Pick any PoE 2 weapon, armour, or jewellery class'
-                      : 'Use all bases of this class or narrow to a specific base'}
-                  </p>
-                </div>
+                ))}
               </div>
+            </div>
+          </>
+        ) : (
+          pickerActiveClass && (
+            <>
+              {/* Primary quick action: Skip specific base (optional!) */}
               <button
                 type="button"
-                onClick={() => setItemPickerOpen(false)}
-                aria-label="Close item picker"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+                onClick={() => commitForgeItem(pickerActiveClass.id, null)}
+                className="mt-1 flex min-h-[46px] w-full shrink-0 items-center justify-between gap-2 rounded-xl border border-[#C8A45D] bg-[#C8A45D]/20 px-3.5 text-left active:scale-[0.99]"
               >
-                <X className="h-4 w-4" />
+                <div className="flex items-center gap-2.5">
+                  <GameItemIcon
+                    src={pickerActiveClass.iconUrl}
+                    alt={pickerActiveClass.en}
+                    category="base"
+                    size="sm"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-[#F6E2B3]">
+                      Any {pickerActiveClass.en} (Skip Base)
+                    </div>
+                    <div className="text-[10px] text-[#CFC3AA]">
+                      Inspect full {pickerActiveClass.en} Prefix &amp; Suffix pool
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#E5C682]" />
               </button>
-            </div>
 
-            {pickerStep === 'class' ? (
-              <>
-                <div className="mt-3 grid grid-cols-3 gap-1.5">
-                  {SLOT_GROUPS.map((sg) => {
-                    const active = sg.id === pickerSlotGroup;
+              {pickerActiveClass.bases.length > 8 && (
+                <div className="relative mt-2.5 shrink-0">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
+                  <input
+                    type="text"
+                    inputMode="search"
+                    enterKeyHint="search"
+                    value={baseSearch}
+                    onChange={(e) => setBaseSearch(e.target.value)}
+                    placeholder={`Filter ${pickerActiveClass.bases.length} ${pickerActiveClass.en} bases...`}
+                    className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-9 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+                  />
+                  {baseSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setBaseSearch('')}
+                      aria-label="Clear base filter"
+                      className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#9E9587] hover:text-[#E5C682]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-2.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+                <div className="flex flex-col gap-1.5 pb-1">
+                  {filteredPickerBases.map((base) => {
+                    const loc = getBaseLocalized(base.id, base.pt, base.en);
+                    const isCurrent = base.id === selectedBaseId;
                     return (
                       <button
-                        key={sg.id}
+                        key={base.id}
                         type="button"
-                        onClick={() => setPickerSlotGroup(sg.id)}
-                        className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
-                          active
-                            ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
-                            : 'border-[#2A2622] bg-[#0F0F13] text-[#9E9587]'
+                        onClick={() => commitForgeItem(pickerActiveClass.id, base.id)}
+                        className={`flex shrink-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.99] ${
+                          isCurrent
+                            ? 'border-[#C8A45D] bg-[#C8A45D]/15'
+                            : 'border-[#2A2622] bg-[#0F0F13]'
                         }`}
                       >
-                        {sg.label}
+                        <GameItemIcon src={base.iconUrl} alt={base.en} category="base" size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-bold text-[#E8E2D5]">
+                              {base.en}
+                            </span>
+                            <span className="shrink-0 rounded bg-[#1D1C22] px-1.5 py-0.5 font-mono text-[9px] text-[#9E9587]">
+                              Lvl {base.dropLevel}
+                            </span>
+                          </div>
+                          {loc && (
+                            <div className="truncate text-[10px] text-[#B8B0A2]">{loc}</div>
+                          )}
+                          {base.implicitEn && (
+                            <div className="truncate text-[10px] text-[#8888FF]">
+                              {base.implicitEn}
+                            </div>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 overflow-y-auto pr-0.5">
-                  {pickerClasses.map((cls) => (
-                    <button
-                      key={cls.id}
-                      type="button"
-                      onClick={() => {
-                        setPickerClassId(cls.id);
-                        setBaseSearch('');
-                        setPickerStep('base');
-                      }}
-                      className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
-                        cls.id === selectedClassId
-                          ? 'border-[#C8A45D] bg-[#C8A45D]/15'
-                          : 'border-[#2A2622] bg-[#0F0F13] hover:border-[#C8A45D]/50'
-                      }`}
-                    >
-                      <GameItemIcon src={cls.iconUrl} alt={cls.en} category="base" size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-bold text-[#E8E2D5]">{cls.en}</div>
-                        <div className="text-[10px] text-[#9E9587]">{cls.bases.length} bases</div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[#6F675C]" />
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              pickerActiveClass && (
-                <>
-                  {/* Primary quick action: Skip specific base (optional!) */}
-                  <button
-                    type="button"
-                    onClick={() => commitForgeItem(pickerActiveClass.id, null)}
-                    className="mt-3 flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-[#C8A45D] bg-[#C8A45D]/20 px-3.5 text-left active:scale-[0.99]"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <GameItemIcon
-                        src={pickerActiveClass.iconUrl}
-                        alt={pickerActiveClass.en}
-                        category="base"
-                        size="sm"
-                      />
-                      <div>
-                        <div className="text-xs font-bold text-[#F6E2B3]">
-                          Any {pickerActiveClass.en} (Skip Base)
-                        </div>
-                        <div className="text-[10px] text-[#CFC3AA]">
-                          Inspect full {pickerActiveClass.en} Prefix &amp; Suffix pool
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-[#E5C682]" />
-                  </button>
-
-                  {pickerActiveClass.bases.length > 8 && (
-                    <div className="relative mt-2.5">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
-                      <input
-                        type="search"
-                        value={baseSearch}
-                        onChange={(e) => setBaseSearch(e.target.value)}
-                        placeholder={`Filter ${pickerActiveClass.bases.length} ${pickerActiveClass.en} bases...`}
-                        className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
-                      />
-                    </div>
-                  )}
-
-                  <div className="mt-2.5 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
-                    {filteredPickerBases.map((base) => {
-                      const loc = getBaseLocalized(base.id, base.pt, base.en);
-                      const isCurrent = base.id === selectedBaseId;
-                      return (
-                        <button
-                          key={base.id}
-                          type="button"
-                          onClick={() => commitForgeItem(pickerActiveClass.id, base.id)}
-                          className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.99] ${
-                            isCurrent
-                              ? 'border-[#C8A45D] bg-[#C8A45D]/15'
-                              : 'border-[#2A2622] bg-[#0F0F13]'
-                          }`}
-                        >
-                          <GameItemIcon src={base.iconUrl} alt={base.en} category="base" size="sm" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-xs font-bold text-[#E8E2D5]">
-                                {base.en}
-                              </span>
-                              <span className="shrink-0 rounded bg-[#1D1C22] px-1.5 py-0.5 font-mono text-[9px] text-[#9E9587]">
-                                Lvl {base.dropLevel}
-                              </span>
-                            </div>
-                            {loc && (
-                              <div className="truncate text-[10px] text-[#B8B0A2]">{loc}</div>
-                            )}
-                            {base.implicitEn && (
-                              <div className="truncate text-[10px] text-[#8888FF]">
-                                {base.implicitEn}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )
-            )}
-          </div>
-        </div>
-      )}
+              </div>
+            </>
+          )
+        )}
+      </BottomSheet>
 
       {/* =================================================================== */}
       {/* MODAL 2: MOD SLOT PICKER (Prefixes or Suffixes + Tier Selector)     */}
       {/* =================================================================== */}
-      {modPickerTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
-          onClick={() => setModPickerTarget(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="poe-tooltip-frame flex max-h-[84dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="mb-2 flex items-center justify-center">
-              <div className="h-1 w-10 rounded-full bg-white/20" />
-            </div>
-
+      <BottomSheet
+        open={Boolean(modPickerTarget)}
+        onClose={() => setModPickerTarget(null)}
+        maxHeightClass="max-h-[84dvh]"
+        header={
+          modPickerTarget && (
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3
@@ -1046,25 +1045,41 @@ export function CraftingTab({
                 type="button"
                 onClick={() => setModPickerTarget(null)}
                 aria-label="Close modifier picker"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
+          )
+        }
+      >
+        {modPickerTarget && (
+          <>
             {/* Search + Tag chips */}
-            <div className="relative mt-2.5">
+            <div className="relative mt-1 shrink-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 value={modSearch}
                 onChange={(e) => setModSearch(e.target.value)}
                 placeholder={`Search ${modPickerTarget.slot}es (e.g. Life, Fire, Crit, Speed)...`}
-                className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-9 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
               />
+              {modSearch && (
+                <button
+                  type="button"
+                  onClick={() => setModSearch('')}
+                  aria-label="Clear modifier search"
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#9E9587] hover:text-[#E5C682]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            <div className="mt-2 flex shrink-0 gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {crafting.availableTags.map((tag) => {
                 const active = selectedTags.includes(tag);
                 return (
@@ -1084,123 +1099,125 @@ export function CraftingTab({
               })}
             </div>
 
-            {/* Eligible Mod Groups */}
-            <div className="mt-2.5 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
-              {pickerModList.length === 0 ? (
-                <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D] p-5 text-center text-xs text-[#9E9587]">
-                  No {modPickerTarget.slot}es match this filter at ilvl {ilvl}.
-                </div>
-              ) : (
-                pickerModList.map(({ group, availableTiers, totalGroupWeight }) => {
-                  const isExpanded = expandedModGroupId === group.id;
-                  const usedElsewhere = alreadySlottedGroupIds.has(group.id);
-                  const denom =
-                    modPickerTarget.slot === 'prefix'
-                      ? slotPoolWeights.prefix
-                      : slotPoolWeights.suffix;
-                  const pct = denom > 0 ? ((totalGroupWeight / denom) * 100).toFixed(1) : '0';
+            {/* Eligible Mod Groups — min-h-0 flex-1 + shrink-0 cards prevents vertical clipping/overlap */}
+            <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+              <div className="flex flex-col gap-2 pb-1">
+                {pickerModList.length === 0 ? (
+                  <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D] p-5 text-center text-xs text-[#9E9587]">
+                    No {modPickerTarget.slot}es match this filter at ilvl {ilvl}.
+                  </div>
+                ) : (
+                  pickerModList.map(({ group, availableTiers, totalGroupWeight }) => {
+                    const isExpanded = expandedModGroupId === group.id;
+                    const usedElsewhere = alreadySlottedGroupIds.has(group.id);
+                    const denom =
+                      modPickerTarget.slot === 'prefix'
+                        ? slotPoolWeights.prefix
+                        : slotPoolWeights.suffix;
+                    const pct = denom > 0 ? ((totalGroupWeight / denom) * 100).toFixed(1) : '0';
 
-                  return (
-                    <div
-                      key={group.id}
-                      className={`overflow-hidden rounded-xl border ${
-                        usedElsewhere
-                          ? 'border-[#23201D] bg-[#0C0C0F] opacity-50'
-                          : 'border-[#2A2622] bg-[#111116]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 p-2.5">
-                        <button
-                          type="button"
-                          disabled={usedElsewhere}
-                          onClick={() =>
-                            setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
-                              groupId: group.id,
-                              tierNum: null,
-                            })
-                          }
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <div className="text-xs font-semibold text-[#E8E2D5]">
-                            {group.labelEn}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[#9E9587]">
-                            <span className="font-mono text-[#E5C682]">~{pct}%</span>
-                            <span>•</span>
-                            <span>{availableTiers.length} tiers</span>
-                            {group.tags.slice(0, 3).map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded bg-[#1D1C22] px-1.5 py-0.5 text-[9px] text-[#AA9E82]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </button>
+                    return (
+                      <div
+                        key={group.id}
+                        className={`shrink-0 overflow-hidden rounded-xl border ${
+                          usedElsewhere
+                            ? 'border-[#23201D] bg-[#0C0C0F] opacity-50'
+                            : 'border-[#2A2622] bg-[#111116]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 p-2.5">
+                          <button
+                            type="button"
+                            disabled={usedElsewhere}
+                            onClick={() =>
+                              setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
+                                groupId: group.id,
+                                tierNum: null,
+                              })
+                            }
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <div className="text-xs font-semibold leading-snug text-[#E8E2D5]">
+                              {group.labelEn}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] leading-tight text-[#9E9587]">
+                              <span className="font-mono text-[#E5C682]">~{pct}%</span>
+                              <span>•</span>
+                              <span>{availableTiers.length} tiers</span>
+                              {group.tags.slice(0, 3).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded bg-[#1D1C22] px-1.5 py-0.5 text-[9px] text-[#AA9E82]"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedModGroupId((prev) => (prev === group.id ? null : group.id))
-                          }
-                          className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-[10px] font-semibold text-[#C8A45D]"
-                        >
-                          Tiers
-                          {isExpanded ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="border-t border-[#26231F] bg-[#0B0B0E] px-2.5 py-1.5">
-                          <div className="flex flex-col divide-y divide-[#1E1C19]">
-                            {availableTiers.map((tier) => (
-                              <button
-                                key={tier.tier}
-                                type="button"
-                                disabled={usedElsewhere}
-                                onClick={() =>
-                                  setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
-                                    groupId: group.id,
-                                    tierNum: tier.tier,
-                                  })
-                                }
-                                className="flex items-center justify-between gap-2 py-2 text-left active:opacity-80"
-                              >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="rounded bg-[#C8A45D]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#E5C682]">
-                                      T{tier.tier}
-                                    </span>
-                                    <span className="truncate text-xs font-medium text-[#D6CFC2]">
-                                      {tier.nameEn}
-                                    </span>
-                                  </div>
-                                  <div className="mt-0.5 text-[11px] text-[#8888FF]">
-                                    {tier.statEn}
-                                  </div>
-                                </div>
-                                <div className="shrink-0 text-right font-mono text-[10px] text-[#9E9587]">
-                                  <div>ilvl {tier.minIlvl}+</div>
-                                  <div className="text-[#AA9E82]">W: {tier.weight}</div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedModGroupId((prev) => (prev === group.id ? null : group.id))
+                            }
+                            className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-[10px] font-semibold text-[#C8A45D]"
+                          >
+                            Tiers
+                            {isExpanded ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
+
+                        {isExpanded && (
+                          <div className="border-t border-[#26231F] bg-[#0B0B0E] px-2.5 py-1.5">
+                            <div className="flex flex-col divide-y divide-[#1E1C19]">
+                              {availableTiers.map((tier) => (
+                                <button
+                                  key={tier.tier}
+                                  type="button"
+                                  disabled={usedElsewhere}
+                                  onClick={() =>
+                                    setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
+                                      groupId: group.id,
+                                      tierNum: tier.tier,
+                                    })
+                                  }
+                                  className="flex items-center justify-between gap-2 py-2 text-left active:opacity-80"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="rounded bg-[#C8A45D]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#E5C682]">
+                                        T{tier.tier}
+                                      </span>
+                                      <span className="truncate text-xs font-medium text-[#D6CFC2]">
+                                        {tier.nameEn}
+                                      </span>
+                                    </div>
+                                    <div className="mt-0.5 text-[11px] text-[#8888FF]">
+                                      {tier.statEn}
+                                    </div>
+                                  </div>
+                                  <div className="shrink-0 text-right font-mono text-[10px] text-[#9E9587]">
+                                    <div>ilvl {tier.minIlvl}+</div>
+                                    <div className="text-[#AA9E82]">W: {tier.weight}</div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </BottomSheet>
     </div>
   );
 }

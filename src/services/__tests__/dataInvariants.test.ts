@@ -5,7 +5,12 @@ import type {
   LeagueProfitPricesDataset,
   ProfitBlueprint,
 } from '../../features/profit/types';
-import type { CraftingDataset, LeagueEconomyData, MetaData } from '../../types/poe2';
+import type {
+  CraftingDataset,
+  DictionaryDataset,
+  LeagueEconomyData,
+  MetaData,
+} from '../../types/poe2';
 import {
   POE2_ESSENCE_RULES,
   normalizePoE2TradeLeagueName,
@@ -20,6 +25,9 @@ import { buildPoE2Trade2QueryPayload } from '../trade/tradeUrl';
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
 
 const meta = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'meta.json'), 'utf8')) as MetaData;
+const dictionary = JSON.parse(
+  fs.readFileSync(path.join(DATA_DIR, 'dictionary-pt-en.json'), 'utf8')
+) as DictionaryDataset;
 const crafting = JSON.parse(
   fs.readFileSync(path.join(DATA_DIR, 'crafting-mods.json'), 'utf8')
 ) as CraftingDataset;
@@ -489,5 +497,74 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
     expect(payload.query.filters.misc_filters?.filters?.corrupted?.option).toBe('false');
     expect(payload.query.filters.misc_filters?.filters?.mirrored?.option).toBe('false');
     expect(payload.query.filters.trade_filters?.filters?.collapse?.option).toBe('true');
+  });
+
+  it('enriches PoE 2 dictionary with clean descriptions, Orb of Chance flags, and drop sources', () => {
+    const findEntry = (en: string, category?: string) =>
+      dictionary.entries.find(
+        (e) => e.en.toLowerCase() === en.toLowerCase() && (!category || e.category === category)
+      );
+
+    // 1. No raw MediaWiki/HTML markup leaked into user-facing text fields
+    const dirtyEntries: string[] = [];
+    for (const entry of dictionary.entries) {
+      const combined = [
+        entry.descriptionEn,
+        entry.acquisitionEn,
+        ...(entry.statsEn ?? []),
+        entry.implicitEn,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (/(\[\[|\]\]|hoverbox|<span|<div|\{\{)/i.test(combined)) {
+        dirtyEntries.push(entry.en);
+      }
+    }
+    expect(dirtyEntries).toEqual([]);
+
+    // 2. Desecration collarbone currencies must be categorized as currency with real descriptions
+    const altered = findEntry('Altered Collarbone', 'currency');
+    expect(altered).toBeDefined();
+    expect(altered!.descriptionEn).toBeTruthy();
+    expect(altered!.descriptionEn!.toLowerCase()).not.toContain('path of exile 2 base item');
+
+    // 3. Chanceable world-drop Uniques must link cleanly to their Normal Base Item
+    const headhunter = findEntry('Headhunter', 'unique');
+    expect(headhunter).toBeDefined();
+    expect(headhunter!.chanceable).toBe(true);
+    expect(headhunter!.baseTypeEn).toBe('Heavy Belt');
+    expect(headhunter!.acquisitionEn).toContain('Orb of Chance');
+
+    const astramentis = findEntry('Astramentis', 'unique');
+    expect(astramentis).toBeDefined();
+    expect(astramentis!.chanceable).toBe(true);
+    expect(astramentis!.baseTypeEn).toBe('Stellar Amulet');
+
+    // 4. Boss / pinnacle drop-only Uniques must NEVER be marked chanceable
+    const ingenuity = findEntry('Ingenuity', 'unique');
+    expect(ingenuity).toBeDefined();
+    expect(ingenuity!.chanceable).toBe(false);
+    expect(ingenuity!.acquisitionEn).toBeTruthy();
+
+    const temporalis = findEntry('Temporalis', 'unique');
+    expect(temporalis).toBeDefined();
+    expect(temporalis!.chanceable).toBe(false);
+    expect(temporalis!.acquisitionEn).toBeTruthy();
+
+    // 5. Base items must carry real drop level / implicit context instead of generic stubs
+    const heavyBelt = findEntry('Heavy Belt', 'base');
+    expect(heavyBelt).toBeDefined();
+    expect(heavyBelt!.descriptionEn).not.toBe('Path of Exile 2 Base Item.');
+    expect(heavyBelt!.implicitEn).toBeTruthy();
+
+    // 6. Substantial PoE 2 Wiki coverage across chanceable & drop-only uniques
+    const chanceableCount = dictionary.entries.filter(
+      (e) => e.category === 'unique' && e.chanceable === true
+    ).length;
+    const dropOnlyCount = dictionary.entries.filter(
+      (e) => e.category === 'unique' && e.chanceable === false
+    ).length;
+    expect(chanceableCount).toBeGreaterThan(250);
+    expect(dropOnlyCount).toBeGreaterThan(80);
   });
 });

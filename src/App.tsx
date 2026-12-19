@@ -543,6 +543,8 @@ export function App() {
           {activeTab === 'glossary' && (
             <GlossaryTab
               matcher={matcher}
+              dictionary={dictionary}
+              localizedNames={localizedNames}
               economy={economy}
               leagueName={activeLeagueName}
               gameLang={gameLang}

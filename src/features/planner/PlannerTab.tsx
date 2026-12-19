@@ -426,7 +426,9 @@ export function PlannerTab({
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C8A45D]" />
                 <input
-                  type="search"
+                  type="text"
+                  inputMode="search"
+                  enterKeyHint="search"
                   value={dbQuery}
                   onChange={(e) => setDbQuery(e.target.value)}
                   placeholder="Search Unique, Omen, Jeweller's Orb..."

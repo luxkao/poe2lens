@@ -48,6 +48,15 @@ export interface DictionaryEntry {
   rarity?: ItemRarity;
   descriptionEn: string;
   descriptionPt?: string;
+  /** Real modifier / effect lines (Uniques, Gems, Passives, Runes, etc.) */
+  statsEn?: string[];
+  /** For Uniques: whether it can be obtained via Orb of Chance on a Normal base */
+  chanceable?: boolean;
+  /** For Uniques / special items: acquisition or boss/mechanic drop source */
+  acquisitionEn?: string;
+  /** For Base Items: drop level & fixed implicit */
+  dropLevel?: number;
+  implicitEn?: string;
   itemClass?: string;
   baseTypeEn?: string;
   iconUrl?: string;
