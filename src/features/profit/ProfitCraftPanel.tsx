@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Coins,
   ExternalLink,
   Hammer,
   Info,
   Pencil,
   Plus,
+  Recycle,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -26,11 +29,13 @@ import { formatPriceSmart } from '../../utils/formatters';
 import type {
   BudgetRiskMode,
   CraftStep,
+  EntryStrategy,
   LeagueProfitPricesDataset,
   ProfitBlueprint,
   ProfitBlueprintMetrics,
   ProfitSortKey,
   RiskTier,
+  SalvageKind,
 } from './types';
 
 interface ProfitCraftPanelProps {
@@ -64,6 +69,48 @@ const TIER_META: Record<RiskTier, { label: string; badgeClass: string }> = {
   },
 };
 
+const STRATEGY_META: Record<EntryStrategy, { label: string; badgeClass: string }> = {
+  'magic-essence': {
+    label: 'Magic + Essence',
+    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  },
+  'white-base': {
+    label: 'Base + Reforge',
+    badgeClass: 'border-teal-500/40 bg-teal-500/15 text-teal-300',
+  },
+  'omen-craft': {
+    label: 'Omen Craft',
+    badgeClass: 'border-fuchsia-500/35 bg-fuchsia-500/15 text-fuchsia-200',
+  },
+  midgame: {
+    label: 'Mid-Game',
+    badgeClass: 'border-stone-500/40 bg-stone-500/15 text-stone-300',
+  },
+};
+
+const SALVAGE_META: Record<SalvageKind, { label: string; className: string }> = {
+  'reforge-3to1': {
+    label: 'Reforge 3-to-1',
+    className: 'border-teal-500/35 bg-teal-500/10 text-teal-200',
+  },
+  'salvage-bench': {
+    label: 'Salvage Bench',
+    className: 'border-sky-500/35 bg-sky-500/10 text-sky-200',
+  },
+  disenchant: {
+    label: 'Disenchant (Regal)',
+    className: 'border-violet-400/35 bg-violet-500/10 text-violet-200',
+  },
+  'liquidate-market': {
+    label: 'Sell on Market',
+    className: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
+  },
+  'keep-as-is': {
+    label: 'No Discard',
+    className: 'border-[#332E28] bg-[#161519] text-[#B9B1A3]',
+  },
+};
+
 const QUICK_CURRENCIES = [
   { id: 'orb-of-augmentation', label: 'Transmute / Augment' },
   { id: 'curr-orb-of-alchemy', label: 'Orb of Alchemy' },
@@ -71,6 +118,11 @@ const QUICK_CURRENCIES = [
   { id: 'curr-exalted-orb', label: 'Exalted Orb' },
   { id: 'curr-chaos-orb', label: 'Chaos Orb' },
   { id: 'curr-orb-of-annulment', label: 'Orb of Annulment' },
+  { id: 'essence-greater-body', label: 'Greater Essence of the Body' },
+  { id: 'essence-greater-haste', label: 'Greater Essence of Haste' },
+  { id: 'essence-greater-abrasion', label: 'Greater Essence of Abrasion' },
+  { id: 'essence-greater-sorcery', label: 'Greater Essence of Sorcery' },
+  { id: 'essence-greater-enhancement', label: 'Greater Essence of Enhancement' },
   { id: 'omen-greater-exaltation', label: 'Omen of Greater Exaltation' },
   { id: 'omen-sinistral-exaltation', label: 'Omen of Sinistral Exaltation' },
   { id: 'omen-dextral-exaltation', label: 'Omen of Dextral Exaltation' },
@@ -105,11 +157,14 @@ export function ProfitCraftPanel({
   const [riskMode, setRiskMode] = useState<BudgetRiskMode>('p90');
   const [sortKey, setSortKey] = useState<ProfitSortKey>('profit');
   const [tierFilter, setTierFilter] = useState<RiskTier | 'all'>('all');
+  const [strategyFilter, setStrategyFilter] = useState<EntryStrategy | 'all'>('all');
 
-  // Detail Drawer state
+  // Detail Drawer state (Progressive Disclosure: override editor & math accordion start collapsed)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
   const [overrideInput, setOverrideInput] = useState('');
   const [overrideUnit, setOverrideUnit] = useState<'ex' | 'div'>('ex');
+  const [showOverrideEditor, setShowOverrideEditor] = useState(false);
+  const [showMathDetails, setShowMathDetails] = useState(false);
 
   // Custom Blueprint Creator Modal state
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -188,10 +243,11 @@ export function ProfitCraftPanel({
     );
   }, [blueprints, customBlueprints, economy, crafting, profitPrices, priceOverrides]);
 
-  // Filter by tier + budget/risk profile, then sort
+  // Filter by tier + route strategy + budget/risk profile, then sort
   const visibleMetrics = useMemo(() => {
     const filtered = allMetrics.filter((m) => {
       if (tierFilter !== 'all' && m.blueprint.tier !== tierFilter) return false;
+      if (strategyFilter !== 'all' && m.blueprint.entryStrategy !== strategyFilter) return false;
       if (budgetExalted !== null) {
         if (riskMode === 'p90' && m.p90BudgetExalted > budgetExalted) return false;
         if (riskMode === 'ev' && m.evCostExalted > budgetExalted) return false;
@@ -212,7 +268,7 @@ export function ProfitCraftPanel({
       const bProf = b.netProfitExalted ?? -Infinity;
       return bProf - aProf;
     });
-  }, [allMetrics, tierFilter, budgetExalted, riskMode, sortKey]);
+  }, [allMetrics, tierFilter, strategyFilter, budgetExalted, riskMode, sortKey]);
 
   const selectedMetrics = useMemo(() => {
     if (!selectedBlueprintId) return null;
@@ -221,6 +277,8 @@ export function ProfitCraftPanel({
 
   const openDetailDrawer = (metrics: ProfitBlueprintMetrics) => {
     setSelectedBlueprintId(metrics.blueprint.id);
+    setShowMathDetails(false);
+    setShowOverrideEditor(metrics.sellPriceExalted === null);
     if (metrics.sellPriceExalted !== null) {
       if (metrics.sellPriceExalted >= divineRate) {
         setOverrideUnit('div');
@@ -324,9 +382,12 @@ export function ProfitCraftPanel({
       {/* 5.1 TOP CONTROL BAR: Budget + Risk Profile + Sort + Create */}
       <section className="poe-tooltip-frame rounded-2xl p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <Coins className="h-4 w-4 text-[#C8A45D]" />
             <h2 className="poe-serif text-sm font-bold text-[#E5C682]">Profit Crafting</h2>
+            <span className="rounded-full border border-[#2A2622] bg-[#0B0B0D] px-2 py-0.5 font-mono text-[10px] text-[#9E9587]">
+              {visibleMetrics.length}/{allMetrics.length}
+            </span>
           </div>
 
           <button
@@ -456,6 +517,26 @@ export function ProfitCraftPanel({
             </button>
           ))}
         </div>
+
+        {/* Route / Entry Strategy Chips */}
+        <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          {(
+            ['all', 'magic-essence', 'white-base', 'omen-craft', 'midgame'] as const
+          ).map((strat) => (
+            <button
+              key={strat}
+              type="button"
+              onClick={() => setStrategyFilter(strat)}
+              className={`min-h-[26px] shrink-0 rounded-full border px-2.5 text-[10px] font-semibold ${
+                strategyFilter === strat
+                  ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                  : 'border-[#24211D] bg-[#0E0E12] text-[#8E867A]'
+              }`}
+            >
+              {strat === 'all' ? 'All Routes' : STRATEGY_META[strat].label}
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* 5.2 OPPORTUNITY CARDS LIST */}
@@ -515,6 +596,15 @@ export function ProfitCraftPanel({
                       >
                         {tierMeta.label}
                       </span>
+                      {bp.entryStrategy && (
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${
+                            STRATEGY_META[bp.entryStrategy].badgeClass
+                          }`}
+                        >
+                          {STRATEGY_META[bp.entryStrategy].label}
+                        </span>
+                      )}
                       {bp.isCustom && (
                         <span className="rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#E5C682]">
                           Custom
@@ -540,6 +630,11 @@ export function ProfitCraftPanel({
                       {usePtText && bp.baseItemPt !== bp.baseItemEn ? ` (${bp.baseItemPt})` : ''} •
                       ilvl {bp.minIlvl}+
                     </div>
+                    {bp.metaBuilds && bp.metaBuilds.length > 0 && (
+                      <div className="mt-0.5 truncate text-[10px] text-[#7D756A]">
+                        Meta: {bp.metaBuilds.slice(0, 2).join(' · ')}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -653,6 +748,15 @@ export function ProfitCraftPanel({
                   >
                     {TIER_META[selectedMetrics.blueprint.tier].label}
                   </span>
+                  {selectedMetrics.blueprint.entryStrategy && (
+                    <span
+                      className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${
+                        STRATEGY_META[selectedMetrics.blueprint.entryStrategy].badgeClass
+                      }`}
+                    >
+                      {STRATEGY_META[selectedMetrics.blueprint.entryStrategy].label}
+                    </span>
+                  )}
                   <span className="text-[10px] text-[#9E9587]">
                     Patch {selectedMetrics.blueprint.patch} • ilvl{' '}
                     {selectedMetrics.blueprint.minIlvl}+
@@ -668,8 +772,18 @@ export function ProfitCraftPanel({
                     ? ` (${selectedMetrics.blueprint.baseItemPt})`
                     : ''}{' '}
                   • ~{formatCompactPrice(selectedMetrics.baseCostExalted, divineRate)}/base
-                  {selectedMetrics.baseConsumedOnStep1Fail ? ' (cycled on Step 1)' : ''}
+                  {selectedMetrics.usesReforgeRecycling
+                    ? ' (3:1 Reforge)'
+                    : selectedMetrics.baseConsumedOnStep1Fail
+                    ? ' (cycled)'
+                    : ''}
                 </p>
+                {selectedMetrics.blueprint.metaBuilds &&
+                  selectedMetrics.blueprint.metaBuilds.length > 0 && (
+                    <p className="mt-0.5 text-[10px] text-[#8E867A]">
+                      Meta demand: {selectedMetrics.blueprint.metaBuilds.join(' · ')}
+                    </p>
+                  )}
               </div>
               <button
                 type="button"
@@ -682,7 +796,7 @@ export function ProfitCraftPanel({
             </div>
 
             <div className="mt-3 flex flex-col gap-3 overflow-y-auto pr-0.5">
-              {/* Interactive Financial Summary + Sell Price Override */}
+              {/* Clean Financial Summary + Collapsible Sell Price Override */}
               <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/90 p-3">
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div>
@@ -722,24 +836,64 @@ export function ProfitCraftPanel({
                   </div>
                 </div>
 
-                {/* Manual Sell Price Override Row */}
-                <div className="mt-3 border-t border-[#23201D] pt-2.5">
-                  <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
-                    <span className="flex items-center gap-1 font-medium text-[#D6CFC2]">
-                      <Pencil className="h-3 w-3 text-[#C8A45D]" />
-                      Manual Sell Price Override
+                {/* Slim Status Row: Win Chance + Median P50 + Tap-to-Edit Sell Price */}
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#23201D] pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    {selectedMetrics.profitProbabilityPercent !== null && (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-mono font-semibold ${
+                          selectedMetrics.profitProbabilityPercent >= 70
+                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                            : selectedMetrics.profitProbabilityPercent >= 45
+                            ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                            : 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+                        }`}
+                      >
+                        Win {selectedMetrics.profitProbabilityPercent}%
+                      </span>
+                    )}
+                    <span className="rounded-full border border-[#2A2622] bg-[#141418] px-2 py-0.5 font-mono text-[#B9B1A3]">
+                      P50: {formatCompactPrice(selectedMetrics.p50CostExalted, divineRate)}
                     </span>
-                    <div className="flex items-center gap-2">
-                      {selectedMetrics.priceSourceKind === 'live_trade' && (
-                        <span className="text-[10px] font-semibold text-emerald-400">
-                          Live Trade ({selectedMetrics.sampleSize})
-                        </span>
-                      )}
-                      {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
-                        <span className="text-[10px] font-semibold text-amber-300">
-                          Est. baseline
-                        </span>
-                      )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowOverrideEditor((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#2A2622] bg-[#141418] px-2.5 py-1 text-[10px] font-semibold text-[#E5C682] transition hover:border-[#C8A45D]/60"
+                  >
+                    <span>
+                      Sell:{' '}
+                      {selectedMetrics.sellPriceExalted !== null
+                        ? formatCompactPrice(selectedMetrics.sellPriceExalted, divineRate)
+                        : 'Set'}
+                    </span>
+                    <span
+                      className={
+                        selectedMetrics.priceSourceKind === 'live_trade'
+                          ? 'text-emerald-400'
+                          : selectedMetrics.priceSourceKind === 'manual_override'
+                          ? 'text-[#C8A45D]'
+                          : 'text-amber-300'
+                      }
+                    >
+                      (
+                      {selectedMetrics.priceSourceKind === 'manual_override'
+                        ? 'Manual'
+                        : selectedMetrics.priceSourceKind === 'live_trade'
+                        ? `Live ${selectedMetrics.sampleSize}`
+                        : 'Est.'}
+                      )
+                    </span>
+                    <Pencil className="h-2.5 w-2.5 text-[#C8A45D]" />
+                  </button>
+                </div>
+
+                {/* Collapsible Manual Sell Price Override Editor */}
+                {showOverrideEditor && (
+                  <div className="mt-2.5 border-t border-[#23201D] pt-2.5">
+                    <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
+                      <span className="font-medium text-[#D6CFC2]">Edit Sell Price</span>
                       {selectedMetrics.isManualPriceOverride && (
                         <button
                           type="button"
@@ -754,58 +908,61 @@ export function ProfitCraftPanel({
                         </button>
                       )}
                     </div>
-                  </div>
 
-                  {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
-                    <p className="mt-1 text-[10px] leading-snug text-amber-200/85">
-                      Seed baseline (not live Trade). Check comparable listings on PoE 2 Trade and
-                      enter your real sell price below.
-                    </p>
-                  )}
+                    {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
+                      <p className="mt-1 text-[10px] leading-snug text-amber-200/85">
+                        Seed baseline — verify comparable listings on PoE 2 Trade and enter your
+                        real sell price.
+                      </p>
+                    )}
 
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      value={overrideInput}
-                      onChange={(e) => setOverrideInput(e.target.value)}
-                      placeholder="Enter sell price..."
-                      className="h-9 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
-                    />
-                    <div className="flex h-9 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        value={overrideInput}
+                        onChange={(e) => setOverrideInput(e.target.value)}
+                        placeholder="Enter sell price..."
+                        className="h-9 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+                      />
+                      <div className="flex h-9 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setOverrideUnit('ex')}
+                          className={`rounded px-2 text-[11px] font-bold ${
+                            overrideUnit === 'ex'
+                              ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                              : 'text-[#8E867A]'
+                          }`}
+                        >
+                          Ex
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOverrideUnit('div')}
+                          className={`rounded px-2 text-[11px] font-bold ${
+                            overrideUnit === 'div'
+                              ? 'bg-[#C8A45D] text-[#0B0B0D]'
+                              : 'text-[#8E867A]'
+                          }`}
+                        >
+                          Div
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => setOverrideUnit('ex')}
-                        className={`rounded px-2 text-[11px] font-bold ${
-                          overrideUnit === 'ex'
-                            ? 'bg-[#C8A45D] text-[#0B0B0D]'
-                            : 'text-[#8E867A]'
-                        }`}
+                        onClick={() => {
+                          applyManualOverride();
+                          setShowOverrideEditor(false);
+                        }}
+                        className="h-9 rounded-lg bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
                       >
-                        Ex
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setOverrideUnit('div')}
-                        className={`rounded px-2 text-[11px] font-bold ${
-                          overrideUnit === 'div'
-                            ? 'bg-[#C8A45D] text-[#0B0B0D]'
-                            : 'text-[#8E867A]'
-                        }`}
-                      >
-                        Div
+                        Apply
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={applyManualOverride}
-                      className="h-9 rounded-lg bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
-                    >
-                      Apply
-                    </button>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Target Mods Chips */}
@@ -822,7 +979,7 @@ export function ProfitCraftPanel({
                 </div>
               )}
 
-              {/* Numbered Craft Stepper */}
+              {/* Clean Execution-First Craft Stepper */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#E5C682]">
                   <Sparkles className="h-3.5 w-3.5 text-[#C8A45D]" />
@@ -837,6 +994,12 @@ export function ProfitCraftPanel({
                   const stopRule = usePtText
                     ? sm.step.stopConditionPt
                     : sm.step.stopConditionEn ?? sm.step.stopConditionPt;
+                  const salvageNote = usePtText
+                    ? sm.step.salvageNotePt ?? sm.step.salvageNoteEn
+                    : sm.step.salvageNoteEn ?? sm.step.salvageNotePt;
+                  const salvageMeta = sm.step.salvageKind
+                    ? SALVAGE_META[sm.step.salvageKind]
+                    : null;
 
                   return (
                     <div
@@ -870,67 +1033,136 @@ export function ProfitCraftPanel({
                         </div>
 
                         <div className="shrink-0 text-right font-mono text-[10px]">
-                          <div className="font-bold text-[#E5C682]">
-                            {pctLabel}{' '}
-                            <span className="font-normal text-[#8E867A]">
-                              ({sm.probabilitySource === 'dynamic_weight' ? 'est. weight' : 'step est.'})
-                            </span>
-                          </div>
+                          <div className="font-bold text-[#E5C682]">{pctLabel}</div>
                           <div className="text-[#9E9587]">
-                            EV {sm.expectedTries.toFixed(1)}× • P90 {sm.p90Tries}×
+                            {sm.expectedTries <= 1.05
+                              ? 'Guaranteed'
+                              : `EV ${sm.expectedTries.toFixed(1)}×`}
                           </div>
                         </div>
                       </div>
 
-                      {/* Transparent Formula & Weight Breakdown */}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-[#23201C] bg-[#0B0B0D]/75 px-2 py-1 font-mono text-[10px] text-[#9E9587]">
-                        {sm.probabilitySource === 'dynamic_weight' &&
-                        sm.targetWeightUsed !== undefined &&
-                        sm.poolWeightUsed !== undefined ? (
-                          <>
-                            <span className="text-[#D6CFC2]">
-                              w = {sm.targetWeightUsed.toLocaleString()}/
-                              {sm.poolWeightUsed.toLocaleString()}
-                            </span>
-                            {sm.matchedTierSummary && (
-                              <span className="text-[#C8A45D]/90">{sm.matchedTierSummary}</span>
-                            )}
-                          </>
-                        ) : (
-                          <span>Step estimate (p = {pctLabel})</span>
-                        )}
-                      </div>
-
                       <p className="mt-2 text-xs leading-relaxed text-[#CFC7B8]">{instruction}</p>
 
-                      {/* Highlighted Amber Stop / Discard Condition */}
-                      <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-200">
+                      {/* Stop Rule */}
+                      <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-200">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                         <span>
-                          <strong className="font-semibold text-amber-300">Stop rule: </strong>
+                          <strong className="font-semibold text-amber-300">Stop: </strong>
                           {stopRule}
                         </span>
                       </div>
+
+                      {/* Optimal Reject / Salvage Mitigation */}
+                      {(salvageMeta || salvageNote) && (
+                        <div
+                          className={`mt-1.5 flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
+                            salvageMeta?.className ??
+                            'border-teal-500/30 bg-teal-500/10 text-teal-200'
+                          }`}
+                        >
+                          <Recycle className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-85" />
+                          <span>
+                            <strong className="font-semibold">
+                              {salvageMeta ? `${salvageMeta.label}: ` : 'Rejects: '}
+                            </strong>
+                            {salvageNote}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
 
-                {/* Transparent Math & Weight Methodology Note */}
-                <div className="flex items-start gap-1.5 rounded-xl border border-[#24211D] bg-[#0B0B0D]/80 px-2.5 py-2 text-[10px] leading-relaxed text-[#8E867A]">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9E9587]" />
-                  <span>
-                    <strong className="text-[#CFC7B8]">Math &amp; Data:</strong> Patch{' '}
-                    {selectedMetrics.blueprint.patch} RePoE pools.{' '}
-                    <code className="text-[#C8A45D]">E[N] = 1/p</code>,{' '}
-                    <code className="text-[#C8A45D]">P90 = ⌈ln(0.1)/ln(1−p)⌉</code>. P90 is the
-                    capital covering ~90% of runs (not a profit guarantee). GGG does not expose PoE
-                    2 server weights in client files; tier weights are calibrated estimates.
-                  </span>
+                {/* Progressive Disclosure Accordion: Math, Weights & Risk Details */}
+                <div className="rounded-xl border border-[#24211D] bg-[#0B0B0D]/80">
+                  <button
+                    type="button"
+                    onClick={() => setShowMathDetails((prev) => !prev)}
+                    className="flex w-full items-center justify-between px-3 py-2.5 text-[11px] font-semibold text-[#B9B1A3]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Info className="h-3.5 w-3.5 text-[#C8A45D]" />
+                      Math, Weights &amp; Risk Breakdown
+                    </span>
+                    {showMathDetails ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-[#8E867A]" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8E867A]" />
+                    )}
+                  </button>
+
+                  {showMathDetails && (
+                    <div className="flex flex-col gap-2 border-t border-[#201D19] px-3 py-2.5 text-[10px] leading-relaxed text-[#9E9587]">
+                      <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-[#23201C] bg-[#111116] p-2 text-center font-mono">
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">P50 Median</div>
+                          <div className="font-bold text-[#E8E2D5]">
+                            {formatCompactPrice(selectedMetrics.p50CostExalted, divineRate)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">EV Mean</div>
+                          <div className="font-bold text-[#E8E2D5]">
+                            {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7D756A]">Win Chance</div>
+                          <div className="font-bold text-emerald-300">
+                            {selectedMetrics.profitProbabilityPercent !== null
+                              ? `${selectedMetrics.profitProbabilityPercent}%`
+                              : '—'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1 font-mono">
+                        {selectedMetrics.stepMetrics.map((sm) => (
+                          <div
+                            key={sm.step.order}
+                            className="flex flex-wrap items-center justify-between gap-1 rounded bg-[#111116] px-2 py-1"
+                          >
+                            <span className="text-[#D6CFC2]">
+                              S{sm.step.order}:{' '}
+                              {sm.probabilitySource === 'dynamic_weight' &&
+                              sm.targetWeightUsed !== undefined &&
+                              sm.poolWeightUsed !== undefined
+                                ? `w=${sm.targetWeightUsed.toLocaleString()}/${sm.poolWeightUsed.toLocaleString()}`
+                                : `est. ${Number((sm.hitChance * 100).toFixed(1))}%`}
+                            </span>
+                            <span className="text-[#8E867A]">
+                              P50 {sm.p50Tries}× · EV {sm.expectedTries.toFixed(1)}× · P90{' '}
+                              {sm.p90Tries}×
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <p className="text-[#8E867A]">
+                        Patch {selectedMetrics.blueprint.patch} RePoE pools.{' '}
+                        {selectedMetrics.usesReforgeRecycling
+                          ? '3:1 Reforge Bench reduces failed base consumption by 33%. '
+                          : ''}
+                        <code className="text-[#C8A45D]">E[N]=1/p</code>,{' '}
+                        <code className="text-[#C8A45D]">P90=⌈ln(0.1)/ln(1−p)⌉</code>. P90 is the
+                        reserve covering ~90% of runs (not a profit guarantee). PoE 2 server weights
+                        are not exposed in client files; tier weights are calibrated estimates.
+                        {selectedMetrics.blueprint.metaSource
+                          ? ` Source: ${selectedMetrics.blueprint.metaSource}.`
+                          : ''}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Action Buttons: Open Base in Forge + Official PoE 2 Trade + Delete Custom */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              {/* Action Buttons: Open Base in Forge + Official PoE 2 Trade (Magic Base + Rare Sell) */}
+              <div
+                className={`grid gap-2 pt-1 ${
+                  selectedMetrics.blueprint.entryRarity === 'magic' ? 'grid-cols-3' : 'grid-cols-2'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -943,11 +1175,29 @@ export function ProfitCraftPanel({
                       bp.minIlvl
                     );
                   }}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-2.5 text-xs font-semibold text-[#E5C682] active:scale-95"
                 >
-                  <Hammer className="h-4 w-4" />
-                  Open in Forge
+                  <Hammer className="h-3.5 w-3.5" />
+                  Forge
                 </button>
+
+                {selectedMetrics.blueprint.entryRarity === 'magic' && (
+                  <a
+                    href={buildOfficialPoE2TradeUrl({
+                      leagueName,
+                      itemNameEn: selectedMetrics.blueprint.baseItemEn,
+                      baseTypeEn: selectedMetrics.blueprint.baseItemEn,
+                      rarity: 'magic',
+                      minIlvl: selectedMetrics.blueprint.minIlvl,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-sky-500/50 bg-sky-500/15 px-2.5 text-xs font-semibold text-sky-200 active:scale-95"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Magic Base
+                  </a>
+                )}
 
                 <a
                   href={buildOfficialPoE2TradeUrl({
@@ -959,10 +1209,10 @@ export function ProfitCraftPanel({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-2.5 text-xs font-bold text-[#0B0B0D] active:scale-95"
                 >
-                  <ExternalLink className="h-4 w-4" />
-                  PoE 2 Trade
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {selectedMetrics.blueprint.entryRarity === 'magic' ? 'Rare Price' : 'PoE 2 Trade'}
                 </a>
               </div>
 

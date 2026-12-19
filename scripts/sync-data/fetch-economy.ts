@@ -193,6 +193,28 @@ function buildStructuredPoE2Economy(
     makeItem('omen-greater-exaltation', 'omen-greater-exaltation', 'Omen of Greater Exaltation', 'Presságio da Exaltação Maior', 'omen', 28, 4.1, 4900),
     makeItem('omen-amelioration', 'omen-amelioration', 'Omen of Amelioration', 'Presságio da Melhoria', 'omen', 54, 7.6, 8200),
 
+    makeItem('essence-greater-body', 'essence-greater-body', 'Greater Essence of the Body', 'Essência Maior do Corpo', 'currency', 12, 2.1, 3200),
+    makeItem('essence-greater-haste', 'essence-greater-haste', 'Greater Essence of Haste', 'Essência Maior da Pressa', 'currency', 14, 3.5, 4100),
+    makeItem('essence-greater-abrasion', 'essence-greater-abrasion', 'Greater Essence of Abrasion', 'Essência Maior da Abrasão', 'currency', 10, 1.4, 2800),
+    makeItem('essence-greater-sorcery', 'essence-greater-sorcery', 'Greater Essence of Sorcery', 'Essência Maior da Feitiçaria', 'currency', 11, 2.0, 2900),
+    makeItem('essence-greater-enhancement', 'essence-greater-enhancement', 'Greater Essence of Enhancement', 'Essência Maior do Aprimoramento', 'currency', 9, 1.1, 2500),
+    makeItem('essence-greater-electricity', 'essence-greater-electricity', 'Greater Essence of Electricity', 'Essência Maior da Eletricidade', 'currency', 8, 0.8, 2200),
+    makeItem('essence-greater-flames', 'essence-greater-flames', 'Greater Essence of Flames', 'Essência Maior das Chamas', 'currency', 8, 0.6, 2100),
+    makeItem('essence-greater-ice', 'essence-greater-ice', 'Greater Essence of Ice', 'Essência Maior do Gelo', 'currency', 8, 0.9, 2100),
+    makeItem('essence-greater-ruin', 'essence-greater-ruin', 'Greater Essence of Ruin', 'Essência Maior da Ruína', 'currency', 10, 1.5, 1900),
+    makeItem('essence-greater-battle', 'essence-greater-battle', 'Greater Essence of Battle', 'Essência Maior da Batalha', 'currency', 14, 2.4, 1800),
+    makeItem('essence-perfect-battle', 'essence-perfect-battle', 'Perfect Essence of Battle', 'Essência Perfeita da Batalha', 'currency', 58, 5.2, 1100),
+    makeItem('essence-perfect-haste', 'essence-perfect-haste', 'Perfect Essence of Haste', 'Essência Perfeita da Pressa', 'currency', 10, 1.8, 1600),
+    makeItem('essence-perfect-abrasion', 'essence-perfect-abrasion', 'Perfect Essence of Abrasion', 'Essência Perfeita da Abrasão', 'currency', 7, 1.2, 1700),
+    makeItem('essence-perfect-enhancement', 'essence-perfect-enhancement', 'Perfect Essence of Enhancement', 'Essência Perfeita do Aprimoramento', 'currency', 7, 1.0, 1600),
+    makeItem('essence-perfect-sorcery', 'essence-perfect-sorcery', 'Perfect Essence of Sorcery', 'Essência Perfeita da Feitiçaria', 'currency', 9, 1.5, 1400),
+    makeItem('essence-horror', 'essence-horror', 'Essence of Horror', 'Essência do Horror', 'currency', 74, 4.4, 850),
+    makeItem('essence-breach', 'essence-breach', 'Essence of the Breach', 'Essência da Fenda', 'currency', 52, 3.8, 920),
+    makeItem('essence-body', 'essence-body', 'Essence of the Body', 'Essência do Corpo', 'currency', 12, 1.2, 4800),
+    makeItem('essence-haste', 'essence-haste', 'Essence of Haste', 'Essência da Pressa', 'currency', 28, 2.8, 4200),
+    makeItem('essence-abrasion', 'essence-abrasion', 'Essence of Abrasion', 'Essência da Abrasão', 'currency', 32, 3.1, 3700),
+    makeItem('essence-sorcery', 'essence-sorcery', 'Essence of Sorcery', 'Essência da Feitiçaria', 'currency', 7, 0.9, 3400),
+
     makeItem('rune-iron', 'rune-iron', 'Iron Rune', 'Runa de Ferro', 'rune', 0.5, 1.2, 52000),
     makeItem('rune-storm', 'rune-storm', 'Storm Rune', 'Runa da Tempestade', 'rune', 0.4, -0.8, 43000),
     makeItem('rune-desert', 'rune-desert', 'Desert Rune', 'Runa do Deserto', 'rune', 0.4, -1.1, 41000),
@@ -243,13 +265,16 @@ async function tryEnrichWithLivePoe2Scout(
 ): Promise<LeagueEconomyData> {
   const encodedLeague = encodeURIComponent(snapshot.league);
 
-  const [currRes, ritualRes, runesRes, uncutRes, accRes, armRes, wepRes, flaskRes] =
+  const [currRes, ritualRes, essencesRes, runesRes, uncutRes, accRes, armRes, wepRes, flaskRes] =
     await Promise.all([
       tryFetchJson<Poe2ScoutPagedResponse>(
         `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=currency&page=1&perPage=100`
       ),
       tryFetchJson<Poe2ScoutPagedResponse>(
         `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=ritual&page=1&perPage=100`
+      ),
+      tryFetchJson<Poe2ScoutPagedResponse>(
+        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=essences&page=1&perPage=100`
       ),
       tryFetchJson<Poe2ScoutPagedResponse>(
         `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=runes&page=1&perPage=100`
@@ -274,6 +299,7 @@ async function tryEnrichWithLivePoe2Scout(
   const allLiveItems = [
     ...(currRes?.Items ?? []),
     ...(ritualRes?.Items ?? []),
+    ...(essencesRes?.Items ?? []),
     ...(runesRes?.Items ?? []),
     ...(uncutRes?.Items ?? []),
     ...(accRes?.Items ?? []),

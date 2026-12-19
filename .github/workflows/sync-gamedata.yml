@@ -40,14 +40,22 @@ jobs:
           POE2_PATCH_OVERRIDE: ${{ github.event.inputs.patch_override }}
           POE2_USER_AGENT: 'PoE2-Console-Companion/1.0 (github-actions)'
 
+      - name: Sync Maxroll meta blueprints against updated crafting DB
+        run: npm run sync:meta-blueprints
+        env:
+          POE2_USER_AGENT: 'PoE2-Console-Companion/1.0 (github-actions)'
+
+      - name: Run universal data invariants & unit tests (CI gate)
+        run: npm run test
+
       - name: Commit updated game data JSONs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/dictionary-pt-en.json public/data/crafting-mods.json public/data/locales/ public/data/meta.json
+          git add public/data/dictionary-pt-en.json public/data/crafting-mods.json public/data/locales/ public/data/meta.json public/data/profit-blueprints.json
           if git diff --cached --quiet; then
             echo "No game data changes to commit."
           else
-            git commit -m "chore(data): sync PoE 2 gamedata & PT-BR/EN dictionary"
+            git commit -m "chore(data): sync PoE 2 gamedata, Maxroll meta blueprints & verified invariants"
             git push
           fi

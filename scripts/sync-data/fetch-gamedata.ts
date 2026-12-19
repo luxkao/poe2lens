@@ -1730,8 +1730,15 @@ function buildCraftingFromRePoE(
       }
       const name = raw.name.trim();
       const lower = name.toLowerCase();
-      // Filter duplicate alloy variants so the picker stays crisp & authentic
-      if (lower.startsWith('runeforged ') || lower.startsWith('runemastered ')) continue;
+      // Filter duplicate alloy variants & internal GGG [DNT-UNUSED] placeholders
+      if (
+        lower.startsWith('runeforged ') ||
+        lower.startsWith('runemastered ') ||
+        lower.includes('[dnt') ||
+        lower.includes('unused')
+      ) {
+        continue;
+      }
       if (seenNames.has(lower)) continue;
       seenNames.add(lower);
 

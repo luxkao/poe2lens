@@ -36,6 +36,23 @@ const BASIC_CURRENCY_FALLBACK_EX: Record<string, { nameEn: string; priceEx: numb
   'omen-dextral-exaltation': { nameEn: 'Omen of Dextral Exaltation', priceEx: 14 },
   'omen-greater-exaltation': { nameEn: 'Omen of Greater Exaltation', priceEx: 8 },
   'omen-whittling': { nameEn: 'Omen of Whittling', priceEx: 800 },
+  'essence-greater-body': { nameEn: 'Greater Essence of the Body', priceEx: 12 },
+  'essence-greater-haste': { nameEn: 'Greater Essence of Haste', priceEx: 12 },
+  'essence-greater-abrasion': { nameEn: 'Greater Essence of Abrasion', priceEx: 10 },
+  'essence-greater-sorcery': { nameEn: 'Greater Essence of Sorcery', priceEx: 10 },
+  'essence-greater-enhancement': { nameEn: 'Greater Essence of Enhancement', priceEx: 9 },
+  'essence-greater-electricity': { nameEn: 'Greater Essence of Electricity', priceEx: 8 },
+  'essence-greater-flames': { nameEn: 'Greater Essence of Flames', priceEx: 8 },
+  'essence-greater-ice': { nameEn: 'Greater Essence of Ice', priceEx: 8 },
+  'essence-greater-ruin': { nameEn: 'Greater Essence of Ruin', priceEx: 10 },
+  'essence-greater-battle': { nameEn: 'Greater Essence of Battle', priceEx: 14 },
+  'essence-perfect-battle': { nameEn: 'Perfect Essence of Battle', priceEx: 58 },
+  'essence-perfect-haste': { nameEn: 'Perfect Essence of Haste', priceEx: 10 },
+  'essence-perfect-abrasion': { nameEn: 'Perfect Essence of Abrasion', priceEx: 7 },
+  'essence-perfect-enhancement': { nameEn: 'Perfect Essence of Enhancement', priceEx: 7 },
+  'essence-perfect-sorcery': { nameEn: 'Perfect Essence of Sorcery', priceEx: 9 },
+  'essence-horror': { nameEn: 'Essence of Horror', priceEx: 74 },
+  'essence-breach': { nameEn: 'Essence of the Breach', priceEx: 52 },
 };
 
 /**
@@ -47,6 +64,17 @@ export function computeExpectedTries(hitChance: number): number {
 }
 
 /**
+ * Median attempts (50th percentile — P50) under a geometric distribution:
+ *   N_50 = 1                                      if p >= 0.5
+ *   N_50 = ceil(ln(0.50) / ln(1 - p))             if p < 0.5
+ */
+export function computeP50Tries(hitChance: number): number {
+  const p = Math.min(1, Math.max(0.001, hitChance));
+  if (p >= 0.5) return 1;
+  return Math.max(1, Math.ceil(Math.log(0.5) / Math.log(1 - p)));
+}
+
+/**
  * Unlucky-scenario attempts for 90% statistical confidence (P90):
  *   N_90 = 1                                      if p >= 0.9
  *   N_90 = ceil(ln(1 - 0.90) / ln(1 - p))         if p < 0.9
@@ -55,6 +83,172 @@ export function computeP90Tries(hitChance: number): number {
   const p = Math.min(1, Math.max(0.001, hitChance));
   if (p >= 0.9) return 1;
   return Math.max(1, Math.ceil(Math.log(1 - 0.9) / Math.log(1 - p)));
+}
+
+/**
+ * Effective bases purchased for N attempts when using the PoE 2 Reforging Bench (3-to-1).
+ * Failed bases (N - 1) recycle 1/3 back into fresh bases, reducing failed-base consumption by 1/3.
+ */
+export function computeNetBasesNeeded(tries: number, reforgeThreeToOne: boolean): number {
+  const n = Math.max(1, tries);
+  if (!reforgeThreeToOne) return n;
+  return 1 + (2 / 3) * (n - 1);
+}
+
+interface CostProbPoint {
+  cost: number;
+  prob: number;
+}
+
+function buildGeometricCostPmf(
+  hitChance: number,
+  unitCost: number,
+  fixedCost: number,
+  maxBins = 64
+): CostProbPoint[] {
+  const p = Math.min(1, Math.max(0.001, hitChance));
+  if (p >= 0.999 || unitCost <= 0) {
+    return [{ cost: fixedCost + unitCost, prob: 1 }];
+  }
+
+  // Exact probabilities up to 99.5% CDF (capped at 400 tries for speed)
+  const maxK = Math.min(400, Math.max(1, Math.ceil(Math.log(0.005) / Math.log(1 - p))));
+  const raw: CostProbPoint[] = [];
+  let surv = 1;
+  for (let k = 1; k <= maxK; k++) {
+    const prob = surv * p;
+    raw.push({ cost: fixedCost + k * unitCost, prob });
+    surv *= 1 - p;
+  }
+  if (surv > 1e-6) {
+    // Place remaining tail mass at expected conditional tail cost (maxK + 1/p)
+    raw.push({ cost: fixedCost + (maxK + 1 / p) * unitCost, prob: surv });
+  }
+
+  if (raw.length <= maxBins) return raw;
+
+  // Compress into maxBins probability-weighted cost buckets
+  const step = raw.length / maxBins;
+  const compressed: CostProbPoint[] = [];
+  for (let i = 0; i < maxBins; i++) {
+    const start = Math.floor(i * step);
+    const end = Math.min(raw.length, Math.floor((i + 1) * step));
+    let pSum = 0;
+    let cWeighted = 0;
+    for (let j = start; j < end; j++) {
+      pSum += raw[j].prob;
+      cWeighted += raw[j].cost * raw[j].prob;
+    }
+    if (pSum > 0) {
+      compressed.push({ cost: cWeighted / pSum, prob: pSum });
+    }
+  }
+  return compressed;
+}
+
+function convolveCostPmfs(a: CostProbPoint[], b: CostProbPoint[], maxBins = 80): CostProbPoint[] {
+  const combined: CostProbPoint[] = [];
+  for (const pa of a) {
+    for (const pb of b) {
+      const prob = pa.prob * pb.prob;
+      if (prob > 1e-9) {
+        combined.push({ cost: pa.cost + pb.cost, prob });
+      }
+    }
+  }
+  if (combined.length <= maxBins) return combined;
+
+  combined.sort((x, y) => x.cost - y.cost);
+  const minC = combined[0].cost;
+  const maxC = combined[combined.length - 1].cost;
+  const span = Math.max(1e-6, maxC - minC);
+  const buckets = Array.from({ length: maxBins }, () => ({ costSum: 0, prob: 0 }));
+
+  for (const pt of combined) {
+    const idx = Math.min(maxBins - 1, Math.floor(((pt.cost - minC) / span) * maxBins));
+    buckets[idx].prob += pt.prob;
+    buckets[idx].costSum += pt.cost * pt.prob;
+  }
+
+  const out: CostProbPoint[] = [];
+  for (const bk of buckets) {
+    if (bk.prob > 0) {
+      out.push({ cost: bk.costSum / bk.prob, prob: bk.prob });
+    }
+  }
+  return out;
+}
+
+/**
+ * Computes P(Total Craft Cost < Sell Price) as a percentage (0..100) for a single run,
+ * using deterministic discrete convolution over the geometric attempt distributions.
+ */
+export function computeProfitProbabilityPercent(params: {
+  stepMetrics: CraftStepMetrics[];
+  baseCostExalted: number;
+  baseConsumedOnStep1Fail: boolean;
+  usesReforgeRecycling: boolean;
+  sellPriceExalted: number | null;
+}): number | null {
+  const {
+    stepMetrics,
+    baseCostExalted,
+    baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
+    sellPriceExalted,
+  } = params;
+
+  if (sellPriceExalted === null || !Number.isFinite(sellPriceExalted) || sellPriceExalted <= 0) {
+    return null;
+  }
+
+  const firstStep = stepMetrics[0];
+  const secondStep = stepMetrics[1];
+  const resetsOnStep2Fail = Boolean(secondStep?.step.resetsToStep1OnFail);
+
+  // Build Step 1 single-cycle cost PMF
+  const s1UnitBase = baseConsumedOnStep1Fail
+    ? baseCostExalted * (usesReforgeRecycling ? 2 / 3 : 1)
+    : 0;
+  const s1FixedBase = baseConsumedOnStep1Fail
+    ? baseCostExalted * (usesReforgeRecycling ? 1 / 3 : 0)
+    : baseCostExalted;
+
+  let totalPmf: CostProbPoint[] = firstStep
+    ? buildGeometricCostPmf(
+        firstStep.hitChance,
+        firstStep.costPerTryExalted + s1UnitBase,
+        s1FixedBase
+      )
+    : [{ cost: baseCostExalted, prob: 1 }];
+
+  if (resetsOnStep2Fail && secondStep) {
+    // Each failed Step 2 attempt forces a fresh Step 1 cycle + Step 2 currency cost
+    const s1MeanCycle = totalPmf.reduce((acc, pt) => acc + pt.cost * pt.prob, 0);
+    const cycleUnit = s1MeanCycle + secondStep.costPerTryExalted;
+    // Exact Step 2 geometric retries of (Step 1 + Step 2)
+    totalPmf = buildGeometricCostPmf(secondStep.hitChance, cycleUnit, 0);
+    for (let i = 2; i < stepMetrics.length; i++) {
+      const sm = stepMetrics[i];
+      const stepPmf = buildGeometricCostPmf(sm.hitChance, sm.costPerTryExalted, 0);
+      totalPmf = convolveCostPmfs(totalPmf, stepPmf);
+    }
+  } else {
+    for (let i = 1; i < stepMetrics.length; i++) {
+      const sm = stepMetrics[i];
+      const stepPmf = buildGeometricCostPmf(sm.hitChance, sm.costPerTryExalted, 0);
+      totalPmf = convolveCostPmfs(totalPmf, stepPmf);
+    }
+  }
+
+  let winProb = 0;
+  for (const pt of totalPmf) {
+    if (pt.cost < sellPriceExalted) {
+      winProb += pt.prob;
+    }
+  }
+
+  return Number((Math.min(1, Math.max(0, winProb)) * 100).toFixed(1));
 }
 
 /**
@@ -317,6 +511,7 @@ export function calculateBlueprintProfit(params: {
   const stepMetrics: CraftStepMetrics[] = orderedSteps.map((step) => {
     const resolved = resolveDynamicStepProbability(blueprint, step, crafting);
     const expectedTries = computeExpectedTries(resolved.hitChance);
+    const p50Tries = computeP50Tries(resolved.hitChance);
     const p90Tries = computeP90Tries(resolved.hitChance);
     const currency = resolveCurrencyCost(step.currencyId, economy);
     const qty = Math.max(0, step.currencyQtyPerTry);
@@ -327,12 +522,14 @@ export function calculateBlueprintProfit(params: {
       hitChance: resolved.hitChance,
       probabilitySource: resolved.source,
       expectedTries,
+      p50Tries,
       p90Tries,
       currencyUnitCostExalted: currency.unitCostExalted,
       currencyNameEn: currency.nameEn,
       currencyIconUrl: currency.iconUrl,
       costPerTryExalted,
       evStepCostExalted: expectedTries * costPerTryExalted,
+      p50StepCostExalted: p50Tries * costPerTryExalted,
       p90StepCostExalted: p90Tries * costPerTryExalted,
       targetWeightUsed: resolved.targetWeightUsed,
       poolWeightUsed: resolved.poolWeightUsed,
@@ -343,26 +540,40 @@ export function calculateBlueprintProfit(params: {
 
   const firstStep = stepMetrics[0];
   const baseConsumedOnStep1Fail = Boolean(firstStep?.step.consumesBaseOnFail);
+  const usesReforgeRecycling = Boolean(
+    baseConsumedOnStep1Fail && firstStep?.step.reforgeThreeToOne
+  );
 
   // If Step 2 explicitly resets back to Step 1 on fail (without salvage resale), cascade Step 1's cost
   const secondStep = stepMetrics[1];
   const cascadeEvMult =
     secondStep?.step.resetsToStep1OnFail ? secondStep.expectedTries : 1;
+  const cascadeP50Mult =
+    secondStep?.step.resetsToStep1OnFail ? secondStep.p50Tries : 1;
   const cascadeP90Mult =
     secondStep?.step.resetsToStep1OnFail ? secondStep.p90Tries : 1;
 
   const evBaseComponent =
     (baseConsumedOnStep1Fail && firstStep
-      ? baseCostExalted * firstStep.expectedTries
+      ? baseCostExalted * computeNetBasesNeeded(firstStep.expectedTries, usesReforgeRecycling)
       : baseCostExalted) * cascadeEvMult;
+
+  const p50BaseComponent =
+    (baseConsumedOnStep1Fail && firstStep
+      ? baseCostExalted * computeNetBasesNeeded(firstStep.p50Tries, usesReforgeRecycling)
+      : baseCostExalted) * cascadeP50Mult;
 
   const p90BaseComponent =
     (baseConsumedOnStep1Fail && firstStep
-      ? baseCostExalted * firstStep.p90Tries
+      ? baseCostExalted * computeNetBasesNeeded(firstStep.p90Tries, usesReforgeRecycling)
       : baseCostExalted) * cascadeP90Mult;
 
   const evStepsTotal = stepMetrics.reduce(
     (sum, s, idx) => sum + s.evStepCostExalted * (idx === 0 ? cascadeEvMult : 1),
+    0
+  );
+  const p50StepsTotal = stepMetrics.reduce(
+    (sum, s, idx) => sum + s.p50StepCostExalted * (idx === 0 ? cascadeP50Mult : 1),
     0
   );
   const p90StepsTotal = stepMetrics.reduce(
@@ -371,6 +582,7 @@ export function calculateBlueprintProfit(params: {
   );
 
   const evCostExalted = Number((evBaseComponent + evStepsTotal).toFixed(2));
+  const p50CostExalted = Number((p50BaseComponent + p50StepsTotal).toFixed(2));
   const p90BudgetExalted = Number((p90BaseComponent + p90StepsTotal).toFixed(2));
 
   const hasManualOverride =
@@ -408,17 +620,28 @@ export function calculateBlueprintProfit(params: {
       ? Number(((netProfitExalted / evCostExalted) * 100).toFixed(1))
       : null;
 
+  const profitProbabilityPercent = computeProfitProbabilityPercent({
+    stepMetrics,
+    baseCostExalted,
+    baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
+    sellPriceExalted,
+  });
+
   return {
     blueprint,
     baseCostExalted,
     baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
     evCostExalted,
+    p50CostExalted,
     p90BudgetExalted,
     sellPriceExalted,
     isManualPriceOverride: hasManualOverride,
     priceSourceKind,
     netProfitExalted,
     roiPercent,
+    profitProbabilityPercent,
     stepMetrics,
     sampleSize: syncedPriceEntry?.sampleSize ?? null,
     priceUpdatedAt: syncedPriceEntry?.updatedAt ?? null,

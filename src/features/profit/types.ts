@@ -1,20 +1,33 @@
 export type RiskTier = 'entry' | 'intermediate' | 'high-end';
 
+export type EntryStrategy = 'white-base' | 'magic-essence' | 'omen-craft' | 'midgame';
+
+export type SalvageKind =
+  | 'reforge-3to1'
+  | 'salvage-bench'
+  | 'disenchant'
+  | 'liquidate-market'
+  | 'keep-as-is';
+
 export interface CraftStep {
   order: number;
   action: string; // e.g. "Transmute + Augment"
-  currencyId: string; // Compatible with economy/{league}.json (e.g. "curr-exalted-orb" or "exalted-orb")
+  currencyId: string; // Compatible with economy/{league}.json (e.g. "curr-exalted-orb" or "essence-greater-body")
   currencyQtyPerTry: number; // Quantity spent per attempt
-  consumesBaseOnFail?: boolean; // When true on Step 1, base cost multiplies by E[N_1] (EV) and N_90,1 (P90)
+  consumesBaseOnFail?: boolean; // When true on Step 1, base cost multiplies by attempts
+  reforgeThreeToOne?: boolean; // When true with consumesBaseOnFail, Reforging Bench 3-to-1 recovers 1/3 of failed bases
   resetsToStep1OnFail?: boolean; // When true on Step 2+, failing restarts from Step 1 (conservative cascade)
   targetModGroup?: string; // Reference to modGroup in crafting-mods.json for dynamic weight calculation
-  targetModLabelContains?: string; // Disambiguates multi-element groups (e.g. "Lightning Spell Skills")
+  targetModLabelContains?: string; // Disambiguates multi-element groups (supports "|" OR list)
   targetMaxTier?: number; // Counts only tiers <= targetMaxTier (e.g. 1 for T1 only, 2 for T1-T2)
   fallbackHitChance?: number; // Probability (0..1) if dynamic weight is unavailable
   instructionEn?: string; // Clear English instruction
   instructionPt: string; // Clear PT-BR instruction
   stopConditionEn?: string; // Stop / discard / sell-halfway rule (EN)
   stopConditionPt: string; // Stop / discard / sell-halfway rule (PT-BR)
+  salvageKind?: SalvageKind; // Best loss-mitigation action for rejected pieces
+  salvageNoteEn?: string; // Short salvage tip (EN)
+  salvageNotePt?: string; // Short salvage tip (PT-BR)
 }
 
 export interface ProfitBlueprint {
@@ -23,6 +36,10 @@ export interface ProfitBlueprint {
   titlePt: string;
   titleEn: string;
   tier: RiskTier;
+  entryStrategy?: EntryStrategy;
+  entryRarity?: 'normal' | 'magic' | 'rare';
+  metaBuilds?: string[]; // Popular Patch 1.0 meta builds demanding this item
+  metaSource?: string; // e.g. "Maxroll PoE 2 1.0 Meta"
   itemClassId?: string; // Matches crafting-mods.json itemClasses[].id (for Forge shortcut)
   baseId?: string; // Matches crafting-mods.json bases[].id
   baseItemEn: string; // e.g. "Attuned Wand"
@@ -63,12 +80,14 @@ export interface CraftStepMetrics {
   hitChance: number; // 0..1
   probabilitySource: 'dynamic_weight' | 'fallback';
   expectedTries: number; // E[N_i] = 1 / p_i
+  p50Tries: number; // Median tries N_{50,i}
   p90Tries: number; // N_{90,i}
   currencyUnitCostExalted: number;
   currencyNameEn: string;
   currencyIconUrl?: string;
   costPerTryExalted: number;
   evStepCostExalted: number;
+  p50StepCostExalted: number;
   p90StepCostExalted: number;
   targetWeightUsed?: number;
   poolWeightUsed?: number;
@@ -80,13 +99,16 @@ export interface ProfitBlueprintMetrics {
   blueprint: ProfitBlueprint;
   baseCostExalted: number;
   baseConsumedOnStep1Fail: boolean;
+  usesReforgeRecycling: boolean;
   evCostExalted: number;
+  p50CostExalted: number;
   p90BudgetExalted: number;
   sellPriceExalted: number | null;
   isManualPriceOverride: boolean;
   priceSourceKind: PriceSourceKind;
   netProfitExalted: number | null;
   roiPercent: number | null;
+  profitProbabilityPercent: number | null; // P(total cost < sellPrice) * 100 for a single run
   stepMetrics: CraftStepMetrics[];
   sampleSize: number | null;
   priceUpdatedAt: string | null;

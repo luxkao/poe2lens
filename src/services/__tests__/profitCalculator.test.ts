@@ -7,6 +7,8 @@ import type { CraftingDataset, LeagueEconomyData } from '../../types/poe2';
 import {
   calculateBlueprintProfit,
   computeExpectedTries,
+  computeNetBasesNeeded,
+  computeP50Tries,
   computeP90Tries,
 } from '../profit/profitCalculator';
 
@@ -384,5 +386,71 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
     expect(res.evCostExalted).toBe(230);
     // sampleSize === 0 => classified honestly as estimated_baseline
     expect(res.priceSourceKind).toBe('estimated_baseline');
+  });
+
+  it('computes P50 median, 3:1 Reforge base savings, and exact single-run profit probability', () => {
+    expect(computeP50Tries(0.5)).toBe(1);
+    // p = 0.25 => ceil(ln(0.5)/ln(0.75)) = ceil(2.409) = 3
+    expect(computeP50Tries(0.25)).toBe(3);
+
+    // 3:1 Reforge recovers 1/3 of failed bases: N=4 => 1 + (2/3)*3 = 3 bases (instead of 4)
+    expect(computeNetBasesNeeded(1, true)).toBe(1);
+    expect(computeNetBasesNeeded(4, true)).toBeCloseTo(3, 5);
+    expect(computeNetBasesNeeded(4, false)).toBe(4);
+
+    // Single-step exact probability check: p=0.25, cost/try=10 Ex, sell=35 Ex -> profitable on N<=3 tries
+    // P(N <= 3) = 1 - (0.75)^3 = 57.8125% => 57.8%
+    const bp: ProfitBlueprint = {
+      id: 'exact-prob-test',
+      patch: '1.0.0',
+      titleEn: 'Exact Prob',
+      titlePt: 'Prob Exata',
+      tier: 'entry',
+      baseItemEn: 'Heavy Belt',
+      baseItemPt: 'Cinto Pesado',
+      minIlvl: 80,
+      baseCostExaltedFallback: 10,
+      targetModsEn: ['Life'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Roll',
+          currencyId: 'curr-exalted-orb',
+          currencyQtyPerTry: 0,
+          consumesBaseOnFail: true,
+          reforgeThreeToOne: false,
+          fallbackHitChance: 0.25,
+          instructionPt: 'P1',
+          stopConditionPt: 'S1',
+        },
+      ],
+    };
+
+    const res = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 35,
+    });
+    expect(res.p50CostExalted).toBe(30); // 3 * 10 Ex
+    expect(res.evCostExalted).toBe(40); // 4 * 10 Ex
+    expect(res.p90BudgetExalted).toBe(90); // 9 * 10 Ex
+    expect(res.profitProbabilityPercent).toBeCloseTo(57.8, 1);
+
+    // With 3:1 Reforge enabled, EV drops from 40 Ex -> 30 Ex (1 + 2/3*3 = 3 bases)
+    const reforgeBp: ProfitBlueprint = {
+      ...bp,
+      steps: [{ ...bp.steps[0], reforgeThreeToOne: true }],
+    };
+    const reforgeRes = calculateBlueprintProfit({
+      blueprint: reforgeBp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 35,
+    });
+    expect(reforgeRes.usesReforgeRecycling).toBe(true);
+    expect(reforgeRes.evCostExalted).toBe(30);
+    expect(reforgeRes.profitProbabilityPercent!).toBeGreaterThan(res.profitProbabilityPercent!);
   });
 });

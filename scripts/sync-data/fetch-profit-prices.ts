@@ -19,6 +19,7 @@ import type {
   ProfitPriceEntry,
 } from '../../src/features/profit/types';
 import type { LeagueEconomyData, MetaData } from '../../src/types/poe2';
+import { BLUEPRINT_SEEDS } from './sync-meta-blueprints';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
 const BLUEPRINTS_PATH = path.join(DATA_DIR, 'profit-blueprints.json');
@@ -29,19 +30,11 @@ const USER_AGENT =
 
 const REQUEST_DELAY_MS = 4000;
 
-// Seed market baselines (in Exalted Orbs) used ONLY when no previous snapshot exists AND
-// live GGG Trade 2 blocks automated GitHub Actions IPs with 403/429.
-// Set via POE2_SEED_FALLBACK=1 for initial bootstrap; otherwise writes null on 403/429.
-const INITIAL_ESTIMATE_MULTIPLIERS: Record<string, number> = {
-  'boots-ms-life-res': 220,
-  'quiver-bow-proj-speed': 270,
-  'wand-plus-spell-skills': 1050,
-  'focus-es-spell-crit': 1020,
-  'ring-breach-attr-res': 960,
-  'amulet-spirit-plus-skills': 10500,
-  'bow-gemini-phys-endgame': 6600,
-  'quarterstaff-monk-phys-crit': 8400,
-};
+// Seed market baselines (in Exalted Orbs) sourced from BLUEPRINT_SEEDS, used ONLY when no live
+// Trade 2 snapshot exists AND automated GitHub Actions IPs are blocked with 403/429.
+const INITIAL_ESTIMATE_MULTIPLIERS: Record<string, number> = Object.fromEntries(
+  BLUEPRINT_SEEDS.map((s) => [s.id, s.estimatedBaselineSellEx])
+);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

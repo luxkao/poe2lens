@@ -1,62 +1,251 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2026-12-19T15:50:39.983Z",
+  "updatedAt": "2026-12-19T16:35:09.985Z",
   "prices": {
-    "boots-ms-life-res": {
-      "blueprintId": "boots-ms-life-res",
-      "sellPriceExalted": 220,
+    "boots-ev-ms-life-reforge": {
+      "blueprintId": "boots-ev-ms-life-reforge",
+      "sellPriceExalted": 165,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "boots-es-ms-def-reforge": {
+      "blueprintId": "boots-es-ms-def-reforge",
+      "sellPriceExalted": 210,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
-      "sellPriceExalted": 270,
+      "sellPriceExalted": 195,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "gloves-melee-as-life": {
+      "blueprintId": "gloves-melee-as-life",
+      "sellPriceExalted": 140,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "helmet-minion-es-mid": {
+      "blueprintId": "helmet-minion-es-mid",
+      "sellPriceExalted": 175,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "shield-armour-pdr-titan": {
+      "blueprintId": "shield-armour-pdr-titan",
+      "sellPriceExalted": 72,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "belt-life-chaos-res-mid": {
+      "blueprintId": "belt-life-chaos-res-mid",
+      "sellPriceExalted": 64,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "ring-amethyst-chaos-res": {
+      "blueprintId": "ring-amethyst-chaos-res",
+      "sellPriceExalted": 145,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "boots-magic-35ms-essence-life": {
+      "blueprintId": "boots-magic-35ms-essence-life",
+      "sellPriceExalted": 195,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "boots-magic-35ms-essence-es": {
+      "blueprintId": "boots-magic-35ms-essence-es",
+      "sellPriceExalted": 230,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "wand-magic-plus4-essence": {
+      "blueprintId": "wand-magic-plus4-essence",
+      "sellPriceExalted": 520,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "focus-magic-es-essence": {
+      "blueprintId": "focus-magic-es-essence",
+      "sellPriceExalted": 210,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "bow-magic-phys-essence": {
+      "blueprintId": "bow-magic-phys-essence",
+      "sellPriceExalted": 560,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "crossbow-magic-phys-essence": {
+      "blueprintId": "crossbow-magic-phys-essence",
+      "sellPriceExalted": 380,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "spear-magic-phys-essence": {
+      "blueprintId": "spear-magic-phys-essence",
+      "sellPriceExalted": 360,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "sceptre-magic-minion-essence": {
+      "blueprintId": "sceptre-magic-minion-essence",
+      "sellPriceExalted": 490,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "body-es-magic-essence": {
+      "blueprintId": "body-es-magic-essence",
+      "sellPriceExalted": 240,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "body-ev-es-magic-essence": {
+      "blueprintId": "body-ev-es-magic-essence",
+      "sellPriceExalted": 195,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "mace-2h-magic-phys-essence": {
+      "blueprintId": "mace-2h-magic-phys-essence",
+      "sellPriceExalted": 255,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "gloves-ev-es-magic-as": {
+      "blueprintId": "gloves-ev-es-magic-as",
+      "sellPriceExalted": 145,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "wand-plus-spell-skills": {
       "blueprintId": "wand-plus-spell-skills",
-      "sellPriceExalted": 1050,
+      "sellPriceExalted": 1150,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "focus-es-spell-crit": {
       "blueprintId": "focus-es-spell-crit",
-      "sellPriceExalted": 1020,
+      "sellPriceExalted": 760,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "ring-breach-attr-res": {
       "blueprintId": "ring-breach-attr-res",
-      "sellPriceExalted": 960,
+      "sellPriceExalted": 780,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
-    "amulet-spirit-plus-skills": {
-      "blueprintId": "amulet-spirit-plus-skills",
-      "sellPriceExalted": 10500,
+    "sceptre-minion-spirit-endgame": {
+      "blueprintId": "sceptre-minion-spirit-endgame",
+      "sellPriceExalted": 4200,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "staff-plus5-spell-endgame": {
+      "blueprintId": "staff-plus5-spell-endgame",
+      "sellPriceExalted": 890,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "bow-gemini-phys-endgame": {
       "blueprintId": "bow-gemini-phys-endgame",
-      "sellPriceExalted": 6600,
+      "sellPriceExalted": 5600,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     },
     "quarterstaff-monk-phys-crit": {
       "blueprintId": "quarterstaff-monk-phys-crit",
-      "sellPriceExalted": 8400,
+      "sellPriceExalted": 6400,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T15:50:39.983Z",
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "amulet-spirit-plus-skills": {
+      "blueprintId": "amulet-spirit-plus-skills",
+      "sellPriceExalted": 7900,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "amulet-magic-plus3-essence": {
+      "blueprintId": "amulet-magic-plus3-essence",
+      "sellPriceExalted": 590,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "helmet-ev-es-magic-essence": {
+      "blueprintId": "helmet-ev-es-magic-essence",
+      "sellPriceExalted": 155,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "crossbow-siege-endgame-omen": {
+      "blueprintId": "crossbow-siege-endgame-omen",
+      "sellPriceExalted": 4900,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "spear-amazon-endgame-omen": {
+      "blueprintId": "spear-amazon-endgame-omen",
+      "sellPriceExalted": 5200,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "jewel-sapphire-es-caster": {
+      "blueprintId": "jewel-sapphire-es-caster",
+      "sellPriceExalted": 46,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "jewel-emerald-bow-crit-speed": {
+      "blueprintId": "jewel-emerald-bow-crit-speed",
+      "sellPriceExalted": 48,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
+      "source": "Estimated meta baseline (editable)"
+    },
+    "jewel-ruby-melee-armour-life": {
+      "blueprintId": "jewel-ruby-melee-armour-life",
+      "sellPriceExalted": 34,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-19T16:35:09.985Z",
       "source": "Estimated meta baseline (editable)"
     }
   }
