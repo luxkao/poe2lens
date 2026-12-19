@@ -439,6 +439,8 @@ describe('Official PoE 2 Trade URL Builder', () => {
     const payload = JSON.parse(decoded);
     expect(payload.query.type).toBe('Attuned Wand');
     expect(payload.query.filters.type_filters.filters.rarity.option).toBe('rare');
-    expect(payload.query.filters.misc_filters.filters.ilvl.min).toBe(80);
+    expect(payload.query.filters.type_filters.filters.ilvl.min).toBe(80);
+    expect(payload.query.filters.misc_filters.filters.corrupted.option).toBe('false');
+    expect(payload.query.filters.misc_filters.filters.mirrored.option).toBe('false');
   });
 });

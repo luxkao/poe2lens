@@ -9,14 +9,22 @@ export type SalvageKind =
   | 'liquidate-market'
   | 'keep-as-is';
 
+export interface StepCurrencyInput {
+  currencyId: string;
+  qtyPerTry: number;
+}
+
 export interface CraftStep {
   order: number;
   action: string; // e.g. "Transmute + Augment"
-  currencyId: string; // Compatible with economy/{league}.json (e.g. "curr-exalted-orb" or "essence-greater-body")
-  currencyQtyPerTry: number; // Quantity spent per attempt
+  currencyId: string; // Primary currency compatible with economy/{league}.json (e.g. "curr-exalted-orb" or "essence-greater-body")
+  currencyQtyPerTry: number; // Quantity of primary currency spent per attempt
+  extraCurrencies?: StepCurrencyInput[]; // Paired currencies consumed in the same attempt (e.g. Chaos Orb with Omen of Whittling, Exalted Orb with Exaltation Omen, Regal with Exalted)
+  rollsPerTry?: number; // Independent affix rolls per attempt when targetModGroup is set (e.g. 2-3 slams -> 1 - (1 - p)^q)
   consumesBaseOnFail?: boolean; // When true on Step 1, base cost multiplies by attempts
   reforgeThreeToOne?: boolean; // When true with consumesBaseOnFail, Reforging Bench 3-to-1 recovers 1/3 of failed bases
   resetsToStep1OnFail?: boolean; // When true on Step 2+, failing restarts from Step 1 (conservative cascade)
+  salvageRecoveryRate?: number; // Fraction (0..0.75) of prior invested cycle cost recovered by reselling rejected crafts when resetsToStep1OnFail is true
   targetModGroup?: string; // Reference to modGroup in crafting-mods.json for dynamic weight calculation
   targetModLabelContains?: string; // Disambiguates multi-element groups (supports "|" OR list)
   targetMaxTier?: number; // Counts only tiers <= targetMaxTier (e.g. 1 for T1 only, 2 for T1-T2)
@@ -99,6 +107,14 @@ export type PriceSourceKind =
   | 'estimated_baseline'
   | 'unset';
 
+export interface StepCurrencyMetric {
+  currencyId: string;
+  nameEn: string;
+  qtyPerTry: number;
+  unitCostExalted: number;
+  iconUrl?: string;
+}
+
 export interface CraftStepMetrics {
   step: CraftStep;
   hitChance: number; // 0..1
@@ -109,6 +125,7 @@ export interface CraftStepMetrics {
   currencyUnitCostExalted: number;
   currencyNameEn: string;
   currencyIconUrl?: string;
+  currencyBreakdown: StepCurrencyMetric[];
   costPerTryExalted: number;
   evStepCostExalted: number;
   p50StepCostExalted: number;
@@ -132,6 +149,10 @@ export interface MarketValidationSnapshot {
   medianExalted: number | null;
   conservativeSellExalted: number | null;
   listingCount: number;
+  uniqueSellerCount?: number;
+  medianListingAgeHours?: number | null;
+  statusUsed?: 'securable' | 'available' | 'online';
+  fxSource?: 'poe2scout_live' | 'fallback';
   liquidity: LiquidityTier;
   tradeSearchUrl?: string;
   checkedAt: string;
@@ -148,6 +169,7 @@ export interface ProfitBlueprintMetrics {
   cascadeMultiplierEv: number;
   evBaseComponentExalted: number;
   evStepsComponentExalted: number;
+  evSalvageCreditExalted: number;
   evCostExalted: number;
   p50CostExalted: number;
   p90BudgetExalted: number;

@@ -1697,7 +1697,18 @@ function mapRePoECraftingTags(implicitTags: string[], text: string): string[] {
   return Array.from(tags);
 }
 
-function estimateTierWeight(tierIndexFromBest: number, totalTiers: number, groupName: string, text: string): number {
+function extractLeadNumber(stat: string): number {
+  const m = stat.match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : 0;
+}
+
+function estimateTierWeight(
+  tierIndexFromBest: number,
+  totalTiers: number,
+  minIlvl: number,
+  groupName: string,
+  text: string
+): number {
   const lower = `${groupName} ${text}`.toLowerCase();
   const isRareMod =
     lower.includes('level of all') ||
@@ -1706,7 +1717,12 @@ function estimateTierWeight(tierIndexFromBest: number, totalTiers: number, group
     lower.includes('additional arrow') ||
     lower.includes('rarity');
   const base = isRareMod ? 450 : 1000;
-  if (totalTiers <= 1) return base;
+  // When a split spawnTag bucket holds a single high-ilvl T1 tier (e.g. Wand-only T1 Cast Speed ilvl 80),
+  // do NOT inflate it to 1.0x (1000) while T2 gets 0.35x (350)! Calibrate single-tier buckets by minIlvl.
+  if (totalTiers <= 1) {
+    const singleFactor = minIlvl >= 72 ? 0.35 : minIlvl >= 55 ? 0.65 : 1.0;
+    return Math.round(base * singleFactor);
+  }
   // Higher tiers (T1) are scarcer than mid/low tiers
   const tierFactor = tierIndexFromBest === 0 ? 0.35 : tierIndexFromBest === 1 ? 0.65 : 1.0;
   return Math.round(base * tierFactor);
@@ -1880,8 +1896,13 @@ function buildCraftingFromRePoE(
     // Skip unused/unreleased/sentinel-only mods that don't spawn on any released PoE 2 item class
     if (applicableClasses.length === 0) continue;
 
-    // Sort highest ilvl first (Tier 1 = highest ilvl) and deduplicate identical stat+ilvl
-    bucket.rawTiers.sort((a, b) => b.minIlvl - a.minIlvl || b.statEn.localeCompare(a.statEn));
+    // Sort highest ilvl first (Tier 1 = highest ilvl), breaking ties numerically (not lexicographically!)
+    bucket.rawTiers.sort(
+      (a, b) =>
+        b.minIlvl - a.minIlvl ||
+        extractLeadNumber(b.statEn) - extractLeadNumber(a.statEn) ||
+        b.statEn.localeCompare(a.statEn)
+    );
     const uniqueTiers: Array<{ nameEn: string; minIlvl: number; statEn: string }> = [];
     const seenTierKeys = new Set<string>();
     for (const rt of bucket.rawTiers) {
@@ -1915,7 +1936,7 @@ function buildCraftingFromRePoE(
         nameEn: t.nameEn,
         namePt: t.nameEn,
         minIlvl: t.minIlvl,
-        weight: estimateTierWeight(idx, uniqueTiers.length, bucket.modGroup, t.statEn),
+        weight: estimateTierWeight(idx, uniqueTiers.length, t.minIlvl, bucket.modGroup, t.statEn),
         statEn: t.statEn,
         statPt: t.statEn,
       })),

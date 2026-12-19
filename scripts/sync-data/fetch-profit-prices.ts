@@ -19,6 +19,8 @@ import type {
   ProfitPriceEntry,
 } from '../../src/features/profit/types';
 import type { LeagueEconomyData, MetaData } from '../../src/types/poe2';
+import { normalizePoE2TradeLeagueName } from '../../src/services/crafting/essenceRules';
+import { buildPoE2Trade2QueryPayload } from '../../src/services/trade/tradeUrl';
 import { BLUEPRINT_SEEDS } from './sync-meta-blueprints';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
@@ -77,28 +79,19 @@ async function fetchBlueprintMedianPrice(
   divineInExalted: number,
   chaosInExalted: number
 ): Promise<{ sellPriceExalted: number | null; sampleSize: number; blocked: boolean }> {
+  const tradeLeague = normalizePoE2TradeLeagueName(leagueName);
   const searchUrl = `https://www.pathofexile.com/api/trade2/search/poe2/${encodeURIComponent(
-    leagueName
+    tradeLeague
   )}`;
-  const body = {
-    query: {
-      status: { option: 'online' },
-      type: blueprint.baseItemEn,
-      filters: {
-        type_filters: {
-          filters: {
-            rarity: { option: 'rare' },
-          },
-        },
-        misc_filters: {
-          filters: {
-            ilvl: { min: blueprint.minIlvl },
-          },
-        },
-      },
-    },
-    sort: { price: 'asc' },
-  };
+  const body = buildPoE2Trade2QueryPayload({
+    baseTypeEn: blueprint.baseItemEn,
+    rarity: 'rare',
+    minIlvl: blueprint.rareTradeFilter?.minIlvl ?? blueprint.minIlvl,
+    filterSpec: blueprint.rareTradeFilter,
+    statusOption: 'available',
+    collapseByAccount: true,
+    excludeCorruptedAndMirrored: true,
+  });
 
   try {
     const searchRes = await fetch(searchUrl, {
@@ -114,7 +107,7 @@ async function fetchBlueprintMedianPrice(
 
     if (searchRes.status === 403 || searchRes.status === 429) {
       console.warn(
-        `[sync-profit-prices] ${leagueName} / ${blueprint.id}: HTTP ${searchRes.status} (Cloudflare/Rate Limit)`
+        `[sync-profit-prices] ${tradeLeague} / ${blueprint.id}: HTTP ${searchRes.status} (Cloudflare/Rate Limit)`
       );
       return { sellPriceExalted: null, sampleSize: 0, blocked: true };
     }
@@ -150,11 +143,22 @@ async function fetchBlueprintMedianPrice(
     }
 
     const fetchJson = (await fetchRes.json()) as {
-      result?: Array<{ listing?: { price?: { amount?: number; currency?: string } } }>;
+      result?: Array<{
+        listing?: {
+          account?: { name?: string };
+          price?: { amount?: number; currency?: string };
+        };
+      }>;
     };
 
     const pricesEx: number[] = [];
+    const seenAccounts = new Set<string>();
     for (const item of fetchJson.result ?? []) {
+      const acct = item.listing?.account?.name?.toLowerCase();
+      if (acct) {
+        if (seenAccounts.has(acct)) continue;
+        seenAccounts.add(acct);
+      }
       const p = item.listing?.price;
       if (!p || typeof p.amount !== 'number' || !p.currency) continue;
       const ex = convertListingPriceToExalted(

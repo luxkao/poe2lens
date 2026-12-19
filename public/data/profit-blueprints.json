@@ -46,7 +46,7 @@
       "+110+ to maximum Life (Prefix)",
       "Dual Elemental / Chaos Resistance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Drakeskin%20Boots%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2250533757%22%2C%22value%22%3A%7B%22min%22%3A30%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A90%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A55%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -64,7 +64,13 @@
         "stopConditionPt": "Pare de rolar ao bater 30-35% Movement Speed; não invista em botas abaixo de 30% MS.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforging Bench 3-to-1 on failed magic boots recovers 33% of bases.",
-        "salvageNotePt": "Bancada de Reforja 3-para-1 nas mágicas falhas recupera 33% das bases."
+        "salvageNotePt": "Bancada de Reforja 3-para-1 nas mágicas falhas recupera 33% das bases.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -78,7 +84,15 @@
         "stopConditionPt": "Pare se encher 2 sufixos mortos; liquide botas 30% MS medianas barato para recuperar caixa.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell bricked 30% MS rares cheap (15-30 Ex) or Disenchant for Regal Shards.",
-        "salvageNotePt": "Venda raras 30% MS fracas barato (15-30 Ex) ou Desencante por Regal Shards."
+        "salvageNotePt": "Venda raras 30% MS fracas barato (15-30 Ex) ou Desencante por Regal Shards.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       }
     ]
   },
@@ -126,7 +140,7 @@
       "High % / Flat Energy Shield (Prefix)",
       "Elemental / Chaos Resistance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Sekhema%20Sandals%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A120%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2250533757%22%2C%22value%22%3A%7B%22min%22%3A30%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A55%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -144,7 +158,13 @@
         "stopConditionPt": "Guarde apenas 30-35% MS (ou T1 ES com prefixo aberto).",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic sandals to cut net base cost by 33%.",
-        "salvageNotePt": "Reforja 3-para-1 nas sandálias mágicas falhas corta 33% do custo de bases."
+        "salvageNotePt": "Reforja 3-para-1 nas sandálias mágicas falhas corta 33% do custo de bases.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -158,7 +178,15 @@
         "stopConditionPt": "Pare quando sufixos encherem; botas ES 30% MS vendem rápido mesmo com 1 boa resistência.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Liquidate mid-tier 30% MS ES boots cheaply; Disenchant bricks with 0 ES.",
-        "salvageNotePt": "Liquide botas ES 30% MS medianas barato; Desencante bricks sem ES."
+        "salvageNotePt": "Liquide botas ES 30% MS medianas barato; Desencante bricks sem ES.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       }
     ]
   },
@@ -205,7 +233,7 @@
       "Added Flat Physical / Elemental Damage to Attacks (Prefix)",
       "Attack Speed & +1 to Level of all Projectile Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Visceral%20Quiver%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_3759663284%22%2C%22value%22%3A%7B%22min%22%3A25%7D%7D%2C%7B%22id%22%3A%22explicit.stat_681332047%22%2C%22value%22%3A%7B%22min%22%3A10%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -223,23 +251,36 @@
         "stopConditionPt": "Recicle bases sem Velocidade de Projétil T1-T3 ou dano flat alto.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed Visceral Quivers (preserves ilvl 82+ base).",
-        "salvageNotePt": "Reforja 3-para-1 nas Aljavas Viscerais falhas (mantém base ilvl 82+)."
+        "salvageNotePt": "Reforja 3-para-1 nas Aljavas Viscerais falhas (mantém base ilvl 82+).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
         "action": "Regal + Exalted Finish",
         "currencyId": "curr-exalted-orb",
         "currencyQtyPerTry": 3,
-        "targetModGroup": "IncreasedAttackSpeed",
-        "targetMaxTier": 2,
-        "fallbackHitChance": 0.35,
-        "instructionEn": "Regal and slam Exalted Orbs targeting Attack Speed, Crit Chance/Bonus, and +1 Projectile Skills (suffix).",
-        "instructionPt": "Aplique Regal e Exalted buscando Attack Speed, Crítico e +1 Habilidades de Projétil (sufixo).",
+        "rollsPerTry": 3,
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.35,
+        "fallbackHitChance": 0.42,
+        "instructionEn": "Regal and slam 2-3 Exalted Orbs targeting Attack Speed, Crit Chance/Bonus, and +1 Projectile Skills (suffix).",
+        "instructionPt": "Aplique Regal e 2-3 Exalted buscando Attack Speed, Crítico e +1 Habilidades de Projétil (sufixo).",
         "stopConditionEn": "Stop slamming once 4+ synergistic bow mods land; compare against +1 Proj quivers on Trade.",
         "stopConditionPt": "Pare ao fechar 4+ mods sinérgicos de arco; compare no Trade com aljavas +1 Proj.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell 3-mod Deadeye quivers for quick turnover; Disenchant bricks.",
-        "salvageNotePt": "Venda aljavas 3-mod para giro rápido; Desencante bricks."
+        "salvageNotePt": "Venda aljavas 3-mod para giro rápido; Desencante bricks.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -306,7 +347,7 @@
       "Guaranteed High Maximum Life (Greater Essence of the Body)",
       "Attack Speed & Elemental / Chaos Resistance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Massive%20Mitts%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A75%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A2%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A80%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -336,7 +377,14 @@
         "stopConditionPt": "Pare em 4 mods úteis; +2 Melee + Vida + 1 Res vende rápido na liga.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even weak-slam +2 Melee + Life gloves resell cleanly to budget melee builds.",
-        "salvageNotePt": "Mesmo com slam mediano, luvas +2 Melee + Vida revendem fácil para melee iniciantes."
+        "salvageNotePt": "Mesmo com slam mediano, luvas +2 Melee + Vida revendem fácil para melee iniciantes.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -400,7 +448,7 @@
       "Guaranteed Energy Shield Prefix (Greater Essence of Enhancement)",
       "Elemental / Chaos Resistance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Ancestral%20Tiara%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A78%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A180%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2162097452%22%2C%22value%22%3A%7B%22min%22%3A2%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A45%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -430,7 +478,14 @@
         "stopConditionPt": "Pare assim que passar de 220+ ES junto com +2 Lacaios; coloque 20% Qualidade antes de anunciar.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even mediocre +2 Minion ES helms liquidate fast for starter summoner budgets.",
-        "salvageNotePt": "Mesmo elmos +2 Lacaios medianos vendem rápido para summoners iniciantes."
+        "salvageNotePt": "Mesmo elmos +2 Lacaios medianos vendem rápido para summoners iniciantes.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -478,7 +533,7 @@
       "Additional Physical Damage Reduction (Suffix T1-T2)",
       "Maximum Life & Resistances"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Tawhoan%20Tower%20Shield%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A78%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22ar%22%3A%7B%22min%22%3A800%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A90%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -496,7 +551,13 @@
         "stopConditionPt": "Recicle bases sem % Armadura T1-T3 ou Armadura Flat T1.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic shields; Salvage Bench any base with sockets/quality.",
-        "salvageNotePt": "Reforja 3-para-1 nos escudos falhos; Bancada de Sucata se tiver engastes/qualidade."
+        "salvageNotePt": "Reforja 3-para-1 nos escudos falhos; Bancada de Sucata se tiver engastes/qualidade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -510,7 +571,14 @@
         "stopConditionPt": "Pare quando fechar prefixos ou passar de 900+ de Armadura total.",
         "salvageKind": "disenchant",
         "salvageNoteEn": "Disenchant bricked shields for Regal Shards; Salvage Bench if quality > 0%.",
-        "salvageNotePt": "Desencante escudos brickados por Regal Shards; Sucata se tiver qualidade."
+        "salvageNotePt": "Desencante escudos brickados por Regal Shards; Sucata se tiver qualidade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true
       }
     ]
   },
@@ -557,7 +625,7 @@
       "Chaos Resistance (Suffix T1-T2)",
       "Dual Elemental Resistance & Armour"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Heavy%20Belt%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A81%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A110%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A65%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -575,7 +643,13 @@
         "stopConditionPt": "Recicle cintos abaixo de T3 Vida sem Resistência ao Caos.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic belts on the Reforging Bench.",
-        "salvageNotePt": "Reforja 3-para-1 nos cintos mágicos falhos na Bancada de Reforja."
+        "salvageNotePt": "Reforja 3-para-1 nos cintos mágicos falhos na Bancada de Reforja.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -589,7 +663,14 @@
         "stopConditionPt": "Pare ao atingir 70%+ de resistências totais junto com Vida alta.",
         "salvageKind": "disenchant",
         "salvageNoteEn": "Disenchant weak rares for Regal Shards or vendor for Gold (Currency Exchange fees).",
-        "salvageNotePt": "Desencante raros fracos por Regal Shards ou venda por Ouro para taxas do Mercado."
+        "salvageNotePt": "Desencante raros fracos por Regal Shards ou venda por Ouro para taxas do Mercado.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true
       }
     ]
   },
@@ -640,7 +721,7 @@
       "Chaos Resistance + Elemental Resistances (Suffix)",
       "Attributes / Cast or Attack Damage"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Amethyst%20Ring%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A81%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2923486259%22%2C%22value%22%3A%7B%22min%22%3A18%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A80%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_elemental_resistance%22%2C%22value%22%3A%7B%22min%22%3A45%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -658,7 +739,13 @@
         "stopConditionPt": "Recicle anéis que não baterem Res Caos T1-T3 ou T1 Todos Atributos.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Amethyst Rings (keeps ilvl 81+ base).",
-        "salvageNotePt": "Reforja 3-para-1 nos Anéis de Ametista falhos (mantém ilvl 81+)."
+        "salvageNotePt": "Reforja 3-para-1 nos Anéis de Ametista falhos (mantém ilvl 81+).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -672,7 +759,15 @@
         "stopConditionPt": "Anuncie ao passar de 35%+ Res Caos total com Vida/Res; vende rápido para qualquer build.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell 3-mod Chaos Res rings cheaply to break even; Disenchant total bricks.",
-        "salvageNotePt": "Venda anéis 3-mod com Res Caos barato para empatar; Desencante bricks totais."
+        "salvageNotePt": "Venda anéis 3-mod com Res Caos barato para empatar; Desencante bricks totais.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       }
     ]
   },
@@ -739,7 +834,7 @@
       "Guaranteed High Maximum Life (Greater Essence of the Body)",
       "Dual Elemental / Chaos Resistance (Exalted Suffixes)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Drakeskin%20Boots%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2250533757%22%2C%22value%22%3A%7B%22min%22%3A35%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A90%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A55%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -769,7 +864,14 @@
         "stopConditionPt": "Se os sufixos vierem baixos, NÃO gaste Chaos/Annul — venda a bota 35% MS + Vida para recuperar o custo.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even weak-suffix 35% MS + Life boots resell cleanly on Trade (~40-60 Ex).",
-        "salvageNotePt": "Mesmo com sufixos fracos, botas 35% MS + Vida revendem fácil no Trade (~40-60 Ex)."
+        "salvageNotePt": "Mesmo com sufixos fracos, botas 35% MS + Vida revendem fácil no Trade (~40-60 Ex).",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -833,7 +935,7 @@
       "Guaranteed High Energy Shield (Greater Essence of Enhancement)",
       "Elemental / Chaos Resistance (Suffixes)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Sekhema%20Sandals%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A120%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2250533757%22%2C%22value%22%3A%7B%22min%22%3A35%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A55%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -863,7 +965,14 @@
         "stopConditionPt": "Pare se vierem 2 sufixos mortos; venda as sandálias 35% MS + ES para recuperar o investimento.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "35% MS Sekhema Sandals hold strong floor resale value even on mediocre slams.",
-        "salvageNotePt": "Sandálias Sekhema 35% MS mantêm bom piso de revenda mesmo em slams medianos."
+        "salvageNotePt": "Sandálias Sekhema 35% MS mantêm bom piso de revenda mesmo em slams medianos.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -970,7 +1079,7 @@
       "Guaranteed Caster Mod (Greater Essence of Sorcery)",
       "Increased Cast Speed / Spell Crit (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Attuned%20Wand%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A80%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_1545858329%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_591105508%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_2254480358%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_4226189338%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%2C%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A15%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1000,7 +1109,18 @@
         "stopConditionPt": "Anuncie qualquer Varinha +4 com 1+ sufixo útil; nunca jogue fora uma Varinha +4.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even bricked +4 Wands recover 50-75% of base cost on Trade.",
-        "salvageNotePt": "Mesmo Varinhas +4 com slam fraco recuperam 50-75% do custo no Trade."
+        "salvageNotePt": "Mesmo Varinhas +4 com slam fraco recuperam 50-75% do custo no Trade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "omen-greater-exaltation",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1021,7 +1141,7 @@
           "type": "and",
           "filters": [
             {
-              "id": "explicit.stat_3489782002",
+              "id": "explicit.stat_4052037485",
               "min": 70
             }
           ]
@@ -1069,7 +1189,7 @@
       "Guaranteed % Increased Energy Shield Prefix (Greater Essence of Enhancement)",
       "Increased Cast Speed / Spell Crit / +1 Spell Skills"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Tasalian%20Focus%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A270%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A15%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A35%7D%7D%2C%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A1%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1099,7 +1219,14 @@
         "stopConditionPt": "Pare ao fechar 300+ ES com 1-2 sufixos de caster ou resistência.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell mid-roll 260+ ES focuses cheaply to recycle capital.",
-        "salvageNotePt": "Revenda focos medianos de 260+ ES barato para girar o capital."
+        "salvageNotePt": "Revenda focos medianos de 260+ ES barato para girar o capital.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1136,7 +1263,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -1164,7 +1291,7 @@
       "Guaranteed Flat Physical Damage (Greater Essence of Abrasion)",
       "Attack Speed / Crit Chance / +4 Projectile Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Gemini%20Bow%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A310%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1194,7 +1321,18 @@
         "stopConditionPt": "Coloque 20% Qualidade e Runas de Ferro antes de anunciar para maximizar o pDPS exibido no Trade.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even weak-suffix high-pDPS Gemini Bows resell readily to mid-game Deadeyes.",
-        "salvageNotePt": "Mesmo com sufixos fracos, Arcos Gêmeos de pDPS alto revendem fácil para Deadeyes."
+        "salvageNotePt": "Mesmo com sufixos fracos, Arcos Gêmeos de pDPS alto revendem fácil para Deadeyes.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "omen-greater-exaltation",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1231,7 +1369,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -1259,7 +1397,7 @@
       "Guaranteed Flat Physical Damage (Greater Essence of Abrasion)",
       "+4/+5 Projectile Skills or Attack Speed / Crit (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Siege%20Crossbow%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A81%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A310%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1289,7 +1427,14 @@
         "stopConditionPt": "Pare em 5+ afixos; aplique 20% Qualidade e Runas de Ferro antes de precificar.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Liquidate mid-tier high-pDPS crossbows to Witchhunter/Tactician players.",
-        "salvageNotePt": "Liquide bestas medianas de pDPS alto para jogadores de Witchhunter/Tactician."
+        "salvageNotePt": "Liquide bestas medianas de pDPS alto para jogadores de Witchhunter/Tactician.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1326,7 +1471,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -1354,7 +1499,7 @@
       "Guaranteed Flat Physical Damage (Greater Essence of Abrasion)",
       "Attack Speed / Crit Chance / +4 Projectile or Melee Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Grand%20Spear%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A81%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A240%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1384,15 +1529,22 @@
         "stopConditionPt": "Pare ao preencher sufixos; Amazons de Lightning Spear pagam muito bem por lanças com Crítico + AS.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Liquidate mediocre-suffix high-pDPS spears cheaply on Trade.",
-        "salvageNotePt": "Liquide lanças de pDPS alto com sufixos fracos no Trade."
+        "salvageNotePt": "Liquide lanças de pDPS alto com sufixos fracos no Trade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
   {
     "id": "sceptre-magic-minion-essence",
     "patch": "1.0.0",
-    "titleEn": "Magic +4 Minion Sceptre + Greater Essence",
-    "titlePt": "Cetro Mágico +4 Lacaios + Essência Maior",
+    "titleEn": "Magic +4 Minion Sceptre + Greater Essence of Command",
+    "titlePt": "Cetro Mágico +4 Lacaios + Essência Maior do Comando",
     "tier": "intermediate",
     "entryStrategy": "magic-essence",
     "entryRarity": "magic",
@@ -1421,6 +1573,10 @@
             {
               "id": "explicit.stat_2162097452",
               "min": 4
+            },
+            {
+              "id": "explicit.stat_1798257884",
+              "min": 65
             }
           ]
         }
@@ -1440,40 +1596,47 @@
     "baseCostExaltedFallback": 110,
     "targetModsEn": [
       "+4 to Level of all Minion Skills (Prefix T1, Bought on Magic Base)",
-      "% Increased Spirit & Allies Deal Increased Damage (Prefix)",
-      "Allies Attack/Cast Speed or Minion Life (Suffix)"
+      "Guaranteed Allies in Presence Deal (75–89)% Increased Damage (Greater Essence of Command)",
+      "% Increased Spirit (Prefix) & Allies Attack/Cast Speed (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Rattling%20Sceptre%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A78%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2162097452%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1798257884%22%2C%22value%22%3A%7B%22min%22%3A65%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
-        "action": "Buy Magic +4 Minion Sceptre + Greater Essence of Haste",
-        "currencyId": "essence-greater-haste",
+        "action": "Buy Magic +4 Minion Sceptre + Greater Essence of Command",
+        "currencyId": "essence-greater-command",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": false,
         "fallbackHitChance": 1,
-        "instructionEn": "Buy a Magic ilvl 78+ Rattling Sceptre with +4 Minion Skills prefix, then apply Greater Essence of Haste to guarantee a Speed suffix on Rare upgrade.",
-        "instructionPt": "Compre um Cetro Chocalhante Mágico ilvl 78+ com prefixo +4 Habilidades de Lacaios e aplique Essência Maior da Pressa para garantir Velocidade ao virar Raro.",
-        "stopConditionEn": "Deterministic upgrade (100%); check open prefixes for % Spirit slam.",
-        "stopConditionPt": "Upgrade determinístico (100%); verifique se restam prefixos abertos para buscar % Espírito.",
+        "instructionEn": "Buy a Magic ilvl 78+ Rattling Sceptre with +4 Minion Skills prefix, then apply Greater Essence of Command to guarantee Allies in Presence deal (75–89)% increased Damage on Rare upgrade.",
+        "instructionPt": "Compre um Cetro Chocalhante Mágico ilvl 78+ com prefixo +4 Habilidades de Lacaios e aplique Essência Maior do Comando para garantir (75–89)% Dano de Aliados ao virar Raro.",
+        "stopConditionEn": "Deterministic upgrade (100%): combines +4 Minion Skills + Ally Damage prefix with 1 open prefix left for % Spirit.",
+        "stopConditionPt": "Upgrade determinístico (100%): combina +4 Lacaios + Dano de Aliados deixando 1 prefixo aberto para % Espírito.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Deterministic upgrade — +4 Minion Sceptre preserved.",
         "salvageNotePt": "Upgrade determinístico — Cetro +4 Lacaios preservado."
       },
       {
         "order": 2,
-        "action": "Sinistral Exaltation (% Spirit / Ally Damage)",
+        "action": "Sinistral Exaltation (% Spirit Prefix)",
         "currencyId": "omen-sinistral-exaltation",
         "currencyQtyPerTry": 1,
         "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.6,
         "fallbackHitChance": 0.42,
-        "instructionEn": "Pair Omen of Sinistral Exaltation + Exalted Orb to target % Increased Spirit or Allies Deal Increased Damage prefixes.",
-        "instructionPt": "Combine Presságio da Exaltação Sinistral + Exalted buscando prefixos de % Espírito ou Dano de Aliados.",
-        "stopConditionEn": "Never vendor a +4 Minion Sceptre; even without % Spirit it sells fast to minion builds.",
-        "stopConditionPt": "Nunca descarte um Cetro +4 Lacaios; mesmo sem % Espírito ele vende rápido para builds de minions.",
+        "instructionEn": "Pair Omen of Sinistral Exaltation + Exalted Orb to chase % Increased Spirit as the 3rd prefix, then finish open suffixes.",
+        "instructionPt": "Combine Presságio da Exaltação Sinistral + Exalted buscando % Espírito no 3º prefixo, depois finalize sufixos.",
+        "stopConditionEn": "Never vendor a +4 Minion + Ally Damage Sceptre; even without % Spirit it sells fast to minion builds.",
+        "stopConditionPt": "Nunca descarte um Cetro +4 Lacaios + Dano de Aliados; mesmo sem % Espírito ele vende rápido para builds de minions.",
         "salvageKind": "liquidate-market",
-        "salvageNoteEn": "Resell +4 Minion Sceptres with missed slams to recover 60-80% of capital.",
-        "salvageNotePt": "Revenda Cetros +4 Lacaios com slam mediano para recuperar 60-80% do capital."
+        "salvageNoteEn": "Resell +4 Minion + Ally Damage Sceptres with missed slams to recover 60-80% of capital.",
+        "salvageNotePt": "Revenda Cetros +4 Lacaios + Dano de Aliados com slam mediano para recuperar 60-80% do capital.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -1494,7 +1657,7 @@
           "type": "and",
           "filters": [
             {
-              "id": "explicit.stat_3489782002",
+              "id": "explicit.stat_4052037485",
               "min": 80
             }
           ]
@@ -1533,7 +1696,7 @@
       "Guaranteed % Increased Energy Shield Prefix (Greater Essence of Enhancement)",
       "High Spirit (Prefix) or Dual Resistances (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Feathered%20Raiment%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A500%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A50%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1563,7 +1726,14 @@
         "stopConditionPt": "Aplique 20% Qualidade + 2 engastes antes de anunciar para mostrar o ES real no Trade.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "500+ ES chests resell cleanly; Salvage Bench only if bricked with 20% quality/sockets.",
-        "salvageNotePt": "Peitorais 500+ ES revendem fácil; Bancada de Sucata só se brickar com qualidade/engastes."
+        "salvageNotePt": "Peitorais 500+ ES revendem fácil; Bancada de Sucata só se brickar com qualidade/engastes.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1584,7 +1754,7 @@
           "type": "and",
           "filters": [
             {
-              "id": "explicit.stat_4015621042",
+              "id": "explicit.stat_1999113824",
               "min": 85
             }
           ]
@@ -1628,7 +1798,7 @@
       "Guaranteed High Life (Greater Essence of the Body)",
       "Spirit (Prefix) & Dual Resistances (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Austere%20Garb%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A180%7D%2C%22ev%22%3A%7B%22min%22%3A500%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A110%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A50%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1658,7 +1828,14 @@
         "stopConditionPt": "Pare em 4+ mods fortes; builds de Monk/Shadow pagam bem por peitorais EV/ES altos.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell mid-roll EV/ES + Life chests cheaply to recover currency.",
-        "salvageNotePt": "Revenda peitorais EV/ES + Vida medianos barato para recuperar caixa."
+        "salvageNotePt": "Revenda peitorais EV/ES + Vida medianos barato para recuperar caixa.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1695,7 +1872,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -1723,7 +1900,7 @@
       "Guaranteed Flat Physical Damage (Greater Essence of Abrasion)",
       "+5 to Level of all Melee Skills / Attack Speed (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Ruination%20Maul%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A310%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1753,7 +1930,14 @@
         "stopConditionPt": "Aplique 20% Qualidade + Runas de Ferro antes de anunciar; aumenta muito o pDPS visível.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Mid-tier high-pDPS Mauls sell reliably to Titan players.",
-        "salvageNotePt": "Marretas de pDPS alto vendem com liquidez constante para Titans."
+        "salvageNotePt": "Marretas de pDPS alto vendem com liquidez constante para Titans.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1820,7 +2004,7 @@
       "Guaranteed Maximum Life (Greater Essence of the Body)",
       "Flat Attack Damage (Prefix) & Resistances / +2 Melee (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Secured%20Wraps%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A78%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_681332047%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A80%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1850,7 +2034,14 @@
         "stopConditionPt": "Pare ao atingir 4+ mods úteis de ataque e defesa.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Resell 3-mod AS + Life gloves cheaply; Disenchant zero-res bricks.",
-        "salvageNotePt": "Revenda luvas 3-mod AS + Vida barato; Desencante bricks sem resistência."
+        "salvageNotePt": "Revenda luvas 3-mod AS + Vida barato; Desencante bricks sem resistência.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -1924,7 +2115,7 @@
       "More Spell Damage / Gain Extra Elemental Damage (Prefix)",
       "Increased Cast Speed / Spell Crit (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Attuned%20Wand%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A80%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_1545858329%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_591105508%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_2254480358%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_4226189338%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%2C%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%2C%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A15%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -1943,7 +2134,13 @@
         "stopConditionPt": "Recicle bases que não baterem +4 escola ou +3 Todas Magias.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Attuned Wands to cut net base spend by 33%.",
-        "salvageNotePt": "Reforja 3-para-1 nas Varinhas mágicas falhas reduz em 33% o gasto de bases."
+        "salvageNotePt": "Reforja 3-para-1 nas Varinhas mágicas falhas reduz em 33% o gasto de bases.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -1957,23 +2154,41 @@
         "stopConditionPt": "Se o Regal vier ruim numa +3, venda como está para recuperar o caixa.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell bricked +3/+4 Wands as crafting bases on Trade (never vendor).",
-        "salvageNotePt": "Venda Varinhas +3/+4 brickadas como base de craft no Trade (nunca venda no NPC)."
+        "salvageNotePt": "Venda Varinhas +3/+4 brickadas como base de craft no Trade (nunca venda no NPC).",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
         "action": "Finish Suffixes (Dextral Exaltation)",
         "currencyId": "omen-dextral-exaltation",
-        "currencyQtyPerTry": 1,
-        "targetModGroup": "IncreasedCastSpeed",
-        "targetMaxTier": 3,
-        "fallbackHitChance": 0.35,
-        "instructionEn": "Close open suffixes with Omen of Dextral Exaltation + Exalted Orb targeting T1-T3 Cast Speed or Spell Crit.",
-        "instructionPt": "Feche sufixos abertos com Presságio da Exaltação Dextral + Exalted buscando Cast Speed T1-T3 ou Crítico Mágico.",
+        "currencyQtyPerTry": 2,
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.55,
+        "fallbackHitChance": 0.45,
+        "instructionEn": "Close open suffixes with 1-2 Omen of Dextral Exaltation + Exalted Orbs targeting Cast Speed, Spell Crit, or Mana Regen.",
+        "instructionPt": "Feche sufixos abertos com 1-2 Presságios da Exaltação Dextral + Exalted buscando Cast Speed, Crítico Mágico ou Regen de Mana.",
         "stopConditionEn": "Compare on PoE 2 Trade against +4 school / +3 all listings with matching Cast Speed.",
         "stopConditionPt": "Compare no Trade oficial com varinhas +4 da mesma escola e Cast Speed equivalente.",
-        "salvageKind": "keep-as-is",
-        "salvageNoteEn": "List finished rare immediately; avoid over-investing Annuls unless +4 + T1 Cast Speed.",
-        "salvageNotePt": "Anuncie a rara pronta; evite queimar Annuls salvo se tiver +4 + T1 Cast Speed."
+        "salvageKind": "liquidate-market",
+        "salvageNoteEn": "Even imperfect-suffix +4 Wands recover 55-75% of capital on Trade; never vendor.",
+        "salvageNotePt": "Mesmo com sufixos medianos, Varinhas +4 recuperam 55-75% do capital no Trade; nunca jogue fora.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 2
+          }
+        ]
       }
     ]
   },
@@ -2026,7 +2241,7 @@
       "+1 to Level of all Spell Skills (Prefix — Patch 1.0 Focus cap)",
       "Increased Cast Speed / Spell Crit Chance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Tasalian%20Focus%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A310%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A15%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A35%7D%7D%2C%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A1%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2044,7 +2259,13 @@
         "stopConditionPt": "Recicle bases que não vierem com % ES T1-T3 nem +1 Magias.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Tasalian Focus bases (33% base recovery).",
-        "salvageNotePt": "Reforja 3-para-1 nos Focos mágicos falhos (recupera 33% das bases)."
+        "salvageNotePt": "Reforja 3-para-1 nos Focos mágicos falhos (recupera 33% das bases).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2058,23 +2279,41 @@
         "stopConditionPt": "Se o ES ficar abaixo de 260 sem +1 Magias, liquide como foco intermediário.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell 220-260 ES focuses fast on Trade to recycle Exalted Orbs.",
-        "salvageNotePt": "Venda focos 220-260 ES rápido no Trade para girar Exalted Orbs."
+        "salvageNotePt": "Venda focos 220-260 ES rápido no Trade para girar Exalted Orbs.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
         "action": "Dextral Suffix Slam (Crit / Cast Speed)",
         "currencyId": "omen-dextral-exaltation",
-        "currencyQtyPerTry": 1,
-        "targetModGroup": "SpellCriticalStrikeChanceIncrease",
-        "targetMaxTier": 3,
-        "fallbackHitChance": 0.3,
-        "instructionEn": "Use Omen of Dextral Exaltation + Exalted Orb targeting Spell Crit, Cast Speed, or Chaos Resistance.",
-        "instructionPt": "Use Presságio da Exaltação Dextral + Exalted mirando Crítico Mágico, Cast Speed ou Res Caos.",
+        "currencyQtyPerTry": 2,
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.5,
+        "fallbackHitChance": 0.45,
+        "instructionEn": "Use 1-2 Omen of Dextral Exaltation + Exalted Orbs targeting Spell Crit, Cast Speed, or Chaos Resistance.",
+        "instructionPt": "Use 1-2 Presságios da Exaltação Dextral + Exalted mirando Crítico Mágico, Cast Speed ou Res Caos.",
         "stopConditionEn": "Stop once prefixes are locked and 2 strong caster/resistance suffixes land.",
         "stopConditionPt": "Pare assim que prefixos travarem e caírem 2 bons sufixos.",
-        "salvageKind": "keep-as-is",
-        "salvageNoteEn": "Apply 20% Quality (Armorer Scrap) before listing to maximize displayed ES.",
-        "salvageNotePt": "Coloque 20% Qualidade antes de anunciar para maximizar o ES exibido."
+        "salvageKind": "liquidate-market",
+        "salvageNoteEn": "Apply 20% Quality (Armorer Scrap) before listing; even missed-suffix 280+ ES focuses recover 50%+ on Trade.",
+        "salvageNotePt": "Coloque 20% Qualidade antes de anunciar; mesmo com sufixos fracos, focos 280+ ES recuperam 50%+ no Trade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 2
+          }
+        ]
       }
     ]
   },
@@ -2121,7 +2360,7 @@
       "Added Flat Attack Damage / High Life or Mana (Prefix)",
       "Chaos / Elemental Resistance (Catalyst up to 50% Quality)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Breach%20Ring%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_attributes%22%2C%22value%22%3A%7B%22min%22%3A45%7D%7D%2C%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A45%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2139,7 +2378,13 @@
         "stopConditionPt": "Recicle bases sem Todos Atributos T1-T3 ou Dano Flat T1.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Breach Rings to preserve ilvl 82+ Breach Ring bases!",
-        "salvageNotePt": "Reforja 3-para-1 nos Anéis da Fenda falhos para preservar bases ilvl 82+!"
+        "salvageNotePt": "Reforja 3-para-1 nos Anéis da Fenda falhos para preservar bases ilvl 82+!",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2153,7 +2398,19 @@
         "stopConditionPt": "Pare se caírem dois sufixos mortos; revenda o anel sem insistir.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell failed Breach Rings in bulk (players buy ilvl 82+ Breach Rings for 3-to-1 Reforge).",
-        "salvageNotePt": "Venda Anéis da Fenda brickados em lote (jogadores compram ilvl 82+ para Reforja 3-para-1)."
+        "salvageNotePt": "Venda Anéis da Fenda brickados em lote (jogadores compram ilvl 82+ para Reforja 3-para-1).",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2167,7 +2424,15 @@
         "stopConditionPt": "Aplique Catalisadores até 50% Qualidade APENAS quando o anel já fechar multi-Divine.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Never Disenchant ilvl 82+ Breach Rings — always Reforge 3-to-1 or sell.",
-        "salvageNotePt": "Nunca Desencante Anéis da Fenda ilvl 82+ — sempre Reforje 3-para-1 ou venda."
+        "salvageNotePt": "Nunca Desencante Anéis da Fenda ilvl 82+ — sempre Reforje 3-para-1 ou venda.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.35
       }
     ]
   },
@@ -2210,7 +2475,7 @@
       "% Increased Spirit (Prefix T1-T2, ilvl 82)",
       "Allies Deal Increased Damage & Attack/Cast Speed"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Rattling%20Sceptre%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2162097452%22%2C%22value%22%3A%7B%22min%22%3A4%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2229,7 +2494,13 @@
         "stopConditionPt": "Recicle toda base sem +4 Lacaios (ou T1 % Espírito).",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Rattling Sceptres on Reforging Bench.",
-        "salvageNotePt": "Reforja 3-para-1 nos Cetros Chocalhantes falhos na Bancada de Reforja."
+        "salvageNotePt": "Reforja 3-para-1 nos Cetros Chocalhantes falhos na Bancada de Reforja.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2243,7 +2514,19 @@
         "stopConditionPt": "Venda Cetros +4 sem Espírito direto; só use Whittling se bater +4 E 45%+ Espírito juntos.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Standalone +4 Minion Sceptres still liquidate quickly on Trade.",
-        "salvageNotePt": "Cetros +4 Lacaios sem Espírito ainda liquidam rápido no Trade."
+        "salvageNotePt": "Cetros +4 Lacaios sem Espírito ainda liquidam rápido no Trade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2257,7 +2540,15 @@
         "stopConditionPt": "Aplique 20% Qualidade (aumenta o Espírito do cetro!) antes de anunciar no Trade.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Quality directly multiplies Spirit on Sceptres — always 20% before selling.",
-        "salvageNotePt": "Qualidade multiplica direto o Espírito no Cetro — sempre deixe 20% antes de vender."
+        "salvageNotePt": "Qualidade multiplica direto o Espírito no Cetro — sempre deixe 20% antes de vender.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.35
       }
     ]
   },
@@ -2327,7 +2618,7 @@
       "Up to 99% More Spell Damage (Two-Hand Staff Prefix)",
       "Up to 48% Cast Speed & 109% Spell Crit (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Permafrost%20Staff%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A80%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2254480358%22%2C%22value%22%3A%7B%22min%22%3A5%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1545858329%22%2C%22value%22%3A%7B%22min%22%3A5%7D%7D%2C%7B%22id%22%3A%22explicit.stat_591105508%22%2C%22value%22%3A%7B%22min%22%3A5%7D%7D%2C%7B%22id%22%3A%22explicit.stat_4226189338%22%2C%22value%22%3A%7B%22min%22%3A5%7D%7D%5D%7D%2C%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A22%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A50%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2346,7 +2637,13 @@
         "stopConditionPt": "Recicle todo cajado que não bater +5 Magias.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic staves on Reforging Bench (33% base savings).",
-        "salvageNotePt": "Reforja 3-para-1 nos cajados mágicos falhos (economiza 33% das bases)."
+        "salvageNotePt": "Reforja 3-para-1 nos cajados mágicos falhos (economiza 33% das bases).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2360,7 +2657,19 @@
         "stopConditionPt": "Anuncie Cajados +5 com 2+ mods úteis; pare se os prefixos fecharem ruins.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Even imperfect +5 Staves sell to budget casters; Salvage Bench if quality > 0%.",
-        "salvageNotePt": "Cajados +5 medianos ainda vendem para casters; Sucata só se tiver engastes/qualidade."
+        "salvageNotePt": "Cajados +5 medianos ainda vendem para casters; Sucata só se tiver engastes/qualidade.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       }
     ]
   },
@@ -2381,7 +2690,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -2409,7 +2718,7 @@
       "T1-T2 Added Flat Physical Damage (Prefix)",
       "Attack Speed + Crit Chance / +4 Projectile Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Gemini%20Bow%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A420%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2427,7 +2736,13 @@
         "stopConditionPt": "Recicle todo arco abaixo de T2 % Dano Físico.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "ALWAYS Reforge 3-to-1 failed ilvl 82+ Gemini Bows — saves ~33% of expensive bases!",
-        "salvageNotePt": "SEMPRE Reforje 3-para-1 Arcos Gêmeos ilvl 82+ falhos — economiza ~33% em bases caras!"
+        "salvageNotePt": "SEMPRE Reforje 3-para-1 Arcos Gêmeos ilvl 82+ falhos — economiza ~33% em bases caras!",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2441,7 +2756,19 @@
         "stopConditionPt": "Se errar os prefixos físicos, venda como arco intermediário sem queimar Whittling.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Resell 2-prefix bows to recover currency; never vendor ilvl 82+ Gemini Bows.",
-        "salvageNotePt": "Revenda arcos de 2 prefixos para recuperar caixa; nunca jogue fora Arco Gêmeo ilvl 82+."
+        "salvageNotePt": "Revenda arcos de 2 prefixos para recuperar caixa; nunca jogue fora Arco Gêmeo ilvl 82+.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2455,7 +2782,13 @@
         "stopConditionPt": "Confira a faixa de pDPS no Trade após cada Whittling antes de continuar.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "20% Quality + Iron Runes before listing to hit top pDPS Trade filters.",
-        "salvageNotePt": "20% Qualidade + Runas de Ferro antes de anunciar para aparecer nos filtros altos de pDPS."
+        "salvageNotePt": "20% Qualidade + Runas de Ferro antes de anunciar para aparecer nos filtros altos de pDPS.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-chaos-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -2476,7 +2809,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -2504,7 +2837,7 @@
       "Critical Hit Chance + Critical Damage Bonus (Suffix)",
       "Increased Attack Speed / +5 Melee Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Razor%20Quarterstaff%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A420%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2522,7 +2855,13 @@
         "stopConditionPt": "Recicle toda base abaixo de T2 % Dano Físico.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Razor Quarterstaves (cuts base cost by 33%).",
-        "salvageNotePt": "Reforja 3-para-1 nos Bastões-navalha falhos (corta 33% do custo de bases)."
+        "salvageNotePt": "Reforja 3-para-1 nos Bastões-navalha falhos (corta 33% do custo de bases).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2536,7 +2875,19 @@
         "stopConditionPt": "Liquide rápido como bastão intermediário se errar Dano Físico Flat.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Mid-pDPS Razor Quarterstaves resell steadily to progressing Monks.",
-        "salvageNotePt": "Bastões-navalha de pDPS médio revendem bem para Monks em progressão."
+        "salvageNotePt": "Bastões-navalha de pDPS médio revendem bem para Monks em progressão.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2550,7 +2901,13 @@
         "stopConditionPt": "Aplique 20% Qualidade + Runas de Ferro/Crítico antes de precificar.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "High base crit makes 20% quality + runes pay back immediately in resale value.",
-        "salvageNotePt": "Alto crítico base faz 20% qualidade + runas se pagarem na hora no preço de venda."
+        "salvageNotePt": "Alto crítico base faz 20% qualidade + runas se pagarem na hora no preço de venda.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-chaos-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -2615,7 +2972,7 @@
       "+3 to Level of all Spell / Minion / Projectile / Melee Skills (Suffix T1)",
       "Maximum ES / Life & All Resistances"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Solar%20Amulet%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_3981240776%22%2C%22value%22%3A%7B%22min%22%3A40%7D%7D%5D%7D%2C%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_2162097452%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2633,7 +2990,13 @@
         "stopConditionPt": "Recicle bases abaixo de T2 Espírito (salvo se vier +3 Skills no sufixo).",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "ALWAYS Reforge 3-to-1 failed ilvl 82+ Solar Amulets (saves 33% on pricey bases).",
-        "salvageNotePt": "SEMPRE Reforje 3-para-1 Amuletos Solares ilvl 82+ falhos (economiza 33%)."
+        "salvageNotePt": "SEMPRE Reforje 3-para-1 Amuletos Solares ilvl 82+ falhos (economiza 33%).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2647,7 +3010,19 @@
         "stopConditionPt": "Amuletos Solares de Espírito alto sem +3 Skills ainda vendem bem — liquide em vez de queimar.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "60+ total Spirit Solar Amulets resell reliably even without +3 Skills.",
-        "salvageNotePt": "Amuletos Solares com 60+ Espírito total revendem fácil mesmo sem +3 Skills."
+        "salvageNotePt": "Amuletos Solares com 60+ Espírito total revendem fácil mesmo sem +3 Skills.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2661,7 +3036,13 @@
         "stopConditionPt": "Pare imediatamente com 4+ mods endgame; confira o Trade antes de cada Whittling.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Consider Distilled Emotions anoint only if selling to a specific meta archetype.",
-        "salvageNotePt": "Anoint com Emoções Destiladas só vale se já for vender para uma build específica."
+        "salvageNotePt": "Anoint com Emoções Destiladas só vale se já for vender para uma build específica.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-chaos-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -2755,7 +3136,7 @@
       "Guaranteed High Life (Greater Essence of the Body)",
       "Spirit / Resistances / Crit (Exalted)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Solar%20Amulet%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A78%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_124131830%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_2162097452%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%2C%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_life%22%2C%22value%22%3A%7B%22min%22%3A80%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2785,7 +3166,18 @@
         "stopConditionPt": "Qualquer Amuleto Solar +3 Skills + Vida mantém piso alto de revenda no Trade.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Liquidate missed slams cleanly — never Disenchant a +3 Skills amulet.",
-        "salvageNotePt": "Liquide slams fracos no Trade — nunca Desencante um amuleto +3 Skills."
+        "salvageNotePt": "Liquide slams fracos no Trade — nunca Desencante um amuleto +3 Skills.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "omen-greater-exaltation",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -2806,7 +3198,7 @@
           "type": "and",
           "filters": [
             {
-              "id": "explicit.stat_3489782002",
+              "id": "explicit.stat_4052037485",
               "min": 22
             }
           ]
@@ -2845,7 +3237,7 @@
       "Guaranteed % Increased EV/ES Prefix (Greater Essence of Enhancement)",
       "Crit Chance / Resistances / Attributes (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Grinning%20Mask%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A80%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22es%22%3A%7B%22min%22%3A110%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22and%22%2C%22filters%22%3A%5B%7B%22id%22%3A%22pseudo.pseudo_total_resistance%22%2C%22value%22%3A%7B%22min%22%3A45%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2875,7 +3267,14 @@
         "stopConditionPt": "Pare em 4+ mods úteis; aplique 20% Qualidade se bater faixas altas de EV/ES.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Sell mid-tier EV/ES masks cheaply; Disenchant bricks.",
-        "salvageNotePt": "Revenda máscaras EV/ES medianas barato; Desencante bricks."
+        "salvageNotePt": "Revenda máscaras EV/ES medianas barato; Desencante bricks.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "salvageRecoveryRate": 0.45
       }
     ]
   },
@@ -2896,7 +3295,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -2924,7 +3323,7 @@
       "+5 to Level of all Projectile Skills (Suffix T1, ilvl 81+)",
       "Attack Speed & Critical Hit Chance (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Siege%20Crossbow%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A420%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_1202301673%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -2942,7 +3341,13 @@
         "stopConditionPt": "Recicle toda besta abaixo de T2 % Dano Físico.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Siege Crossbows (33% base savings).",
-        "salvageNotePt": "Reforja 3-para-1 nas Bestas mágicas falhas (economiza 33% das bases)."
+        "salvageNotePt": "Reforja 3-para-1 nas Bestas mágicas falhas (economiza 33% das bases).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -2956,7 +3361,19 @@
         "stopConditionPt": "Liquide bestas de pDPS médio se errar Dano Físico Flat.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Resell 2-prefix crossbows to Mercenary/Witchhunter players.",
-        "salvageNotePt": "Revenda bestas de 2 prefixos para Mercenary/Witchhunter."
+        "salvageNotePt": "Revenda bestas de 2 prefixos para Mercenary/Witchhunter.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -2970,7 +3387,13 @@
         "stopConditionPt": "20% Qualidade + Runas de Ferro antes de anunciar no Trade.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Crossbows roll +5 Projectile Skills at ilvl 81+ — huge multiplier for endgame pricing.",
-        "salvageNotePt": "Bestas rolam +5 Projétil no ilvl 81+ — grande multiplicador de preço endgame."
+        "salvageNotePt": "Bestas rolam +5 Projétil no ilvl 81+ — grande multiplicador de preço endgame.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-chaos-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -2991,7 +3414,7 @@
           "min": 1,
           "filters": [
             {
-              "id": "explicit.stat_681332047",
+              "id": "explicit.stat_210067635",
               "min": 12
             },
             {
@@ -3019,7 +3442,7 @@
       "Attack Speed (up to 28%) + Critical Hit Chance (Suffix)",
       "+4 to Level of all Projectile or Melee Skills (Suffix)"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Grand%20Spear%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A82%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%2C%22equipment_filters%22%3A%7B%22filters%22%3A%7B%22pdps%22%3A%7B%22min%22%3A320%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A1%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_210067635%22%2C%22value%22%3A%7B%22min%22%3A12%7D%7D%2C%7B%22id%22%3A%22explicit.stat_9187492%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -3037,7 +3460,13 @@
         "stopConditionPt": "Recicle toda lança abaixo de T2 % Dano Físico.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Grand Spears (saves 33% of bases).",
-        "salvageNotePt": "Reforja 3-para-1 nas Lanças mágicas falhas (economiza 33% das bases)."
+        "salvageNotePt": "Reforja 3-para-1 nas Lanças mágicas falhas (economiza 33% das bases).",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -3051,7 +3480,19 @@
         "stopConditionPt": "Revenda lanças de 2 mods barato se errar prefixos.",
         "salvageKind": "liquidate-market",
         "salvageNoteEn": "Mid-tier spears move fast to Lightning Spear Amazons.",
-        "salvageNotePt": "Lanças intermediárias vendem rápido para Amazons de Lightning Spear."
+        "salvageNotePt": "Lanças intermediárias vendem rápido para Amazons de Lightning Spear.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          },
+          {
+            "currencyId": "curr-exalted-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.4
       },
       {
         "order": 3,
@@ -3065,7 +3506,13 @@
         "stopConditionPt": "20% Qualidade + Runas de Ferro antes de anunciar.",
         "salvageKind": "keep-as-is",
         "salvageNoteEn": "Compare against Crit + AS spears on Trade before pricing.",
-        "salvageNotePt": "Compare com lanças de Crítico + AS no Trade antes de anunciar."
+        "salvageNotePt": "Compare com lanças de Crítico + AS no Trade antes de anunciar.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-chaos-orb",
+            "qtyPerTry": 1
+          }
+        ]
       }
     ]
   },
@@ -3085,7 +3532,7 @@
           "min": 2,
           "filters": [
             {
-              "id": "explicit.stat_4015621042",
+              "id": "explicit.stat_2482852589",
               "min": 10
             },
             {
@@ -3117,7 +3564,7 @@
       "Spell Damage / Cast Speed / Critical Hit Chance for Spells",
       "Mana Regeneration / Elemental Damage"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Sapphire%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A75%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A2%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_2482852589%22%2C%22value%22%3A%7B%22min%22%3A10%7D%7D%2C%7B%22id%22%3A%22explicit.stat_2891184298%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_737908626%22%2C%22value%22%3A%7B%22min%22%3A10%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -3133,7 +3580,13 @@
         "stopConditionPt": "Reforje 3-para-1 qualquer Joia Safira sem % ES ou 2 mods sinérgicos de caster.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Jewels are 1×1 inventory slots — super fast to bulk Reforge 3-to-1 on console!",
-        "salvageNotePt": "Joias ocupam 1×1 no inventário — super rápido de fazer Reforja 3-para-1 no console!"
+        "salvageNotePt": "Joias ocupam 1×1 no inventário — super rápido de fazer Reforja 3-para-1 no console!",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -3147,7 +3600,15 @@
         "stopConditionPt": "Pare após o Regal se o 3º mod for morto; anuncie joias 3-mod com ES rápido.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 bricked Rare Sapphire Jewels into fresh Rare Sapphires!",
-        "salvageNotePt": "Reforje 3-para-1 Joias Safira Raras brickadas em novas Safiras Raras!"
+        "salvageNotePt": "Reforje 3-para-1 Joias Safira Raras brickadas em novas Safiras Raras!",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.33
       }
     ]
   },
@@ -3195,7 +3656,7 @@
       "Critical Hit Chance / Critical Damage Bonus",
       "Movement Speed / Evasion / Quiver Bonus"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Emerald%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A75%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A2%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_681332047%22%2C%22value%22%3A%7B%22min%22%3A3%7D%7D%2C%7B%22id%22%3A%22explicit.stat_3759663284%22%2C%22value%22%3A%7B%22min%22%3A8%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -3211,7 +3672,13 @@
         "stopConditionPt": "Reforje 3-para-1 qualquer Esmeralda sem 2 mods sinérgicos de ataque/crítico.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "1×1 bulk Reforging Bench 3-to-1 keeps console rolling effortless.",
-        "salvageNotePt": "Reforja 3-para-1 em lote (1×1) torna o craft super rápido no console."
+        "salvageNotePt": "Reforja 3-para-1 em lote (1×1) torna o craft super rápido no console.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -3225,7 +3692,15 @@
         "stopConditionPt": "Pare após Regal se o 3º mod falhar; Reforje 3-para-1 Esmeraldas raras falhas.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "3 bricked Rare Emeralds -> 1 fresh Rare Emerald on Reforging Bench!",
-        "salvageNotePt": "3 Esmeraldas Raras brickadas -> 1 Esmeralda Rara nova na Bancada de Reforja!"
+        "salvageNotePt": "3 Esmeraldas Raras brickadas -> 1 Esmeralda Rara nova na Bancada de Reforja!",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.33
       }
     ]
   },
@@ -3242,11 +3717,19 @@
       "statGroups": [
         {
           "type": "count",
-          "min": 1,
+          "min": 2,
           "filters": [
             {
-              "id": "explicit.stat_3771516363",
-              "min": 2
+              "id": "explicit.stat_1002362373",
+              "min": 10
+            },
+            {
+              "id": "explicit.stat_4147897060",
+              "min": 6
+            },
+            {
+              "id": "explicit.stat_4095671657",
+              "min": 1
             }
           ]
         }
@@ -3269,7 +3752,7 @@
       "Armour / Block Chance / Rage on Hit",
       "Maximum Fire Resistance / Life Regeneration"
     ],
-    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
+    "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A%7B%22status%22%3A%7B%22option%22%3A%22available%22%7D%2C%22type%22%3A%22Ruby%22%2C%22filters%22%3A%7B%22type_filters%22%3A%7B%22filters%22%3A%7B%22rarity%22%3A%7B%22option%22%3A%22rare%22%7D%2C%22ilvl%22%3A%7B%22min%22%3A75%7D%7D%7D%2C%22misc_filters%22%3A%7B%22filters%22%3A%7B%22corrupted%22%3A%7B%22option%22%3A%22false%22%7D%2C%22mirrored%22%3A%7B%22option%22%3A%22false%22%7D%7D%7D%2C%22trade_filters%22%3A%7B%22filters%22%3A%7B%22collapse%22%3A%7B%22option%22%3A%22true%22%7D%7D%7D%7D%2C%22stats%22%3A%5B%7B%22type%22%3A%22count%22%2C%22value%22%3A%7B%22min%22%3A2%7D%2C%22filters%22%3A%5B%7B%22id%22%3A%22explicit.stat_1002362373%22%2C%22value%22%3A%7B%22min%22%3A10%7D%7D%2C%7B%22id%22%3A%22explicit.stat_4147897060%22%2C%22value%22%3A%7B%22min%22%3A6%7D%7D%2C%7B%22id%22%3A%22explicit.stat_4095671657%22%2C%22value%22%3A%7B%22min%22%3A1%7D%7D%5D%7D%5D%7D%2C%22sort%22%3A%7B%22price%22%3A%22asc%22%7D%7D",
     "steps": [
       {
         "order": 1,
@@ -3285,7 +3768,13 @@
         "stopConditionPt": "Reforje 3-para-1 qualquer Rubi sem 2 mods sinérgicos de Guerreiro/Titan.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "Reforge 3-to-1 failed magic Rubies on Reforging Bench.",
-        "salvageNotePt": "Reforja 3-para-1 nos Rubis mágicos falhos na Bancada de Reforja."
+        "salvageNotePt": "Reforja 3-para-1 nos Rubis mágicos falhos na Bancada de Reforja.",
+        "extraCurrencies": [
+          {
+            "currencyId": "orb-of-transmutation",
+            "qtyPerTry": 1
+          }
+        ]
       },
       {
         "order": 2,
@@ -3299,7 +3788,15 @@
         "stopConditionPt": "Pare após Regal se o 3º mod for morto; Reforje 3-para-1 Rubis raros falhos.",
         "salvageKind": "reforge-3to1",
         "salvageNoteEn": "3 bricked Rare Rubies -> 1 fresh Rare Ruby on Reforging Bench.",
-        "salvageNotePt": "3 Rubis Raros brickados -> 1 Rubi Raro novo na Bancada de Reforja."
+        "salvageNotePt": "3 Rubis Raros brickados -> 1 Rubi Raro novo na Bancada de Reforja.",
+        "extraCurrencies": [
+          {
+            "currencyId": "curr-regal-orb",
+            "qtyPerTry": 1
+          }
+        ],
+        "resetsToStep1OnFail": true,
+        "salvageRecoveryRate": 0.33
       }
     ]
   }

@@ -201,8 +201,9 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
 
     // EV Cost = 5 (base) + 10*15 (step1) + 4*2 (step2) = 163 Ex
     expect(res.evCostExalted).toBe(163);
-    // P90 Budget = 5 (base) + 22*15 (step1) + 9*2 (step2) = 353 Ex
-    expect(res.p90BudgetExalted).toBe(353);
+    // True convolved P90 Budget is strictly tighter than naive sum of marginal P90s (5 + 22*15 + 9*2 = 353 Ex)
+    expect(res.p90BudgetExalted).toBeLessThan(353);
+    expect(res.p90BudgetExalted).toBeGreaterThan(330);
     // Net Profit = 326 - 163 = 163 Ex => ROI = 100%
     expect(res.netProfitExalted).toBe(163);
     expect(res.roiPercent).toBe(100);
@@ -466,5 +467,144 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
     expect(baseOverrideRes.evBaseComponentExalted).toBe(80);
     expect(baseOverrideRes.evStepsComponentExalted).toBe(0);
     expect(baseOverrideRes.evCostExalted).toBe(80);
+  });
+
+  it('handles paired extraCurrencies, salvage recovery credit, rollsPerTry, and low-p tail without maxK=400 truncation', () => {
+    // 1. Low-p craft (p = 0.0028, cost/try = 10 Ex): exact P(N * 10 < 5000) = 1 - (1 - 0.0028)^499 = 75.3%
+    // With the old maxK=400 cap, 32% of mass was dumped at one tail point, distorting P90 & Win Chance!
+    const lowPBp: ProfitBlueprint = {
+      id: 'low-p-tail-test',
+      patch: '1.0.0',
+      titleEn: 'Low-P Tail',
+      titlePt: 'Cauda Baixa',
+      tier: 'high-end',
+      baseItemEn: 'Rattling Sceptre',
+      baseItemPt: 'Cetro Chocalhante',
+      minIlvl: 82,
+      baseCostExaltedFallback: 10,
+      targetModsEn: ['+4 Minion'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Roll Low-P',
+          currencyId: 'curr-exalted-orb',
+          currencyQtyPerTry: 0,
+          consumesBaseOnFail: true,
+          fallbackHitChance: 0.0028,
+          instructionPt: 'P1',
+          stopConditionPt: 'S1',
+        },
+      ],
+    };
+    const lowPRes = calculateBlueprintProfit({
+      blueprint: lowPBp,
+      economy: mockEconomy,
+      crafting: null,
+      manualSellPriceOverrideExalted: 5000,
+    });
+    const exactWinPct = (1 - Math.pow(1 - 0.0028, 499)) * 100;
+    const exactP90 = Math.ceil(Math.log(0.1) / Math.log(1 - 0.0028)) * 10;
+    expect(lowPRes.profitProbabilityPercent!).toBeCloseTo(exactWinPct, 0);
+    expect(Math.abs(lowPRes.p90BudgetExalted - exactP90) / exactP90).toBeLessThan(0.02);
+
+    // 2. Paired currencies (Omen of Whittling 800 Ex + Chaos Orb 15 Ex = 815 Ex/try) + Cascade with Salvage Credit
+    const pairedBp: ProfitBlueprint = {
+      id: 'paired-salvage-test',
+      patch: '1.0.0',
+      titleEn: 'Paired & Salvage',
+      titlePt: 'Pareado & Salvage',
+      tier: 'high-end',
+      itemClassId: 'wand',
+      baseId: 'b-attuned-wand',
+      baseItemEn: 'Attuned Wand',
+      baseItemPt: 'Varinha Ajustada',
+      minIlvl: 81,
+      baseCostExaltedFallback: 100,
+      targetModsEn: ['+4 Spell'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Deterministic Essence',
+          currencyId: 'curr-exalted-orb', // 1 Ex * 10 = 10 Ex
+          currencyQtyPerTry: 10,
+          consumesBaseOnFail: false,
+          fallbackHitChance: 1.0,
+          instructionPt: 'P1',
+          stopConditionPt: 'S1',
+        },
+        {
+          order: 2,
+          action: 'Non-Retryable Slam w/ 50% Salvage',
+          currencyId: 'curr-chaos-orb', // 15 Ex
+          currencyQtyPerTry: 1,
+          extraCurrencies: [{ currencyId: 'curr-exalted-orb', qtyPerTry: 5 }], // +5 Ex -> 20 Ex/try
+          resetsToStep1OnFail: true,
+          salvageRecoveryRate: 0.5, // Recovers 50% of 110 Ex = 55 Ex on each failed cycle
+          fallbackHitChance: 0.5, // E[N] = 2 cycles (1 fail + 1 success)
+          instructionPt: 'P2',
+          stopConditionPt: 'S2',
+        },
+        {
+          order: 3,
+          action: 'Whittling Polish',
+          currencyId: 'omen-whittling', // 800 Ex
+          currencyQtyPerTry: 1,
+          extraCurrencies: [{ currencyId: 'curr-chaos-orb', qtyPerTry: 1 }], // +15 Ex -> 815 Ex/try
+          fallbackHitChance: 1.0,
+          instructionPt: 'P3',
+          stopConditionPt: 'S3',
+        },
+      ],
+    };
+
+    const pairedRes = calculateBlueprintProfit({
+      blueprint: pairedBp,
+      economy: mockEconomy,
+      crafting: mockCrafting,
+    });
+    expect(pairedRes.stepMetrics[1].costPerTryExalted).toBe(20);
+    expect(pairedRes.stepMetrics[2].costPerTryExalted).toBe(815);
+    expect(pairedRes.stepMetrics[2].currencyBreakdown).toHaveLength(2);
+    // Exact EV: 2*(100 base + 10 S1 + 20 S2) - 1*(55 salvage) + 815 S3 = 260 - 55 + 815 = 1020 Ex
+    expect(pairedRes.evBaseComponentExalted).toBe(200);
+    expect(pairedRes.evStepsComponentExalted).toBe(875);
+    expect(pairedRes.evSalvageCreditExalted).toBe(55);
+    expect(pairedRes.evCostExalted).toBe(1020);
+    expect(
+      Number(
+        (
+          pairedRes.evBaseComponentExalted +
+          pairedRes.evStepsComponentExalted -
+          pairedRes.evSalvageCreditExalted
+        ).toFixed(2)
+      )
+    ).toBe(pairedRes.evCostExalted);
+
+    // 3. Multi-roll rollsPerTry > 1 applies 1 - (1 - p)^q
+    const multiRollBp: ProfitBlueprint = {
+      ...pairedBp,
+      id: 'multi-roll-test',
+      steps: [
+        {
+          order: 1,
+          action: 'Triple Slam',
+          currencyId: 'curr-exalted-orb',
+          currencyQtyPerTry: 3,
+          rollsPerTry: 3,
+          targetModGroup: 'GlobalSpellGemsLevel', // single-roll p = 0.10 -> 3 rolls = 1 - 0.9^3 = 0.271
+          fallbackHitChance: 0.1,
+          instructionPt: 'P1',
+          stopConditionPt: 'S1',
+        },
+      ],
+    };
+    const multiRes = calculateBlueprintProfit({
+      blueprint: multiRollBp,
+      economy: mockEconomy,
+      crafting: mockCrafting,
+    });
+    expect(multiRes.stepMetrics[0].hitChance).toBeCloseTo(1 - Math.pow(0.9, 3), 5);
   });
 });

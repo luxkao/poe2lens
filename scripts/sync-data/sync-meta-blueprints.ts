@@ -12,10 +12,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {
+  CraftStep,
   ProfitBlueprint,
+  StepCurrencyInput,
   TradeQueryFilterSpec,
 } from '../../src/features/profit/types.ts';
+import { POE2_ESSENCE_RULES } from '../../src/services/crafting/essenceRules.ts';
 import { resolveDynamicStepProbability } from '../../src/services/profit/profitCalculator.ts';
+import { buildOfficialPoE2TradeUrl } from '../../src/services/trade/tradeUrl.ts';
 import type { CraftingDataset } from '../../src/types/poe2.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
@@ -251,11 +255,12 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
         action: 'Regal + Exalted Finish',
         currencyId: 'curr-exalted-orb',
         currencyQtyPerTry: 3,
-        targetModGroup: 'IncreasedAttackSpeed',
-        targetMaxTier: 2,
-        fallbackHitChance: 0.35,
-        instructionEn: 'Regal and slam Exalted Orbs targeting Attack Speed, Crit Chance/Bonus, and +1 Projectile Skills (suffix).',
-        instructionPt: 'Aplique Regal e Exalted buscando Attack Speed, Crítico e +1 Habilidades de Projétil (sufixo).',
+        rollsPerTry: 3,
+        resetsToStep1OnFail: true,
+        salvageRecoveryRate: 0.35,
+        fallbackHitChance: 0.42,
+        instructionEn: 'Regal and slam 2-3 Exalted Orbs targeting Attack Speed, Crit Chance/Bonus, and +1 Projectile Skills (suffix).',
+        instructionPt: 'Aplique Regal e 2-3 Exalted buscando Attack Speed, Crítico e +1 Habilidades de Projétil (sufixo).',
         stopConditionEn: 'Stop slamming once 4+ synergistic bow mods land; compare against +1 Proj quivers on Trade.',
         stopConditionPt: 'Pare ao fechar 4+ mods sinérgicos de arco; compare no Trade com aljavas +1 Proj.',
         salvageKind: 'liquidate-market',
@@ -897,8 +902,8 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
   },
   {
     id: 'sceptre-magic-minion-essence',
-    titleEn: 'Magic +4 Minion Sceptre + Greater Essence',
-    titlePt: 'Cetro Mágico +4 Lacaios + Essência Maior',
+    titleEn: 'Magic +4 Minion Sceptre + Greater Essence of Command',
+    titlePt: 'Cetro Mágico +4 Lacaios + Essência Maior do Comando',
     tier: 'intermediate',
     entryStrategy: 'magic-essence',
     entryRarity: 'magic',
@@ -908,8 +913,8 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
     baseCostExaltedFallback: 110,
     targetModsEn: [
       '+4 to Level of all Minion Skills (Prefix T1, Bought on Magic Base)',
-      '% Increased Spirit & Allies Deal Increased Damage (Prefix)',
-      'Allies Attack/Cast Speed or Minion Life (Suffix)',
+      'Guaranteed Allies in Presence Deal (75–89)% Increased Damage (Greater Essence of Command)',
+      '% Increased Spirit (Prefix) & Allies Attack/Cast Speed (Suffix)',
     ],
     metaKeywords: ['minion', 'infernalist', 'lich', 'shaman', 'spirit-walker'],
     fallbackBuilds: ['Minion Army Infernalist', 'Minion Army Lich', 'Minion Army Spirit Walker'],
@@ -917,33 +922,34 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
     steps: [
       {
         order: 1,
-        action: 'Buy Magic +4 Minion Sceptre + Greater Essence of Haste',
-        currencyId: 'essence-greater-haste',
+        action: 'Buy Magic +4 Minion Sceptre + Greater Essence of Command',
+        currencyId: 'essence-greater-command',
         currencyQtyPerTry: 1,
         consumesBaseOnFail: false,
         fallbackHitChance: 1.0,
-        instructionEn: 'Buy a Magic ilvl 78+ Rattling Sceptre with +4 Minion Skills prefix, then apply Greater Essence of Haste to guarantee a Speed suffix on Rare upgrade.',
-        instructionPt: 'Compre um Cetro Chocalhante Mágico ilvl 78+ com prefixo +4 Habilidades de Lacaios e aplique Essência Maior da Pressa para garantir Velocidade ao virar Raro.',
-        stopConditionEn: 'Deterministic upgrade (100%); check open prefixes for % Spirit slam.',
-        stopConditionPt: 'Upgrade determinístico (100%); verifique se restam prefixos abertos para buscar % Espírito.',
+        instructionEn: 'Buy a Magic ilvl 78+ Rattling Sceptre with +4 Minion Skills prefix, then apply Greater Essence of Command to guarantee Allies in Presence deal (75–89)% increased Damage on Rare upgrade.',
+        instructionPt: 'Compre um Cetro Chocalhante Mágico ilvl 78+ com prefixo +4 Habilidades de Lacaios e aplique Essência Maior do Comando para garantir (75–89)% Dano de Aliados ao virar Raro.',
+        stopConditionEn: 'Deterministic upgrade (100%): combines +4 Minion Skills + Ally Damage prefix with 1 open prefix left for % Spirit.',
+        stopConditionPt: 'Upgrade determinístico (100%): combina +4 Lacaios + Dano de Aliados deixando 1 prefixo aberto para % Espírito.',
         salvageKind: 'keep-as-is',
         salvageNoteEn: 'Deterministic upgrade — +4 Minion Sceptre preserved.',
         salvageNotePt: 'Upgrade determinístico — Cetro +4 Lacaios preservado.',
       },
       {
         order: 2,
-        action: 'Sinistral Exaltation (% Spirit / Ally Damage)',
+        action: 'Sinistral Exaltation (% Spirit Prefix)',
         currencyId: 'omen-sinistral-exaltation',
         currencyQtyPerTry: 1,
         resetsToStep1OnFail: true,
+        salvageRecoveryRate: 0.6,
         fallbackHitChance: 0.42,
-        instructionEn: 'Pair Omen of Sinistral Exaltation + Exalted Orb to target % Increased Spirit or Allies Deal Increased Damage prefixes.',
-        instructionPt: 'Combine Presságio da Exaltação Sinistral + Exalted buscando prefixos de % Espírito ou Dano de Aliados.',
-        stopConditionEn: 'Never vendor a +4 Minion Sceptre; even without % Spirit it sells fast to minion builds.',
-        stopConditionPt: 'Nunca descarte um Cetro +4 Lacaios; mesmo sem % Espírito ele vende rápido para builds de minions.',
+        instructionEn: 'Pair Omen of Sinistral Exaltation + Exalted Orb to chase % Increased Spirit as the 3rd prefix, then finish open suffixes.',
+        instructionPt: 'Combine Presságio da Exaltação Sinistral + Exalted buscando % Espírito no 3º prefixo, depois finalize sufixos.',
+        stopConditionEn: 'Never vendor a +4 Minion + Ally Damage Sceptre; even without % Spirit it sells fast to minion builds.',
+        stopConditionPt: 'Nunca descarte um Cetro +4 Lacaios + Dano de Aliados; mesmo sem % Espírito ele vende rápido para builds de minions.',
         salvageKind: 'liquidate-market',
-        salvageNoteEn: 'Resell +4 Minion Sceptres with missed slams to recover 60-80% of capital.',
-        salvageNotePt: 'Revenda Cetros +4 Lacaios com slam mediano para recuperar 60-80% do capital.',
+        salvageNoteEn: 'Resell +4 Minion + Ally Damage Sceptres with missed slams to recover 60-80% of capital.',
+        salvageNotePt: 'Revenda Cetros +4 Lacaios + Dano de Aliados com slam mediano para recuperar 60-80% do capital.',
       },
     ],
   },
@@ -1216,17 +1222,17 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
         order: 3,
         action: 'Finish Suffixes (Dextral Exaltation)',
         currencyId: 'omen-dextral-exaltation',
-        currencyQtyPerTry: 1,
-        targetModGroup: 'IncreasedCastSpeed',
-        targetMaxTier: 3,
-        fallbackHitChance: 0.35,
-        instructionEn: 'Close open suffixes with Omen of Dextral Exaltation + Exalted Orb targeting T1-T3 Cast Speed or Spell Crit.',
-        instructionPt: 'Feche sufixos abertos com Presságio da Exaltação Dextral + Exalted buscando Cast Speed T1-T3 ou Crítico Mágico.',
+        currencyQtyPerTry: 2,
+        resetsToStep1OnFail: true,
+        salvageRecoveryRate: 0.55,
+        fallbackHitChance: 0.45,
+        instructionEn: 'Close open suffixes with 1-2 Omen of Dextral Exaltation + Exalted Orbs targeting Cast Speed, Spell Crit, or Mana Regen.',
+        instructionPt: 'Feche sufixos abertos com 1-2 Presságios da Exaltação Dextral + Exalted buscando Cast Speed, Crítico Mágico ou Regen de Mana.',
         stopConditionEn: 'Compare on PoE 2 Trade against +4 school / +3 all listings with matching Cast Speed.',
         stopConditionPt: 'Compare no Trade oficial com varinhas +4 da mesma escola e Cast Speed equivalente.',
-        salvageKind: 'keep-as-is',
-        salvageNoteEn: 'List finished rare immediately; avoid over-investing Annuls unless +4 + T1 Cast Speed.',
-        salvageNotePt: 'Anuncie a rara pronta; evite queimar Annuls salvo se tiver +4 + T1 Cast Speed.',
+        salvageKind: 'liquidate-market',
+        salvageNoteEn: 'Even imperfect-suffix +4 Wands recover 55-75% of capital on Trade; never vendor.',
+        salvageNotePt: 'Mesmo com sufixos medianos, Varinhas +4 recuperam 55-75% do capital no Trade; nunca jogue fora.',
       },
     ],
   },
@@ -1285,17 +1291,17 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
         order: 3,
         action: 'Dextral Suffix Slam (Crit / Cast Speed)',
         currencyId: 'omen-dextral-exaltation',
-        currencyQtyPerTry: 1,
-        targetModGroup: 'SpellCriticalStrikeChanceIncrease',
-        targetMaxTier: 3,
-        fallbackHitChance: 0.3,
-        instructionEn: 'Use Omen of Dextral Exaltation + Exalted Orb targeting Spell Crit, Cast Speed, or Chaos Resistance.',
-        instructionPt: 'Use Presságio da Exaltação Dextral + Exalted mirando Crítico Mágico, Cast Speed ou Res Caos.',
+        currencyQtyPerTry: 2,
+        resetsToStep1OnFail: true,
+        salvageRecoveryRate: 0.5,
+        fallbackHitChance: 0.45,
+        instructionEn: 'Use 1-2 Omen of Dextral Exaltation + Exalted Orbs targeting Spell Crit, Cast Speed, or Chaos Resistance.',
+        instructionPt: 'Use 1-2 Presságios da Exaltação Dextral + Exalted mirando Crítico Mágico, Cast Speed ou Res Caos.',
         stopConditionEn: 'Stop once prefixes are locked and 2 strong caster/resistance suffixes land.',
         stopConditionPt: 'Pare assim que prefixos travarem e caírem 2 bons sufixos.',
-        salvageKind: 'keep-as-is',
-        salvageNoteEn: 'Apply 20% Quality (Armorer Scrap) before listing to maximize displayed ES.',
-        salvageNotePt: 'Coloque 20% Qualidade antes de anunciar para maximizar o ES exibido.',
+        salvageKind: 'liquidate-market',
+        salvageNoteEn: 'Apply 20% Quality (Armorer Scrap) before listing; even missed-suffix 280+ ES focuses recover 50%+ on Trade.',
+        salvageNotePt: 'Coloque 20% Qualidade antes de anunciar; mesmo com sufixos fracos, focos 280+ ES recuperam 50%+ no Trade.',
       },
     ],
   },
@@ -2083,7 +2089,7 @@ export const BLUEPRINT_SEEDS: BlueprintSeed[] = [
   },
 ];
 
-// Verified official PoE 2 Trade 2 stat IDs (from https://www.pathofexile.com/api/trade2/data/stats)
+// Verified official PoE 2 Trade 2 stat IDs (live-checked against https://www.pathofexile.com/api/trade2/data/stats)
 const TRADE2_STATS = {
   MS: 'explicit.stat_2250533757',
   TOTAL_LIFE: 'pseudo.pseudo_total_life',
@@ -2092,10 +2098,15 @@ const TRADE2_STATS = {
   CHAOS_RES: 'explicit.stat_2923486259',
   TOTAL_ATTR: 'pseudo.pseudo_total_attributes',
   ALL_ATTR: 'explicit.stat_1379411836',
-  FLAT_ES: 'explicit.stat_3489782002',
+  // Local armour/focus Flat ES vs Global ES
+  FLAT_ES_LOCAL: 'explicit.stat_4052037485',
   PCT_ES: 'explicit.stat_4015621042',
+  EV_ES_PCT: 'explicit.stat_1999113824',
+  JEWEL_PCT_ES: 'explicit.stat_2482852589',
   CAST_SPEED: 'explicit.stat_2891184298',
-  ATTACK_SPEED: 'explicit.stat_681332047',
+  // Local Weapon Attack Speed vs Global Attack Speed (Gloves / Quiver / Jewels)
+  ATTACK_SPEED_LOCAL: 'explicit.stat_210067635',
+  ATTACK_SPEED_GLOBAL: 'explicit.stat_681332047',
   SPELL_CRIT: 'explicit.stat_737908626',
   PROJ_SPEED: 'explicit.stat_3759663284',
   PCT_PHYS: 'explicit.stat_1509134228',
@@ -2106,9 +2117,13 @@ const TRADE2_STATS = {
   COLD_SPELL: 'explicit.stat_2254480358',
   CHAOS_SPELL: 'explicit.stat_4226189338',
   MINION_SKILLS: 'explicit.stat_2162097452',
+  ALLY_DMG: 'explicit.stat_1798257884',
   MELEE_SKILLS: 'explicit.stat_9187492',
   PROJ_SKILLS: 'explicit.stat_1202301673',
-  PDR: 'explicit.stat_3771516363',
+  // Verified Ruby Jewel stats (Ruby Jewels do not roll flat PDR in PoE 2)
+  MELEE_DMG: 'explicit.stat_1002362373',
+  BLOCK_CHANCE: 'explicit.stat_4147897060',
+  MAX_FIRE_RES: 'explicit.stat_4095671657',
 } as const;
 
 function buildBlueprintTradeFilters(
@@ -2149,7 +2164,7 @@ function buildBlueprintTradeFilters(
       magicTradeFilter = {
         rarity: 'magic',
         minIlvl: seed.minIlvl,
-        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.FLAT_ES, min: 70 }] }],
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.FLAT_ES_LOCAL, min: 70 }] }],
       };
     }
     rareTradeFilter = {
@@ -2227,11 +2242,24 @@ function buildBlueprintTradeFilters(
         minIlvl: seed.minIlvl,
         statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
       };
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [
+          {
+            type: 'and',
+            filters: [
+              { id: TRADE2_STATS.MINION_SKILLS, min: 4 },
+              { id: TRADE2_STATS.ALLY_DMG, min: 65 },
+            ],
+          },
+        ],
+      };
+    } else {
+      rareTradeFilter = {
+        rarity: 'rare',
+        statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
+      };
     }
-    rareTradeFilter = {
-      rarity: 'rare',
-      statGroups: [{ type: 'and', filters: [{ id: TRADE2_STATS.MINION_SKILLS, min: 4 }] }],
-    };
   } else if (classId === 'quiver') {
     rareTradeFilter = {
       rarity: 'rare',
@@ -2240,7 +2268,7 @@ function buildBlueprintTradeFilters(
           type: 'and',
           filters: [
             { id: TRADE2_STATS.PROJ_SPEED, min: 25 },
-            { id: TRADE2_STATS.ATTACK_SPEED, min: 10 },
+            { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 10 },
           ],
         },
       ],
@@ -2257,7 +2285,7 @@ function buildBlueprintTradeFilters(
             filters: [
               isMelee
                 ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
-                : { id: TRADE2_STATS.ATTACK_SPEED, min: 13 },
+                : { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 13 },
             ],
           },
         ],
@@ -2271,7 +2299,7 @@ function buildBlueprintTradeFilters(
           filters: [
             isMelee
               ? { id: TRADE2_STATS.MELEE_SKILLS, min: 2 }
-              : { id: TRADE2_STATS.ATTACK_SPEED, min: 12 },
+              : { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 12 },
             { id: TRADE2_STATS.TOTAL_LIFE, min: 80 },
             { id: TRADE2_STATS.TOTAL_RES, min: 40 },
           ],
@@ -2290,7 +2318,7 @@ function buildBlueprintTradeFilters(
             filters: [
               isMinion
                 ? { id: TRADE2_STATS.MINION_SKILLS, min: 2 }
-                : { id: TRADE2_STATS.FLAT_ES, min: 22 },
+                : { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 22 },
             ],
           },
         ],
@@ -2320,8 +2348,8 @@ function buildBlueprintTradeFilters(
             type: 'and',
             filters: [
               isPureEs
-                ? { id: TRADE2_STATS.FLAT_ES, min: 80 }
-                : { id: TRADE2_STATS.PCT_ES, min: 85 },
+                ? { id: TRADE2_STATS.FLAT_ES_LOCAL, min: 80 }
+                : { id: TRADE2_STATS.EV_ES_PCT, min: 85 },
             ],
           },
         ],
@@ -2447,7 +2475,7 @@ function buildBlueprintTradeFilters(
           type: 'count',
           min: 1,
           filters: [
-            { id: TRADE2_STATS.ATTACK_SPEED, min: 12 },
+            { id: TRADE2_STATS.ATTACK_SPEED_LOCAL, min: 12 },
             ...(classId === 'bow' || classId === 'crossbow'
               ? [{ id: TRADE2_STATS.PROJ_SKILLS, min: 3 }]
               : [{ id: TRADE2_STATS.MELEE_SKILLS, min: 3 }]),
@@ -2464,7 +2492,7 @@ function buildBlueprintTradeFilters(
             type: 'count',
             min: 2,
             filters: [
-              { id: TRADE2_STATS.PCT_ES, min: 10 },
+              { id: TRADE2_STATS.JEWEL_PCT_ES, min: 10 },
               { id: TRADE2_STATS.CAST_SPEED, min: 3 },
               { id: TRADE2_STATS.SPELL_CRIT, min: 10 },
             ],
@@ -2479,7 +2507,7 @@ function buildBlueprintTradeFilters(
             type: 'count',
             min: 2,
             filters: [
-              { id: TRADE2_STATS.ATTACK_SPEED, min: 3 },
+              { id: TRADE2_STATS.ATTACK_SPEED_GLOBAL, min: 3 },
               { id: TRADE2_STATS.PROJ_SPEED, min: 8 },
             ],
           },
@@ -2491,8 +2519,12 @@ function buildBlueprintTradeFilters(
         statGroups: [
           {
             type: 'count',
-            min: 1,
-            filters: [{ id: TRADE2_STATS.PDR, min: 2 }],
+            min: 2,
+            filters: [
+              { id: TRADE2_STATS.MELEE_DMG, min: 10 },
+              { id: TRADE2_STATS.BLOCK_CHANCE, min: 6 },
+              { id: TRADE2_STATS.MAX_FIRE_RES, min: 1 },
+            ],
           },
         ],
       };
@@ -2500,6 +2532,85 @@ function buildBlueprintTradeFilters(
   }
 
   return { magicTradeFilter, rareTradeFilter };
+}
+
+/**
+ * Enriches every CraftStep with exact PoE 2 paired currencies (e.g. Chaos Orb with Omen of Whittling,
+ * Exalted Orb with Exaltation Omens, Regal Orb on Regal+Exalted, Transmutation on Transmute+Augment)
+ * and honest failure-cascade + salvage recovery semantics on non-retryable Step 2/3 slams.
+ */
+function enrichBlueprintSteps(seed: BlueprintSeed): CraftStep[] {
+  return seed.steps.map((rawStep, idx) => {
+    const cid = rawStep.currencyId.toLowerCase();
+    const actLow = rawStep.action.toLowerCase();
+    const extraCurrencies: StepCurrencyInput[] = [...(rawStep.extraCurrencies ?? [])];
+
+    const addExtraIfMissing = (currencyId: string, qtyPerTry: number) => {
+      if (currencyId === cid) return;
+      if (!extraCurrencies.some((e) => e.currencyId === currencyId)) {
+        extraCurrencies.push({ currencyId, qtyPerTry });
+      }
+    };
+
+    // 1. Paired currencies strictly matching PoE 2 mechanics
+    if (cid === 'orb-of-augmentation' && actLow.includes('transmute')) {
+      addExtraIfMissing('orb-of-transmutation', 1);
+    }
+    if (actLow.includes('regal') && cid !== 'curr-regal-orb') {
+      addExtraIfMissing('curr-regal-orb', 1);
+    }
+    if (
+      cid === 'omen-sinistral-exaltation' ||
+      cid === 'omen-dextral-exaltation' ||
+      cid === 'omen-greater-exaltation'
+    ) {
+      // Every Exaltation Omen modifies the next Exalted Orb (1 Exalt per Omen consumed)
+      addExtraIfMissing('curr-exalted-orb', Math.max(1, rawStep.currencyQtyPerTry));
+      // If action pairs Greater + Dextral/Sinistral Exaltation, include the paired Greater Omen
+      if (actLow.includes('greater +') && cid !== 'omen-greater-exaltation') {
+        addExtraIfMissing('omen-greater-exaltation', 1);
+      }
+    }
+    if (cid === 'omen-whittling') {
+      // In PoE 2, Omen of Whittling modifies the next Chaos Orb (NOT Annulment!)
+      addExtraIfMissing('curr-chaos-orb', Math.max(1, rawStep.currencyQtyPerTry));
+    }
+
+    // 2. Honest failure-cascade & salvage recovery for non-retryable Step 2+ slams
+    // Only Omen of Whittling + Chaos Orb is genuinely retryable in-place on a 6-affix Rare.
+    const isRepeatableInPlace =
+      idx === 0 || cid === 'omen-whittling' || (rawStep.fallbackHitChance ?? 0) >= 0.99;
+
+    const resetsToStep1OnFail =
+      rawStep.resetsToStep1OnFail !== undefined
+        ? rawStep.resetsToStep1OnFail
+        : !isRepeatableInPlace;
+
+    let salvageRecoveryRate = rawStep.salvageRecoveryRate;
+    if (resetsToStep1OnFail && salvageRecoveryRate === undefined) {
+      if (rawStep.salvageKind === 'liquidate-market') {
+        // Semi-finished rares (e.g. +4 Wand, 35% MS + Life Boots, 280+ ES Focus) liquidate on Trade
+        salvageRecoveryRate = seed.entryStrategy === 'magic-essence' ? 0.45 : 0.4;
+      } else if (rawStep.salvageKind === 'reforge-3to1') {
+        // 3 bricked Rare Jewels -> 1 fresh Rare Jewel on Reforging Bench
+        salvageRecoveryRate = 0.33;
+      } else if (rawStep.salvageKind === 'keep-as-is') {
+        salvageRecoveryRate = 0.35;
+      } else {
+        // Disenchant / vendor recovers negligible Regal Shards (~0% of craft cost)
+        salvageRecoveryRate = 0;
+      }
+    }
+
+    return {
+      ...rawStep,
+      ...(extraCurrencies.length > 0 ? { extraCurrencies } : {}),
+      ...(resetsToStep1OnFail ? { resetsToStep1OnFail: true } : {}),
+      ...(typeof salvageRecoveryRate === 'number' && salvageRecoveryRate > 0
+        ? { salvageRecoveryRate }
+        : {}),
+    };
+  });
 }
 
 async function run(): Promise<void> {
@@ -2542,6 +2653,28 @@ async function run(): Promise<void> {
       seed,
       resolvedBase.classId
     );
+    const enrichedSteps = enrichBlueprintSteps(seed);
+
+    // Strict PoE 2 Essence mechanics check (allowed item class + zero Magic-base modGroup collision)
+    if (seed.entryStrategy === 'magic-essence') {
+      const step1Cid = enrichedSteps[0]?.currencyId.toLowerCase() ?? '';
+      const rule = POE2_ESSENCE_RULES[step1Cid];
+      if (!rule) {
+        throw new Error(
+          `[sync-meta-blueprints] Blueprint "${seed.id}" uses undocumented Essence "${step1Cid}" — add it to POE2_ESSENCE_RULES!`
+        );
+      }
+      if (!rule.allowedClasses.includes(resolvedBase.classId)) {
+        throw new Error(
+          `[sync-meta-blueprints] Invalid PoE 2 mechanic on "${seed.id}": Essence "${step1Cid}" CANNOT be applied to item class "${resolvedBase.classId}"!`
+        );
+      }
+      if (seed.boughtMagicModGroup && rule.modGroups.includes(seed.boughtMagicModGroup)) {
+        throw new Error(
+          `[sync-meta-blueprints] Essence collision on "${seed.id}": Magic base modGroup "${seed.boughtMagicModGroup}" collides with "${step1Cid}"!`
+        );
+      }
+    }
 
     const bp: ProfitBlueprint = {
       id: seed.id,
@@ -2563,8 +2696,15 @@ async function run(): Promise<void> {
       minIlvl: seed.minIlvl,
       baseCostExaltedFallback: seed.baseCostExaltedFallback,
       targetModsEn: seed.targetModsEn,
-      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
-      steps: seed.steps,
+      tradeQueryUrl: buildOfficialPoE2TradeUrl({
+        leagueName: 'Conquerors of Wraeclast',
+        itemNameEn: seed.baseItemEn,
+        baseTypeEn: seed.baseItemEn,
+        rarity: 'rare',
+        minIlvl: seed.minIlvl,
+        filterSpec: rareTradeFilter,
+      }),
+      steps: enrichedSteps,
     };
 
     // Strict validation: every step with targetModGroup MUST resolve dynamically

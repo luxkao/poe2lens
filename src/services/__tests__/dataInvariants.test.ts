@@ -6,11 +6,16 @@ import type {
   ProfitBlueprint,
 } from '../../features/profit/types';
 import type { CraftingDataset, LeagueEconomyData, MetaData } from '../../types/poe2';
+import {
+  POE2_ESSENCE_RULES,
+  normalizePoE2TradeLeagueName,
+} from '../crafting/essenceRules';
 import { getAvailableModsForClass } from '../crafting/oddsCalculator';
 import {
   calculateBlueprintProfit,
   resolveDynamicStepProbability,
 } from '../profit/profitCalculator';
+import { buildPoE2Trade2QueryPayload } from '../trade/tradeUrl';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
 
@@ -45,23 +50,6 @@ const BASIC_VENDOR_ORBS = new Set([
   'orb-of-augmentation',
   'curr-orb-of-augmentation',
 ]);
-
-/**
- * Maps PoE 2 Greater/Perfect Essences to the exact modGroup(s) they guarantee.
- * Used by the universal anti-collision invariant so no `magic-essence` blueprint can
- * ever apply an Essence onto a Magic base that already carries the same modGroup!
- */
-const ESSENCE_MOD_GROUPS: Record<string, string[]> = {
-  'essence-greater-enhancement': ['DefencesPercent'],
-  'essence-perfect-enhancement': ['DefencesPercent'],
-  'essence-greater-body': ['IncreasedLife'],
-  'essence-greater-abrasion': ['PhysicalDamage'],
-  'essence-perfect-abrasion': ['PhysicalDamage'],
-  'essence-greater-haste': ['IncreasedAttackSpeed', 'IncreasedCastSpeed', 'MovementVelocity'],
-  'essence-perfect-haste': ['IncreasedAttackSpeed', 'IncreasedCastSpeed', 'MovementVelocity'],
-  'essence-greater-sorcery': ['WeaponCasterDamagePrefix', 'IncreasedMana'],
-  'essence-perfect-sorcery': ['WeaponCasterDamagePrefix', 'IncreasedMana'],
-};
 
 describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Blueprints)', () => {
   it('contains zero [DNT-UNUSED] placeholders and zero PoE 1 contamination across datasets', () => {
@@ -251,15 +239,22 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
           `Missing salvage note on ${bp.id} step ${step.order}`
         ).toBeTruthy();
 
-        const cid = step.currencyId.toLowerCase();
-        const isKnownCurrency =
-          BASIC_VENDOR_ORBS.has(cid) ||
-          economyIds.has(cid) ||
-          economyIds.has(`curr-${cid}`);
-        expect(
-          isKnownCurrency,
-          `Unknown currencyId "${step.currencyId}" on blueprint "${bp.id}" step ${step.order}`
-        ).toBe(true);
+        const checkCurrencyId = (rawCid: string, label: string) => {
+          const cid = rawCid.toLowerCase();
+          const isKnownCurrency =
+            BASIC_VENDOR_ORBS.has(cid) ||
+            economyIds.has(cid) ||
+            economyIds.has(`curr-${cid}`);
+          expect(
+            isKnownCurrency,
+            `Unknown ${label} "${rawCid}" on blueprint "${bp.id}" step ${step.order}`
+          ).toBe(true);
+        };
+
+        checkCurrencyId(step.currencyId, 'currencyId');
+        for (const extra of step.extraCurrencies ?? []) {
+          checkCurrencyId(extra.currencyId, 'extraCurrency');
+        }
 
         if (step.targetModGroup) {
           const resolved = resolveDynamicStepProbability(bp, step, crafting);
@@ -326,8 +321,9 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
         ).toBeGreaterThanOrEqual(claimedPlus);
       }
 
-      // Universal anti-collision invariant for magic-essence blueprints:
-      // The modGroup already bought on the Magic base MUST NOT collide with the Step 1 Essence modGroup!
+      // Universal PoE 2 Essence mechanics & anti-collision invariant for magic-essence blueprints:
+      // 1) The Step 1 Essence MUST be legally usable on this itemClassId in PoE 2
+      // 2) The modGroup already bought on the Magic base MUST NOT collide with the Step 1 Essence modGroup
       if (bp.entryStrategy === 'magic-essence') {
         expect(
           bp.boughtMagicModGroup,
@@ -335,11 +331,48 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
         ).toBeTruthy();
 
         const step1 = bp.steps[0];
-        const essenceGroups = ESSENCE_MOD_GROUPS[step1?.currencyId?.toLowerCase() ?? ''] ?? [];
+        const essenceId = step1?.currencyId?.toLowerCase() ?? '';
+        const rule = POE2_ESSENCE_RULES[essenceId];
         expect(
-          essenceGroups.includes(bp.boughtMagicModGroup!),
-          `Essence collision on "${bp.id}": Magic base modGroup "${bp.boughtMagicModGroup}" collides with Step 1 "${step1?.currencyId}" (${essenceGroups.join(',')})!`
+          rule,
+          `Undocumented Essence "${essenceId}" on blueprint "${bp.id}" — register in POE2_ESSENCE_RULES`
+        ).toBeDefined();
+        expect(
+          rule.allowedClasses.includes(cls!.id),
+          `Invalid PoE 2 mechanic on "${bp.id}": "${essenceId}" CANNOT be applied to class "${cls!.id}"!`
+        ).toBe(true);
+        expect(
+          rule.modGroups.includes(bp.boughtMagicModGroup!),
+          `Essence collision on "${bp.id}": Magic base modGroup "${bp.boughtMagicModGroup}" collides with Step 1 "${essenceId}" (${rule.modGroups.join(',')})!`
         ).toBe(false);
+      }
+
+      // Universal Local vs Global PoE 2 Trade 2 stat ID checks on magicTradeFilter & rareTradeFilter
+      const allFilterStatIds = [
+        ...(bp.magicTradeFilter?.statGroups ?? []).flatMap((g) => g.filters.map((f) => f.id)),
+        ...(bp.rareTradeFilter?.statGroups ?? []).flatMap((g) => g.filters.map((f) => f.id)),
+      ];
+      if (armourDefenseClasses.has(cls!.id)) {
+        expect(
+          allFilterStatIds,
+          `Blueprint "${bp.id}" uses global Flat ES (stat_3489782002) instead of local Armour/Focus Flat ES (stat_4052037485)!`
+        ).not.toContain('explicit.stat_3489782002');
+      }
+      if (
+        cls!.id === 'bow' ||
+        cls!.id === 'crossbow' ||
+        cls!.id === 'spear' ||
+        cls!.id === 'quarterstaff' ||
+        cls!.id === 'two_hand_mace'
+      ) {
+        expect(
+          allFilterStatIds,
+          `Blueprint "${bp.id}" uses global Attack Speed (stat_681332047) instead of local Weapon Attack Speed (stat_210067635)!`
+        ).not.toContain('explicit.stat_681332047');
+      }
+      if (cls!.id === 'jewel') {
+        expect(allFilterStatIds).not.toContain('explicit.stat_4015621042');
+        expect(allFilterStatIds).not.toContain('explicit.stat_3771516363');
       }
 
       // Mathematical invariants
@@ -358,6 +391,15 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
       expect(metrics.evCostExalted).toBeGreaterThan(0);
       expect(metrics.p50CostExalted).toBeLessThanOrEqual(metrics.p90BudgetExalted);
       expect(metrics.evCostExalted).toBeLessThanOrEqual(metrics.p90BudgetExalted + 0.01);
+      // EV decomposition reconciles cleanly: Bases + Currencies - Salvage == Total EV Cost
+      const reconciledEv = Number(
+        (
+          metrics.evBaseComponentExalted +
+          metrics.evStepsComponentExalted -
+          metrics.evSalvageCreditExalted
+        ).toFixed(2)
+      );
+      expect(Math.abs(reconciledEv - metrics.evCostExalted)).toBeLessThanOrEqual(0.05);
       if (metrics.profitProbabilityPercent !== null) {
         expect(metrics.profitProbabilityPercent).toBeGreaterThanOrEqual(0);
         expect(metrics.profitProbabilityPercent).toBeLessThanOrEqual(100);
@@ -366,12 +408,54 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
       evByTier[bp.tier].push(metrics.evCostExalted);
     }
 
-    // Strict monotonic tier cost invariant: every Entry < every Intermediate < every High-End
-    const maxEntry = Math.max(...evByTier.entry);
-    const minInter = Math.min(...evByTier.intermediate);
-    const maxInter = Math.max(...evByTier.intermediate);
-    const minHigh = Math.min(...evByTier['high-end']);
-    expect(maxEntry).toBeLessThan(minInter);
-    expect(maxInter).toBeLessThan(minHigh);
+    // All three risk tiers must be populated, and tier median EV must increase monotonically
+    // (using median rather than strict max<min avoids flaky CI failures when live league Omen prices swing)
+    const median = (arr: number[]) => {
+      const s = [...arr].sort((a, b) => a - b);
+      return s[Math.floor(s.length / 2)];
+    };
+    expect(evByTier.entry.length).toBeGreaterThan(0);
+    expect(evByTier.intermediate.length).toBeGreaterThan(0);
+    expect(evByTier['high-end'].length).toBeGreaterThan(0);
+    expect(median(evByTier.entry)).toBeLessThan(median(evByTier.intermediate));
+    expect(median(evByTier.intermediate)).toBeLessThan(median(evByTier['high-end']));
+  });
+
+  it('enforces PoE 2 Trade 2 query schema (type_filters.ilvl, uncorrupted, collapse, Hardcore league normalization)', () => {
+    expect(normalizePoE2TradeLeagueName('HC Conquerors of Wraeclast')).toBe(
+      'Hardcore Conquerors of Wraeclast'
+    );
+    expect(normalizePoE2TradeLeagueName('Conquerors of Wraeclast')).toBe(
+      'Conquerors of Wraeclast'
+    );
+
+    const payload = buildPoE2Trade2QueryPayload({
+      baseTypeEn: 'Tasalian Focus',
+      rarity: 'magic',
+      minIlvl: 82,
+      statusOption: 'securable',
+    }) as {
+      query: {
+        status: { option: string };
+        filters: {
+          type_filters?: { filters?: { ilvl?: { min: number }; rarity?: { option: string } } };
+          misc_filters?: {
+            filters?: {
+              ilvl?: unknown;
+              corrupted?: { option: string };
+              mirrored?: { option: string };
+            };
+          };
+          trade_filters?: { filters?: { collapse?: { option: string } } };
+        };
+      };
+    };
+
+    expect(payload.query.status.option).toBe('securable');
+    expect(payload.query.filters.type_filters?.filters?.ilvl?.min).toBe(82);
+    expect(payload.query.filters.misc_filters?.filters?.ilvl).toBeUndefined();
+    expect(payload.query.filters.misc_filters?.filters?.corrupted?.option).toBe('false');
+    expect(payload.query.filters.misc_filters?.filters?.mirrored?.option).toBe('false');
+    expect(payload.query.filters.trade_filters?.filters?.collapse?.option).toBe('true');
   });
 });

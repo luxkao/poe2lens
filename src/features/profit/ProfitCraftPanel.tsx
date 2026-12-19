@@ -18,7 +18,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { fetchMarketValidation } from '../../services/profit/marketValidation';
 import { calculateBlueprintProfit } from '../../services/profit/profitCalculator';
@@ -158,8 +158,8 @@ export function ProfitCraftPanel({
   onOpenInCrafting,
 }: ProfitCraftPanelProps) {
   const divineRate = economy.rates.divineInExalted || 300;
-  const chaosRate =
-    economy.rates.exaltedInChaos > 0 ? 1 / economy.rates.exaltedInChaos : 15;
+  const marketAbortRef = useRef<AbortController | null>(null);
+  const activeDrawerBpIdRef = useRef<string | null>(null);
 
   // Top Control Bar state
   const [budgetRaw, setBudgetRaw] = useState('');
@@ -294,32 +294,51 @@ export function ProfitCraftPanel({
     return allMetrics.find((m) => m.blueprint.id === selectedBlueprintId) ?? null;
   }, [allMetrics, selectedBlueprintId]);
 
+  const syncSellInputFromEx = (ex: number | null) => {
+    if (ex !== null && Number.isFinite(ex)) {
+      if (ex >= divineRate) {
+        setOverrideUnit('div');
+        setOverrideInput((ex / divineRate).toFixed(2));
+      } else {
+        setOverrideUnit('ex');
+        setOverrideInput(String(Math.round(ex)));
+      }
+    } else {
+      setOverrideUnit('ex');
+      setOverrideInput('');
+    }
+  };
+
+  const syncBaseInputFromEx = (ex: number) => {
+    if (ex >= divineRate) {
+      setBaseOverrideUnit('div');
+      setBaseOverrideInput((ex / divineRate).toFixed(2));
+    } else {
+      setBaseOverrideUnit('ex');
+      setBaseOverrideInput(String(Number(ex.toFixed(1))));
+    }
+  };
+
+  const closeDetailDrawer = () => {
+    marketAbortRef.current?.abort();
+    marketAbortRef.current = null;
+    activeDrawerBpIdRef.current = null;
+    setSelectedBlueprintId(null);
+    setIsCheckingMarket(false);
+  };
+
   const openDetailDrawer = (metrics: ProfitBlueprintMetrics) => {
+    marketAbortRef.current?.abort();
+    marketAbortRef.current = null;
+    activeDrawerBpIdRef.current = metrics.blueprint.id;
     setSelectedBlueprintId(metrics.blueprint.id);
     setShowMathDetails(false);
     setMarketValidation(null);
     setMagicBaseValidation(null);
     setIsCheckingMarket(false);
     setShowOverrideEditor(metrics.sellPriceExalted === null);
-    if (metrics.sellPriceExalted !== null) {
-      if (metrics.sellPriceExalted >= divineRate) {
-        setOverrideUnit('div');
-        setOverrideInput((metrics.sellPriceExalted / divineRate).toFixed(2));
-      } else {
-        setOverrideUnit('ex');
-        setOverrideInput(String(Math.round(metrics.sellPriceExalted)));
-      }
-    } else {
-      setOverrideUnit('ex');
-      setOverrideInput('');
-    }
-    if (metrics.baseCostExalted >= divineRate) {
-      setBaseOverrideUnit('div');
-      setBaseOverrideInput((metrics.baseCostExalted / divineRate).toFixed(2));
-    } else {
-      setBaseOverrideUnit('ex');
-      setBaseOverrideInput(String(Number(metrics.baseCostExalted.toFixed(1))));
-    }
+    syncSellInputFromEx(metrics.sellPriceExalted);
+    syncBaseInputFromEx(metrics.baseCostExalted);
   };
 
   const applyManualOverride = () => {
@@ -346,6 +365,12 @@ export function ProfitCraftPanel({
 
   const handleCheckLiveMarket = async () => {
     if (!selectedMetrics || isCheckingMarket) return;
+    marketAbortRef.current?.abort();
+    const controller = new AbortController();
+    marketAbortRef.current = controller;
+    const targetBpId = selectedMetrics.blueprint.id;
+    activeDrawerBpIdRef.current = targetBpId;
+
     setIsCheckingMarket(true);
     const bp = selectedMetrics.blueprint;
     try {
@@ -354,27 +379,30 @@ export function ProfitCraftPanel({
         baseItemEn: bp.baseItemEn,
         rarity: 'rare',
         minIlvl: bp.minIlvl,
-        divineRate,
-        chaosRate,
         filterSpec: bp.rareTradeFilter,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
       setMarketValidation(rareRes);
 
       if (bp.entryRarity === 'magic' && bp.magicTradeFilter) {
-        await new Promise((r) => setTimeout(r, 350));
+        await new Promise((r) => setTimeout(r, 1200));
+        if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
         const magicRes = await fetchMarketValidation({
           league: leagueName,
           baseItemEn: bp.baseItemEn,
           rarity: 'magic',
           minIlvl: bp.minIlvl,
-          divineRate,
-          chaosRate,
           filterSpec: bp.magicTradeFilter,
+          signal: controller.signal,
         });
+        if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
         setMagicBaseValidation(magicRes);
       }
     } finally {
-      setIsCheckingMarket(false);
+      if (activeDrawerBpIdRef.current === targetBpId) {
+        setIsCheckingMarket(false);
+      }
     }
   };
 
@@ -800,7 +828,7 @@ export function ProfitCraftPanel({
       {selectedMetrics && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
-          onClick={() => setSelectedBlueprintId(null)}
+          onClick={() => closeDetailDrawer()}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -861,7 +889,7 @@ export function ProfitCraftPanel({
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedBlueprintId(null)}
+                onClick={() => closeDetailDrawer()}
                 aria-label="Close blueprint details"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
               >
@@ -1140,7 +1168,7 @@ export function ProfitCraftPanel({
                             <div className="text-xs font-bold text-[#F3E5C8]">
                               {sm.step.action}
                             </div>
-                            <div className="flex items-center gap-1 text-[10px] text-[#9E9587]">
+                            <div className="flex flex-wrap items-center gap-1 text-[10px] text-[#9E9587]">
                               {sm.currencyIconUrl && (
                                 <GameItemIcon
                                   src={sm.currencyIconUrl}
@@ -1150,8 +1178,10 @@ export function ProfitCraftPanel({
                                 />
                               )}
                               <span>
-                                {sm.step.currencyQtyPerTry}× {sm.currencyNameEn} (
-                                {formatCompactPrice(sm.costPerTryExalted, divineRate)}/try)
+                                {sm.currencyBreakdown
+                                  .map((c) => `${c.qtyPerTry}× ${c.nameEn}`)
+                                  .join(' + ')}{' '}
+                                ({formatCompactPrice(sm.costPerTryExalted, divineRate)}/try)
                               </span>
                             </div>
                           </div>
@@ -1264,21 +1294,34 @@ export function ProfitCraftPanel({
                           <span>
                             Currencies / Omens
                             {selectedMetrics.cascadesOnStep2Fail
-                              ? ` (S1+S2 × ${selectedMetrics.cascadeMultiplierEv})`
+                              ? ` (× ${selectedMetrics.cascadeMultiplierEv} cycles)`
                               : ''}
                           </span>
                           <span>
                             {formatCompactPrice(selectedMetrics.evStepsComponentExalted, divineRate)}
                           </span>
                         </div>
+                        {selectedMetrics.evSalvageCreditExalted > 0 && (
+                          <div className="flex items-center justify-between text-emerald-300/90">
+                            <span>Est. Salvage Resale Credit</span>
+                            <span>
+                              −
+                              {formatCompactPrice(
+                                selectedMetrics.evSalvageCreditExalted,
+                                divineRate
+                              )}
+                            </span>
+                          </div>
+                        )}
                         <div className="mt-1 flex items-center justify-between border-t border-[#26231F] pt-1 font-bold text-[#F3E5C8]">
                           <span>Total EV Cost</span>
                           <span>{formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}</span>
                         </div>
                         {selectedMetrics.cascadesOnStep2Fail && (
                           <div className="mt-1 font-sans text-[9px] text-amber-200/80">
-                            Step 2 failure restarts from Step 1 (conservative cascade: full cycle
-                            cost × {selectedMetrics.cascadeMultiplierEv}× avg).
+                            Non-retryable slam failure restarts from Step 1 (net cycle cost ×{' '}
+                            {selectedMetrics.cascadeMultiplierEv}× avg, accounting for partial
+                            salvage resale).
                           </div>
                         )}
                       </div>
@@ -1391,6 +1434,25 @@ export function ProfitCraftPanel({
                         </div>
                       </div>
 
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[9px] text-[#8E867A]">
+                        <span>
+                          {marketValidation.statusUsed === 'securable'
+                            ? 'Instant Buyout (Merchant Tabs)'
+                            : 'Instant Buyout + Online'}
+                          {typeof marketValidation.uniqueSellerCount === 'number'
+                            ? ` · ${marketValidation.uniqueSellerCount} unique sellers`
+                            : ''}
+                        </span>
+                        {typeof marketValidation.medianListingAgeHours === 'number' && (
+                          <span className="font-mono">
+                            Med. age:{' '}
+                            {marketValidation.medianListingAgeHours < 24
+                              ? `${Math.round(marketValidation.medianListingAgeHours)}h`
+                              : `${(marketValidation.medianListingAgeHours / 24).toFixed(1)}d`}
+                          </span>
+                        )}
+                      </div>
+
                       {marketValidation.conservativeSellExalted !== null && (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                           <span className="text-[#9E9587]">
@@ -1422,6 +1484,7 @@ export function ProfitCraftPanel({
                                     selectedMetrics.blueprint.id,
                                     marketValidation.conservativeSellExalted
                                   );
+                                  syncSellInputFromEx(marketValidation.conservativeSellExalted);
                                 }
                               }}
                               className="rounded-md border border-[#C8A45D]/50 bg-[#C8A45D]/20 px-2 py-1 font-semibold text-[#F3DFAF] active:scale-95"
@@ -1432,45 +1495,50 @@ export function ProfitCraftPanel({
                         </div>
                       )}
 
-                      {/* Route Comparison: Craft EV vs Buy Finished Directly */}
-                      {marketValidation.medianExalted !== null && (
-                        <div
-                          className={`rounded-lg border px-2.5 py-1.5 text-[10px] ${
-                            marketValidation.conservativeSellExalted !== null &&
-                            selectedMetrics.evCostExalted < marketValidation.conservativeSellExalted
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                              : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-                          }`}
-                        >
-                          {marketValidation.conservativeSellExalted !== null &&
-                          selectedMetrics.evCostExalted <
-                            marketValidation.conservativeSellExalted ? (
-                            <>
-                              <strong>Craft beats Buying Direct:</strong> EV{' '}
-                              {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)} vs
-                              conservative market{' '}
-                              {formatCompactPrice(
-                                marketValidation.conservativeSellExalted,
-                                divineRate
-                              )}{' '}
-                              (+
-                              {formatCompactPrice(
-                                marketValidation.conservativeSellExalted -
-                                  selectedMetrics.evCostExalted,
-                                divineRate
-                              )}{' '}
-                              edge).
-                            </>
-                          ) : (
-                            <>
-                              <strong>Cheaper to Buy Direct right now:</strong> Craft EV (
-                              {formatCompactPrice(selectedMetrics.evCostExalted, divineRate)}) ≥
-                              comparable market listings (
-                              {formatCompactPrice(marketValidation.medianExalted, divineRate)}).
-                            </>
-                          )}
-                        </div>
-                      )}
+                      {/* Route Comparison: Craft EV vs Buy Finished Directly (3 consistent regimes) */}
+                      {marketValidation.medianExalted !== null && (() => {
+                        const medianAsk = marketValidation.medianExalted;
+                        const conservativeNet =
+                          marketValidation.conservativeSellExalted ?? medianAsk * 0.9;
+                        const ev = selectedMetrics.evCostExalted;
+                        const beatsSell = ev < conservativeNet;
+                        const beatsBuyOnly = !beatsSell && ev < medianAsk;
+
+                        return (
+                          <div
+                            className={`rounded-lg border px-2.5 py-1.5 text-[10px] ${
+                              beatsSell
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                                : beatsBuyOnly
+                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                                : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                            }`}
+                          >
+                            {beatsSell ? (
+                              <>
+                                <strong>Profitable to Craft:</strong> EV{' '}
+                                {formatCompactPrice(ev, divineRate)} vs conservative sell{' '}
+                                {formatCompactPrice(conservativeNet, divineRate)} (+
+                                {formatCompactPrice(conservativeNet - ev, divineRate)} margin;
+                                median ask {formatCompactPrice(medianAsk, divineRate)}).
+                              </>
+                            ) : beatsBuyOnly ? (
+                              <>
+                                <strong>Thin Flip Margin (Self-Use OK):</strong> EV{' '}
+                                {formatCompactPrice(ev, divineRate)} is below Buy-Direct ask (
+                                {formatCompactPrice(medianAsk, divineRate)}), but above 90%
+                                fast-sell price ({formatCompactPrice(conservativeNet, divineRate)}).
+                              </>
+                            ) : (
+                              <>
+                                <strong>Cheaper to Buy Direct right now:</strong> Craft EV (
+                                {formatCompactPrice(ev, divineRate)}) ≥ median market ask (
+                                {formatCompactPrice(medianAsk, divineRate)}).
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Magic Base Live Check (when applicable) */}
                       {magicBaseValidation && magicBaseValidation.available && (
@@ -1483,7 +1551,7 @@ export function ProfitCraftPanel({
                                   divineRate
                                 )} median`
                               : 'No listings'}{' '}
-                            ({magicBaseValidation.listingCount} online)
+                            ({magicBaseValidation.listingCount} listed)
                           </span>
                           <div className="flex items-center gap-1.5">
                             {magicBaseValidation.tradeSearchUrl && (
@@ -1506,6 +1574,7 @@ export function ProfitCraftPanel({
                                       selectedMetrics.blueprint.id,
                                       magicBaseValidation.medianExalted
                                     );
+                                    syncBaseInputFromEx(magicBaseValidation.medianExalted);
                                   }
                                 }}
                                 className="rounded border border-sky-400/50 bg-sky-400/20 px-2 py-0.5 font-semibold text-sky-100 active:scale-95"
@@ -1539,7 +1608,7 @@ export function ProfitCraftPanel({
                   onClick={() => {
                     const bp = selectedMetrics.blueprint;
                     const lookup = baseLookup.get(bp.baseItemEn.toLowerCase());
-                    setSelectedBlueprintId(null);
+                    closeDetailDrawer();
                     onOpenInCrafting(
                       bp.itemClassId ?? lookup?.classId,
                       bp.baseId ?? lookup?.baseId,
@@ -1594,7 +1663,7 @@ export function ProfitCraftPanel({
                   type="button"
                   onClick={() => {
                     onDeleteCustomBlueprint(selectedMetrics.blueprint.id);
-                    setSelectedBlueprintId(null);
+                    closeDetailDrawer();
                   }}
                   className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-semibold text-rose-300 active:scale-95"
                 >

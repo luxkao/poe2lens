@@ -2,6 +2,7 @@ import type {
   MarketValidationSnapshot,
   TradeQueryFilterSpec,
 } from '../../features/profit/types';
+import { normalizePoE2TradeLeagueName } from '../crafting/essenceRules';
 
 const DEFAULT_REMOTE_API_ORIGIN = 'https://poe2lens.luxkao.workers.dev';
 const memoryCache = new Map<string, { expiresAt: number; data: MarketValidationSnapshot }>();
@@ -31,12 +32,12 @@ export async function fetchMarketValidation(params: {
   baseItemEn: string;
   rarity: 'magic' | 'rare';
   minIlvl: number;
-  divineRate: number;
-  chaosRate: number;
   filterSpec?: TradeQueryFilterSpec;
+  signal?: AbortSignal;
 }): Promise<MarketValidationSnapshot> {
+  const normalizedLeague = normalizePoE2TradeLeagueName(params.league);
   const cacheKey = JSON.stringify({
-    league: params.league,
+    league: normalizedLeague,
     base: params.baseItemEn,
     rarity: params.rarity,
     minIlvl: params.minIlvl,
@@ -57,13 +58,12 @@ export async function fetchMarketValidation(params: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      signal: params.signal,
       body: JSON.stringify({
-        league: params.league,
+        league: normalizedLeague,
         base: params.baseItemEn,
         rarity: params.rarity,
         minIlvl: params.minIlvl,
-        divineRate: Math.round(params.divineRate),
-        chaosRate: Number(params.chaosRate.toFixed(2)),
         ...(params.filterSpec ? { filterSpec: params.filterSpec } : {}),
       }),
     });
@@ -73,7 +73,7 @@ export async function fetchMarketValidation(params: {
       return {
         available: false,
         reason: res.status === 404 ? 'proxy_not_found' : `http_${res.status}`,
-        league: params.league,
+        league: normalizedLeague,
         baseItemEn: params.baseItemEn,
         rarity: params.rarity,
         minIlvl: params.minIlvl,
@@ -91,11 +91,12 @@ export async function fetchMarketValidation(params: {
       memoryCache.set(cacheKey, { expiresAt: Date.now() + CLIENT_CACHE_MS, data });
     }
     return data;
-  } catch {
+  } catch (err) {
+    const isAborted = err instanceof DOMException && err.name === 'AbortError';
     return {
       available: false,
-      reason: 'network_unavailable',
-      league: params.league,
+      reason: isAborted ? 'aborted' : 'network_unavailable',
+      league: normalizedLeague,
       baseItemEn: params.baseItemEn,
       rarity: params.rarity,
       minIlvl: params.minIlvl,

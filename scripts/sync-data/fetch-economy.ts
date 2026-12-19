@@ -203,6 +203,7 @@ function buildStructuredPoE2Economy(
     makeItem('essence-greater-ice', 'essence-greater-ice', 'Greater Essence of Ice', 'Essência Maior do Gelo', 'currency', 8, 0.9, 2100),
     makeItem('essence-greater-ruin', 'essence-greater-ruin', 'Greater Essence of Ruin', 'Essência Maior da Ruína', 'currency', 10, 1.5, 1900),
     makeItem('essence-greater-battle', 'essence-greater-battle', 'Greater Essence of Battle', 'Essência Maior da Batalha', 'currency', 14, 2.4, 1800),
+    makeItem('essence-greater-command', 'essence-greater-command', 'Greater Essence of Command', 'Essência Maior do Comando', 'currency', 12, 1.9, 1750),
     makeItem('essence-perfect-battle', 'essence-perfect-battle', 'Perfect Essence of Battle', 'Essência Perfeita da Batalha', 'currency', 58, 5.2, 1100),
     makeItem('essence-perfect-haste', 'essence-perfect-haste', 'Perfect Essence of Haste', 'Essência Perfeita da Pressa', 'currency', 10, 1.8, 1600),
     makeItem('essence-perfect-abrasion', 'essence-perfect-abrasion', 'Perfect Essence of Abrasion', 'Essência Perfeita da Abrasão', 'currency', 7, 1.2, 1700),

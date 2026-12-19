@@ -23,9 +23,15 @@ export interface OddsCalculationResult {
   appliedModifier: CraftingSpecialModifier | null;
 }
 
+function extractLeadNumericValue(stat: string): number {
+  const m = stat.match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : 0;
+}
+
 /**
  * Returns all mod groups applicable to the chosen item class (and specific base tags when available),
- * with only tiers unlocked at `ilvl`.
+ * with only tiers unlocked at `ilvl` while preserving true absolute tier ranks (T1 = best tier
+ * across all ilvls on that base, so T3 never gets falsely relabeled as "T1" at low ilvl).
  */
 export function getAvailableModsForClass(
   modGroups: CraftingModGroup[],
@@ -37,7 +43,10 @@ export function getAvailableModsForClass(
   const result: AvailableModGroup[] = [];
   const baseTagSet = baseTags && baseTags.length > 0 ? new Set(baseTags) : null;
 
-  const mergedByKey = new Map<string, AvailableModGroup>();
+  const mergedByKey = new Map<
+    string,
+    { group: CraftingModGroup; allBaseTiers: ModTier[] }
+  >();
 
   for (const group of modGroups) {
     if (group.spawnTags && group.spawnTags.length > 0 && baseTagSet) {
@@ -54,39 +63,46 @@ export function getAvailableModsForClass(
 
     if (slotFilter && group.slot !== slotFilter) continue;
 
-    const availableTiers = group.tiers.filter((t) => t.minIlvl <= ilvl);
-    if (availableTiers.length === 0) continue;
-
-    // Merge split tier-range buckets for the SAME (slot, modGroup, labelEn) that all validly spawn
-    // on this base (e.g. T1 ilvl 80 Cast Speed on 'wand' + T2..T7 on 'wand,focus' -> one clean T1..T7 group)
+    // Merge ALL tiers across split tier-range buckets for the SAME (slot, modGroup, labelEn)
+    // BEFORE filtering by ilvl so absolute tier numbering (T1, T2, T3...) stays true at any ilvl!
     const mergeKey = `${group.slot}:${group.modGroup}:${group.labelEn}`;
     const existing = mergedByKey.get(mergeKey);
     if (!existing) {
       mergedByKey.set(mergeKey, {
         group,
-        availableTiers: [...availableTiers],
-        totalGroupWeight: 0,
+        allBaseTiers: [...group.tiers],
       });
     } else {
-      const seen = new Set(existing.availableTiers.map((t) => `${t.minIlvl}:${t.statEn}`));
-      for (const tier of availableTiers) {
+      const seen = new Set(existing.allBaseTiers.map((t) => `${t.minIlvl}:${t.statEn}`));
+      for (const tier of group.tiers) {
         const tk = `${tier.minIlvl}:${tier.statEn}`;
         if (!seen.has(tk)) {
           seen.add(tk);
-          existing.availableTiers.push(tier);
+          existing.allBaseTiers.push(tier);
         }
       }
     }
   }
 
   for (const entry of mergedByKey.values()) {
-    entry.availableTiers.sort((a, b) => b.minIlvl - a.minIlvl || b.statEn.localeCompare(a.statEn));
-    entry.availableTiers = entry.availableTiers.map((t, idx) => ({
+    entry.allBaseTiers.sort(
+      (a, b) =>
+        b.minIlvl - a.minIlvl ||
+        extractLeadNumericValue(b.statEn) - extractLeadNumericValue(a.statEn) ||
+        b.statEn.localeCompare(a.statEn)
+    );
+    const rankedTiers = entry.allBaseTiers.map((t, idx) => ({
       ...t,
       tier: idx + 1,
     }));
-    entry.totalGroupWeight = entry.availableTiers.reduce((acc, t) => acc + t.weight, 0);
-    result.push(entry);
+    const availableTiers = rankedTiers.filter((t) => t.minIlvl <= ilvl);
+    if (availableTiers.length === 0) continue;
+
+    result.push({
+      group: entry.group,
+      availableTiers,
+      totalGroupWeight: availableTiers.reduce((acc, t) => acc + t.weight, 0),
+    });
   }
 
   return result;

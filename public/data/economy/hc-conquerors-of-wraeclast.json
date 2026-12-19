@@ -3,7 +3,7 @@
   "league": "HC Conquerors of Wraeclast",
   "leagueSlug": "hc-conquerors-of-wraeclast",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-19T18:07:51.149Z",
+  "updatedAt": "2026-12-19T18:15:32.699Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 93.3,
@@ -291,9 +291,9 @@
       "pt": "Presságio do Desgaste",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2dea0999d5/VoodooOmens1Dark.png",
-      "priceExalted": 214.2,
-      "priceDivine": 2.296,
-      "change7d": 25.8,
+      "priceExalted": 202.1,
+      "priceDivine": 2.166,
+      "change7d": 18.7,
       "sparkline7d": [
         170.3,
         111.6,
@@ -301,9 +301,9 @@
         138.4,
         195,
         202.2,
-        213.4
+        212.8
       ],
-      "volume": 47
+      "volume": 12
     },
     {
       "id": "omen-sinistral-erasure",
@@ -312,18 +312,18 @@
       "pt": "Presságio da Eliminação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0cfa6959be/VoodooOmens2Dark.png",
-      "priceExalted": 277.6,
-      "priceDivine": 2.975,
-      "change7d": 0,
+      "priceExalted": 312.5,
+      "priceDivine": 3.349,
+      "change7d": 12.6,
       "sparkline7d": [
         277.5,
         129.3,
         150.4,
         196.9,
         192.2,
-        232.4
+        238.1
       ],
-      "volume": 7
+      "volume": 20
     },
     {
       "id": "omen-dextral-erasure",
@@ -332,17 +332,17 @@
       "pt": "Presságio da Eliminação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6e2bb52963/VoodooOmens3Dark.png",
-      "priceExalted": 293,
-      "priceDivine": 3.14,
-      "change7d": 46.9,
+      "priceExalted": 279.8,
+      "priceDivine": 2.999,
+      "change7d": 40.3,
       "sparkline7d": [
         199.4,
         138.1,
         231.3,
         257.8,
-        271.9
+        272.5
       ],
-      "volume": 6
+      "volume": 2
     },
     {
       "id": "omen-sinistral-annulment",
@@ -351,17 +351,17 @@
       "pt": "Presságio da Anulação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b9eaf38592/VoodooOmens2Purple.png",
-      "priceExalted": 259.9,
-      "priceDivine": 2.786,
-      "change7d": 97.8,
+      "priceExalted": 217.7,
+      "priceDivine": 2.333,
+      "change7d": 65.7,
       "sparkline7d": [
         131.4,
         156.8,
         197.9,
         234.3,
-        237.2
+        235.7
       ],
-      "volume": 12
+      "volume": 6
     },
     {
       "id": "omen-dextral-annulment",
@@ -370,17 +370,17 @@
       "pt": "Presságio da Anulação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d901658529/VoodooOmens3Purple.png",
-      "priceExalted": 277.6,
-      "priceDivine": 2.975,
-      "change7d": 61.4,
+      "priceExalted": 466.4,
+      "priceDivine": 4.999,
+      "change7d": 171.2,
       "sparkline7d": [
         172,
         123.2,
         225.2,
         245.1,
-        301
+        312.8
       ],
-      "volume": 1
+      "volume": 2
     },
     {
       "id": "omen-sinistral-exaltation",
@@ -389,9 +389,9 @@
       "pt": "Presságio da Exaltação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6d316b47ee/VoodooOmens2Yellow.png",
-      "priceExalted": 6.8,
-      "priceDivine": 0.073,
-      "change7d": 6.2,
+      "priceExalted": 6.9,
+      "priceDivine": 0.074,
+      "change7d": 7.8,
       "sparkline7d": [
         6.4,
         4.7,
@@ -401,7 +401,7 @@
         5.4,
         5.4
       ],
-      "volume": 16
+      "volume": 45
     },
     {
       "id": "omen-dextral-exaltation",
@@ -410,9 +410,9 @@
       "pt": "Presságio da Exaltação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed7cf06fa4/VoodooOmens3Yellow.png",
-      "priceExalted": 7.6,
-      "priceDivine": 0.081,
-      "change7d": -49.7,
+      "priceExalted": 10.8,
+      "priceDivine": 0.116,
+      "change7d": -28.5,
       "sparkline7d": [
         15.1,
         14.2,
@@ -422,7 +422,7 @@
         13.8,
         9.4
       ],
-      "volume": 66
+      "volume": 31
     },
     {
       "id": "omen-greater-exaltation",
@@ -431,9 +431,9 @@
       "pt": "Presságio da Exaltação Maior",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/22d9b6478d/VoodooOmens1Yellow.png",
-      "priceExalted": 3.8,
-      "priceDivine": 0.041,
-      "change7d": -54.8,
+      "priceExalted": 4.58,
+      "priceDivine": 0.049,
+      "change7d": -45.5,
       "sparkline7d": [
         8.4,
         6.6,
@@ -441,9 +441,9 @@
         6.4,
         6.5,
         7.9,
-        6.4
+        6.3
       ],
-      "volume": 180
+      "volume": 177
     },
     {
       "id": "omen-amelioration",
@@ -673,6 +673,27 @@
         0.45
       ],
       "volume": 5
+    },
+    {
+      "id": "essence-greater-command",
+      "dictionaryId": "essence-greater-command",
+      "en": "Greater Essence of Command",
+      "pt": "Essência de Ordem Superior",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQWxseUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/55b6ba3361/GreaterAllyEssence.png",
+      "priceExalted": 2,
+      "priceDivine": 0.021,
+      "change7d": -48.2,
+      "sparkline7d": [
+        3.86,
+        2.92,
+        3.63,
+        4.06,
+        3.93,
+        2.9,
+        3.6
+      ],
+      "volume": 10
     },
     {
       "id": "essence-perfect-battle",

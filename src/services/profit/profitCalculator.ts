@@ -5,6 +5,7 @@ import type {
   PriceSourceKind,
   ProfitBlueprint,
   ProfitBlueprintMetrics,
+  StepCurrencyMetric,
 } from '../../features/profit/types';
 import type { CraftingDataset, EconomyItem, LeagueEconomyData } from '../../types/poe2';
 import { getAvailableModsForClass } from '../crafting/oddsCalculator';
@@ -41,6 +42,7 @@ const BASIC_CURRENCY_FALLBACK_EX: Record<string, { nameEn: string; priceEx: numb
   'essence-greater-abrasion': { nameEn: 'Greater Essence of Abrasion', priceEx: 10 },
   'essence-greater-sorcery': { nameEn: 'Greater Essence of Sorcery', priceEx: 10 },
   'essence-greater-enhancement': { nameEn: 'Greater Essence of Enhancement', priceEx: 9 },
+  'essence-greater-command': { nameEn: 'Greater Essence of Command', priceEx: 12 },
   'essence-greater-electricity': { nameEn: 'Greater Essence of Electricity', priceEx: 8 },
   'essence-greater-flames': { nameEn: 'Greater Essence of Flames', priceEx: 8 },
   'essence-greater-ice': { nameEn: 'Greater Essence of Ice', priceEx: 8 },
@@ -95,118 +97,182 @@ export function computeNetBasesNeeded(tries: number, reforgeThreeToOne: boolean)
   return 1 + (2 / 3) * (n - 1);
 }
 
-interface CostProbPoint {
+export interface CostProbPoint {
   cost: number;
   prob: number;
 }
 
-function buildGeometricCostPmf(
+/**
+ * Closed-form geometric PMF builder with zero tail-truncation bias at ANY hitChance p >= 0.001.
+ * For small support (<= maxBins), emits exact discrete integer outcomes k = 1..maxK.
+ * For wide support (e.g. p = 0.0028 -> maxK ~ 3,000), partitions [1, maxK] into `maxBins`
+ * closed-form interval buckets using exact survival q^(a-1) - q^b and exact conditional
+ * expectation E[N | a <= N <= b], preserving mean and quantiles with <0.1% error in O(maxBins).
+ */
+export function buildGeometricCostPmf(
   hitChance: number,
   unitCost: number,
   fixedCost: number,
-  maxBins = 64
+  maxBins = 128
 ): CostProbPoint[] {
   const p = Math.min(1, Math.max(0.001, hitChance));
-  if (p >= 0.999 || unitCost <= 0) {
+  if (p >= 0.9999 || unitCost <= 0) {
     return [{ cost: fixedCost + unitCost, prob: 1 }];
   }
 
-  // Exact probabilities up to 99.5% CDF (capped at 400 tries for speed)
-  const maxK = Math.min(400, Math.max(1, Math.ceil(Math.log(0.005) / Math.log(1 - p))));
-  const raw: CostProbPoint[] = [];
-  let surv = 1;
-  for (let k = 1; k <= maxK; k++) {
-    const prob = surv * p;
-    raw.push({ cost: fixedCost + k * unitCost, prob });
-    surv *= 1 - p;
-  }
-  if (surv > 1e-6) {
-    // Place remaining tail mass at expected conditional tail cost (maxK + 1/p)
-    raw.push({ cost: fixedCost + (maxK + 1 / p) * unitCost, prob: surv });
+  const q = 1 - p;
+  // Cover 99.98% of probability mass without any artificial maxK = 400 cap
+  const maxK = Math.max(1, Math.ceil(Math.log(0.0002) / Math.log(q)));
+  const invP = 1 / p;
+
+  if (maxK <= maxBins) {
+    const exact: CostProbPoint[] = [];
+    let surv = 1;
+    for (let k = 1; k <= maxK; k++) {
+      const prob = surv * p;
+      exact.push({ cost: fixedCost + k * unitCost, prob });
+      surv *= q;
+    }
+    if (surv > 1e-9) {
+      exact.push({ cost: fixedCost + (maxK + invP) * unitCost, prob: surv });
+    }
+    return exact;
   }
 
-  if (raw.length <= maxBins) return raw;
+  const buckets: CostProbPoint[] = [];
+  const step = maxK / maxBins;
+  let prevEnd = 0;
 
-  // Compress into maxBins probability-weighted cost buckets
-  const step = raw.length / maxBins;
-  const compressed: CostProbPoint[] = [];
   for (let i = 0; i < maxBins; i++) {
-    const start = Math.floor(i * step);
-    const end = Math.min(raw.length, Math.floor((i + 1) * step));
-    let pSum = 0;
-    let cWeighted = 0;
-    for (let j = start; j < end; j++) {
-      pSum += raw[j].prob;
-      cWeighted += raw[j].cost * raw[j].prob;
+    const start = prevEnd + 1;
+    const end = i === maxBins - 1 ? maxK : Math.max(start, Math.floor((i + 1) * step));
+    if (start > maxK) break;
+    const qStart = Math.pow(q, start - 1);
+    const qEnd = Math.pow(q, end);
+    const prob = qStart - qEnd;
+    if (prob > 1e-12) {
+      // Exact closed-form E[N | start <= N <= end]:
+      // sum_{k=a}^b k * p * q^(k-1) = ((a - 1) + 1/p) * q^(a-1) - (b + 1/p) * q^b
+      const weightedSum = (start - 1 + invP) * qStart - (end + invP) * qEnd;
+      const condMeanK = weightedSum / prob;
+      buckets.push({ cost: fixedCost + condMeanK * unitCost, prob });
     }
-    if (pSum > 0) {
-      compressed.push({ cost: cWeighted / pSum, prob: pSum });
-    }
+    prevEnd = end;
   }
-  return compressed;
+
+  const tailSurv = Math.pow(q, maxK);
+  if (tailSurv > 1e-9) {
+    buckets.push({ cost: fixedCost + (maxK + invP) * unitCost, prob: tailSurv });
+  }
+
+  return buckets;
 }
 
-function convolveCostPmfs(a: CostProbPoint[], b: CostProbPoint[], maxBins = 80): CostProbPoint[] {
-  const combined: CostProbPoint[] = [];
-  for (const pa of a) {
-    for (const pb of b) {
-      const prob = pa.prob * pb.prob;
-      if (prob > 1e-9) {
-        combined.push({ cost: pa.cost + pb.cost, prob });
+function compressCostPmf(points: CostProbPoint[], maxBins = 128): CostProbPoint[] {
+  if (points.length === 0) return [];
+  const sorted = [...points].sort((x, y) => x.cost - y.cost);
+  if (sorted.length <= maxBins) {
+    // Merge identical-cost points cleanly
+    const merged: CostProbPoint[] = [];
+    for (const pt of sorted) {
+      const last = merged[merged.length - 1];
+      if (last && Math.abs(last.cost - pt.cost) < 1e-7) {
+        last.prob += pt.prob;
+      } else {
+        merged.push({ cost: pt.cost, prob: pt.prob });
       }
     }
-  }
-  if (combined.length <= maxBins) return combined;
-
-  combined.sort((x, y) => x.cost - y.cost);
-  const minC = combined[0].cost;
-  const maxC = combined[combined.length - 1].cost;
-  const span = Math.max(1e-6, maxC - minC);
-  const buckets = Array.from({ length: maxBins }, () => ({ costSum: 0, prob: 0 }));
-
-  for (const pt of combined) {
-    const idx = Math.min(maxBins - 1, Math.floor(((pt.cost - minC) / span) * maxBins));
-    buckets[idx].prob += pt.prob;
-    buckets[idx].costSum += pt.cost * pt.prob;
+    return merged;
   }
 
+  // Quantile-aware equal-mass compression keeps both P50/P90 body AND long tail razor-sharp!
+  const totalProb = sorted.reduce((acc, pt) => acc + pt.prob, 0);
+  const targetBinMass = totalProb / maxBins;
   const out: CostProbPoint[] = [];
-  for (const bk of buckets) {
-    if (bk.prob > 0) {
-      out.push({ cost: bk.costSum / bk.prob, prob: bk.prob });
+  let binProb = 0;
+  let binWeightedCost = 0;
+
+  for (const pt of sorted) {
+    binProb += pt.prob;
+    binWeightedCost += pt.cost * pt.prob;
+    if (binProb >= targetBinMass) {
+      out.push({ cost: binWeightedCost / binProb, prob: binProb });
+      binProb = 0;
+      binWeightedCost = 0;
     }
+  }
+  if (binProb > 1e-12) {
+    out.push({ cost: binWeightedCost / binProb, prob: binProb });
   }
   return out;
 }
 
+function convolveCostPmfs(a: CostProbPoint[], b: CostProbPoint[], maxBins = 128): CostProbPoint[] {
+  const combined: CostProbPoint[] = [];
+  for (const pa of a) {
+    for (const pb of b) {
+      const prob = pa.prob * pb.prob;
+      if (prob > 1e-10) {
+        combined.push({ cost: pa.cost + pb.cost, prob });
+      }
+    }
+  }
+  return compressCostPmf(combined, maxBins);
+}
+
+function shiftPmf(pmf: CostProbPoint[], deltaCost: number): CostProbPoint[] {
+  return pmf.map((pt) => ({ cost: Math.max(0, pt.cost + deltaCost), prob: pt.prob }));
+}
+
+function scalePmfProbs(pmf: CostProbPoint[], weight: number): CostProbPoint[] {
+  return pmf.map((pt) => ({ cost: pt.cost, prob: pt.prob * weight }));
+}
+
+function meanOfPmf(pmf: CostProbPoint[]): number {
+  let sum = 0;
+  let probSum = 0;
+  for (const pt of pmf) {
+    sum += pt.cost * pt.prob;
+    probSum += pt.prob;
+  }
+  return probSum > 0 ? sum / probSum : 0;
+}
+
 /**
- * Computes P(Total Craft Cost < Sell Price) as a percentage (0..100) for a single run,
- * using deterministic discrete convolution over the geometric attempt distributions.
+ * Extracts exact quantile (e.g. q=0.50 for P50, q=0.90 for P90) from a discrete cost PMF.
  */
-export function computeProfitProbabilityPercent(params: {
+export function extractPmfQuantile(pmf: CostProbPoint[], quantile: number): number {
+  if (pmf.length === 0) return 0;
+  const sorted = [...pmf].sort((a, b) => a.cost - b.cost);
+  const totalProb = sorted.reduce((acc, pt) => acc + pt.prob, 0);
+  const target = quantile * totalProb;
+  let cdf = 0;
+  for (const pt of sorted) {
+    cdf += pt.prob;
+    if (cdf + 1e-9 >= target) {
+      return pt.cost;
+    }
+  }
+  return sorted[sorted.length - 1].cost;
+}
+
+/**
+ * Builds the exact convolved total crafting-cost distribution across ALL steps,
+ * supporting:
+ * - Step 1 base consumption & 3:1 Reforging Bench recycling
+ * - Multi-step failure cascades (`resetsToStep1OnFail` at ANY step >= 2)
+ * - Partial salvage resale credit (`salvageRecoveryRate`) on rejected cascaded crafts
+ * - In-place retryable steps (e.g. Omen of Whittling + Chaos Orb)
+ */
+export function buildTotalCraftCostPmf(params: {
   stepMetrics: CraftStepMetrics[];
   baseCostExalted: number;
   baseConsumedOnStep1Fail: boolean;
   usesReforgeRecycling: boolean;
-  sellPriceExalted: number | null;
-}): number | null {
-  const {
-    stepMetrics,
-    baseCostExalted,
-    baseConsumedOnStep1Fail,
-    usesReforgeRecycling,
-    sellPriceExalted,
-  } = params;
-
-  if (sellPriceExalted === null || !Number.isFinite(sellPriceExalted) || sellPriceExalted <= 0) {
-    return null;
-  }
+}): CostProbPoint[] {
+  const { stepMetrics, baseCostExalted, baseConsumedOnStep1Fail, usesReforgeRecycling } = params;
 
   const firstStep = stepMetrics[0];
-  const secondStep = stepMetrics[1];
-  const resetsOnStep2Fail = Boolean(secondStep?.step.resetsToStep1OnFail);
-
-  // Build Step 1 single-cycle cost PMF
   const s1UnitBase = baseConsumedOnStep1Fail
     ? baseCostExalted * (usesReforgeRecycling ? 2 / 3 : 1)
     : 0;
@@ -214,7 +280,7 @@ export function computeProfitProbabilityPercent(params: {
     ? baseCostExalted * (usesReforgeRecycling ? 1 / 3 : 0)
     : baseCostExalted;
 
-  let totalPmf: CostProbPoint[] = firstStep
+  let curPmf: CostProbPoint[] = firstStep
     ? buildGeometricCostPmf(
         firstStep.hitChance,
         firstStep.costPerTryExalted + s1UnitBase,
@@ -222,33 +288,99 @@ export function computeProfitProbabilityPercent(params: {
       )
     : [{ cost: baseCostExalted, prob: 1 }];
 
-  if (resetsOnStep2Fail && secondStep) {
-    // Each failed Step 2 attempt forces a fresh Step 1 cycle + Step 2 currency cost
-    const s1MeanCycle = totalPmf.reduce((acc, pt) => acc + pt.cost * pt.prob, 0);
-    const cycleUnit = s1MeanCycle + secondStep.costPerTryExalted;
-    // Exact Step 2 geometric retries of (Step 1 + Step 2)
-    totalPmf = buildGeometricCostPmf(secondStep.hitChance, cycleUnit, 0);
-    for (let i = 2; i < stepMetrics.length; i++) {
-      const sm = stepMetrics[i];
+  for (let i = 1; i < stepMetrics.length; i++) {
+    const sm = stepMetrics[i];
+    if (sm.step.resetsToStep1OnFail) {
+      const p = Math.min(1, Math.max(0.001, sm.hitChance));
+      const q = 1 - p;
+      const priorMean = meanOfPmf(curPmf);
+      const rawSalvageRate = Math.min(0.75, Math.max(0, sm.step.salvageRecoveryRate ?? 0));
+      // Failed cycle spends (prior cycle + step currency) and recovers salvage on the rejected item
+      const salvageCredit = Math.min(
+        priorMean * rawSalvageRate,
+        (priorMean + sm.costPerTryExalted) * 0.85
+      );
+      const successCyclePmf = shiftPmf(curPmf, sm.costPerTryExalted);
+      const failedCyclePmf = shiftPmf(curPmf, sm.costPerTryExalted - salvageCredit);
+
+      if (p >= 0.9999) {
+        curPmf = successCyclePmf;
+        continue;
+      }
+
+      // Exact geometric mixture of K = 1..K_exact convolved cycles, plus closed-form tail
+      const kExactLimit = Math.min(20, Math.max(1, Math.ceil(Math.log(0.001) / Math.log(q))));
+      const mixture: CostProbPoint[] = [];
+      let accumFailPmf: CostProbPoint[] | null = null;
+      let surv = 1;
+
+      for (let k = 1; k <= kExactLimit; k++) {
+        const probK = surv * p;
+        const cycleK =
+          k === 1
+            ? successCyclePmf
+            : convolveCostPmfs(accumFailPmf!, successCyclePmf, 64);
+        mixture.push(...scalePmfProbs(cycleK, probK));
+        surv *= q;
+        if (k < kExactLimit) {
+          accumFailPmf =
+            accumFailPmf === null
+              ? failedCyclePmf
+              : convolveCostPmfs(accumFailPmf, failedCyclePmf, 64);
+        }
+      }
+
+      if (surv > 1e-6) {
+        const failedMean = meanOfPmf(failedCyclePmf);
+        const successMean = meanOfPmf(successCyclePmf);
+        // Conditional geometric tail E[K | K > kExactLimit] = kExactLimit + 1/p
+        const expectedExtraFails = kExactLimit + 1 / p - 1;
+        mixture.push({
+          cost: successMean + expectedExtraFails * failedMean,
+          prob: surv,
+        });
+      }
+
+      curPmf = compressCostPmf(mixture, 128);
+    } else {
       const stepPmf = buildGeometricCostPmf(sm.hitChance, sm.costPerTryExalted, 0);
-      totalPmf = convolveCostPmfs(totalPmf, stepPmf);
-    }
-  } else {
-    for (let i = 1; i < stepMetrics.length; i++) {
-      const sm = stepMetrics[i];
-      const stepPmf = buildGeometricCostPmf(sm.hitChance, sm.costPerTryExalted, 0);
-      totalPmf = convolveCostPmfs(totalPmf, stepPmf);
+      curPmf = convolveCostPmfs(curPmf, stepPmf, 128);
     }
   }
 
+  return curPmf;
+}
+
+/**
+ * Computes P(Total Craft Cost < Sell Price) as a percentage (0..100) for a single run,
+ * using the exact convolved crafting-cost distribution.
+ */
+export function computeProfitProbabilityPercent(params: {
+  stepMetrics: CraftStepMetrics[];
+  baseCostExalted: number;
+  baseConsumedOnStep1Fail: boolean;
+  usesReforgeRecycling: boolean;
+  sellPriceExalted: number | null;
+  precomputedPmf?: CostProbPoint[];
+}): number | null {
+  const { sellPriceExalted, precomputedPmf } = params;
+
+  if (sellPriceExalted === null || !Number.isFinite(sellPriceExalted) || sellPriceExalted <= 0) {
+    return null;
+  }
+
+  const totalPmf = precomputedPmf ?? buildTotalCraftCostPmf(params);
+
   let winProb = 0;
+  let totalProb = 0;
   for (const pt of totalPmf) {
+    totalProb += pt.prob;
     if (pt.cost < sellPriceExalted) {
       winProb += pt.prob;
     }
   }
-
-  return Number((Math.min(1, Math.max(0, winProb)) * 100).toFixed(1));
+  const normalized = totalProb > 0 ? winProb / totalProb : 0;
+  return Number((Math.min(1, Math.max(0, normalized)) * 100).toFixed(1));
 }
 
 /**
@@ -336,10 +468,15 @@ export interface ResolvedStepProbability {
 }
 
 /**
- * Resolves dynamic probability p_i = weight_target / weight_total_available from crafting-mods.json
- * when the blueprint's base item + targetModGroup exist in the crafting dataset.
- * Supports `targetModLabelContains` (disambiguating elemental variants) and `targetMaxTier`
- * (counting only sellable top tiers T1..T_k instead of all junk tiers).
+ * Resolves dynamic probability p_i from crafting-mods.json when the blueprint's base item +
+ * targetModGroup exist in the crafting dataset.
+ *
+ * Note on PoE 2 Transmute + Augment on a Normal base:
+ * Whether Transmute lands on Prefix (prob q) or Suffix (prob 1-q), applying Augment fills the
+ * opposite slot, so every 2-mod Magic item has 1 Prefix + 1 Suffix and the exact probability of
+ * hitting a target affix in slot S is q*(w/W_S) + (1-q)*(w/W_S) = w / W_S.
+ * When `step.rollsPerTry > 1` (e.g. slamming multiple Exalts on an open-affix Rare), applies
+ * multi-roll probability `1 - (1 - p_single)^rollsPerTry`.
  */
 export function resolveDynamicStepProbability(
   blueprint: ProfitBlueprint,
@@ -352,7 +489,6 @@ export function resolveDynamicStepProbability(
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  // Locate matching item class & base tags in crafting-mods.json
   let itemClassId = blueprint.itemClassId;
   let baseTags: string[] | undefined;
 
@@ -373,7 +509,6 @@ export function resolveDynamicStepProbability(
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  // If no specific base tags were matched, build union tags for the class
   if (!baseTags || baseTags.length === 0) {
     const cls = crafting.itemClasses.find((c) => c.id === itemClassId);
     if (cls) {
@@ -417,7 +552,6 @@ export function resolveDynamicStepProbability(
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  // Apply optional targetMaxTier filter across ALL matching groups (e.g. T1 of any sellable +4 school / +3 all)
   const maxTier =
     typeof step.targetMaxTier === 'number' && step.targetMaxTier >= 1
       ? step.targetMaxTier
@@ -428,7 +562,7 @@ export function resolveDynamicStepProbability(
 
   let targetWeight = 0;
   let matchedTierCount = 0;
-  let totalTiersInFirst = sameSlotMatches[0].availableTiers.length;
+  const totalTiersInFirst = sameSlotMatches[0].availableTiers.length;
 
   for (const m of sameSlotMatches) {
     const eligible = maxTier
@@ -444,7 +578,6 @@ export function resolveDynamicStepProbability(
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  // Compute total available pool weight for the same affix slot (prefix or suffix)
   const slotTotalWeight = allMods
     .filter((m) => m.group.slot === targetSlot)
     .reduce((sum, m) => sum + m.totalGroupWeight, 0);
@@ -453,22 +586,32 @@ export function resolveDynamicStepProbability(
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  const p = Math.min(1, Math.max(0.001, targetWeight / slotTotalWeight));
+  const singleRollP = Math.min(1, Math.max(0.001, targetWeight / slotTotalWeight));
+  const rollsPerTry =
+    typeof step.rollsPerTry === 'number' && step.rollsPerTry > 1
+      ? Math.min(6, Math.floor(step.rollsPerTry))
+      : 1;
+  const effectiveP =
+    rollsPerTry > 1
+      ? Math.min(1, 1 - Math.pow(1 - singleRollP, rollsPerTry))
+      : singleRollP;
+
   const tierRangeLabel =
     maxTier === 1
       ? 'T1 only'
       : maxTier
       ? `T1–T${Math.min(maxTier, totalTiersInFirst)}`
       : `All tiers`;
+  const rollSuffix = rollsPerTry > 1 ? ` · ${rollsPerTry} rolls/try` : '';
   const tierSummary =
-    sameSlotMatches.length > 1
+    (sameSlotMatches.length > 1
       ? `${sameSlotMatches.length} mod variants • ${tierRangeLabel} (${matchedTierCount} tiers)`
       : maxTier === 1
       ? `T1 only (${sameSlotMatches[0].availableTiers[0]?.statEn ?? 'T1'})`
-      : `${tierRangeLabel} of ${totalTiersInFirst}`;
+      : `${tierRangeLabel} of ${totalTiersInFirst}`) + rollSuffix;
 
   return {
-    hitChance: p,
+    hitChance: effectiveP,
     source: 'dynamic_weight',
     targetWeightUsed: targetWeight,
     poolWeightUsed: slotTotalWeight,
@@ -483,6 +626,10 @@ export function resolveDynamicStepProbability(
 /**
  * Pure financial calculator for a single PoE 2 Profit Blueprint.
  * All costs and prices are normalized in Exalted Orbs.
+ *
+ * - EV Cost is exact across multi-step cascades and salvage recovery.
+ * - P50 Median and P90 Budget are extracted directly from the convolved total-cost PMF
+ *   (eliminating marginal quantile summation errors).
  */
 export function calculateBlueprintProfit(params: {
   blueprint: ProfitBlueprint;
@@ -521,9 +668,36 @@ export function calculateBlueprintProfit(params: {
     const expectedTries = computeExpectedTries(resolved.hitChance);
     const p50Tries = computeP50Tries(resolved.hitChance);
     const p90Tries = computeP90Tries(resolved.hitChance);
-    const currency = resolveCurrencyCost(step.currencyId, economy);
-    const qty = Math.max(0, step.currencyQtyPerTry);
-    const costPerTryExalted = currency.unitCostExalted * qty;
+
+    const primaryCurrency = resolveCurrencyCost(step.currencyId, economy);
+    const primaryQty = Math.max(0, step.currencyQtyPerTry);
+    const currencyBreakdown: StepCurrencyMetric[] = [
+      {
+        currencyId: step.currencyId,
+        nameEn: primaryCurrency.nameEn,
+        qtyPerTry: primaryQty,
+        unitCostExalted: primaryCurrency.unitCostExalted,
+        iconUrl: primaryCurrency.iconUrl,
+      },
+    ];
+
+    for (const extra of step.extraCurrencies ?? []) {
+      const extraQty = Math.max(0, extra.qtyPerTry);
+      if (extraQty <= 0) continue;
+      const resolvedExtra = resolveCurrencyCost(extra.currencyId, economy);
+      currencyBreakdown.push({
+        currencyId: extra.currencyId,
+        nameEn: resolvedExtra.nameEn,
+        qtyPerTry: extraQty,
+        unitCostExalted: resolvedExtra.unitCostExalted,
+        iconUrl: resolvedExtra.iconUrl,
+      });
+    }
+
+    const costPerTryExalted = currencyBreakdown.reduce(
+      (sum, c) => sum + c.unitCostExalted * c.qtyPerTry,
+      0
+    );
 
     return {
       step,
@@ -532,9 +706,10 @@ export function calculateBlueprintProfit(params: {
       expectedTries,
       p50Tries,
       p90Tries,
-      currencyUnitCostExalted: currency.unitCostExalted,
-      currencyNameEn: currency.nameEn,
-      currencyIconUrl: currency.iconUrl,
+      currencyUnitCostExalted: primaryCurrency.unitCostExalted,
+      currencyNameEn: primaryCurrency.nameEn,
+      currencyIconUrl: primaryCurrency.iconUrl,
+      currencyBreakdown,
       costPerTryExalted,
       evStepCostExalted: expectedTries * costPerTryExalted,
       p50StepCostExalted: p50Tries * costPerTryExalted,
@@ -552,46 +727,49 @@ export function calculateBlueprintProfit(params: {
     baseConsumedOnStep1Fail && firstStep?.step.reforgeThreeToOne
   );
 
-  // If Step 2 explicitly resets back to Step 1 on fail (without salvage resale), cascade Step 1's cost
-  const secondStep = stepMetrics[1];
-  const cascadeEvMult =
-    secondStep?.step.resetsToStep1OnFail ? secondStep.expectedTries : 1;
-  const cascadeP50Mult =
-    secondStep?.step.resetsToStep1OnFail ? secondStep.p50Tries : 1;
-  const cascadeP90Mult =
-    secondStep?.step.resetsToStep1OnFail ? secondStep.p90Tries : 1;
-
-  const evBaseComponent =
-    (baseConsumedOnStep1Fail && firstStep
+  // Exact sequential EV tracking across ALL steps (supports multi-step cascade & salvage credit)
+  let evBaseRunning =
+    baseConsumedOnStep1Fail && firstStep
       ? baseCostExalted * computeNetBasesNeeded(firstStep.expectedTries, usesReforgeRecycling)
-      : baseCostExalted) * cascadeEvMult;
+      : baseCostExalted;
+  let evStepsRunning = firstStep ? firstStep.evStepCostExalted : 0;
+  let evSalvageCreditRunning = 0;
+  let totalCascadeMult = 1;
+  let anyCascade = false;
 
-  const p50BaseComponent =
-    (baseConsumedOnStep1Fail && firstStep
-      ? baseCostExalted * computeNetBasesNeeded(firstStep.p50Tries, usesReforgeRecycling)
-      : baseCostExalted) * cascadeP50Mult;
+  for (let i = 1; i < stepMetrics.length; i++) {
+    const sm = stepMetrics[i];
+    if (sm.step.resetsToStep1OnFail) {
+      anyCascade = true;
+      const eN = sm.expectedTries;
+      const priorNetCost = Math.max(0, evBaseRunning + evStepsRunning - evSalvageCreditRunning);
+      const rawSalvageRate = Math.min(0.75, Math.max(0, sm.step.salvageRecoveryRate ?? 0));
+      const salvagePerFail = Math.min(
+        priorNetCost * rawSalvageRate,
+        (priorNetCost + sm.costPerTryExalted) * 0.85
+      );
+      totalCascadeMult *= eN;
+      evBaseRunning *= eN;
+      evStepsRunning = evStepsRunning * eN + sm.evStepCostExalted;
+      evSalvageCreditRunning = evSalvageCreditRunning * eN + (eN - 1) * salvagePerFail;
+    } else {
+      evStepsRunning += sm.evStepCostExalted;
+    }
+  }
 
-  const p90BaseComponent =
-    (baseConsumedOnStep1Fail && firstStep
-      ? baseCostExalted * computeNetBasesNeeded(firstStep.p90Tries, usesReforgeRecycling)
-      : baseCostExalted) * cascadeP90Mult;
+  // Build exact convolved cost PMF for true joint P50, P90, and P(Cost < Sell)
+  const totalPmf = buildTotalCraftCostPmf({
+    stepMetrics,
+    baseCostExalted,
+    baseConsumedOnStep1Fail,
+    usesReforgeRecycling,
+  });
 
-  const evStepsTotal = stepMetrics.reduce(
-    (sum, s, idx) => sum + s.evStepCostExalted * (idx === 0 ? cascadeEvMult : 1),
-    0
+  const evCostExalted = Number(
+    Math.max(0, evBaseRunning + evStepsRunning - evSalvageCreditRunning).toFixed(2)
   );
-  const p50StepsTotal = stepMetrics.reduce(
-    (sum, s, idx) => sum + s.p50StepCostExalted * (idx === 0 ? cascadeP50Mult : 1),
-    0
-  );
-  const p90StepsTotal = stepMetrics.reduce(
-    (sum, s, idx) => sum + s.p90StepCostExalted * (idx === 0 ? cascadeP90Mult : 1),
-    0
-  );
-
-  const evCostExalted = Number((evBaseComponent + evStepsTotal).toFixed(2));
-  const p50CostExalted = Number((p50BaseComponent + p50StepsTotal).toFixed(2));
-  const p90BudgetExalted = Number((p90BaseComponent + p90StepsTotal).toFixed(2));
+  const p50CostExalted = Number(extractPmfQuantile(totalPmf, 0.5).toFixed(2));
+  const p90BudgetExalted = Number(extractPmfQuantile(totalPmf, 0.9).toFixed(2));
 
   const hasManualOverride =
     typeof manualSellPriceOverrideExalted === 'number' &&
@@ -634,6 +812,7 @@ export function calculateBlueprintProfit(params: {
     baseConsumedOnStep1Fail,
     usesReforgeRecycling,
     sellPriceExalted,
+    precomputedPmf: totalPmf,
   });
 
   return {
@@ -642,10 +821,11 @@ export function calculateBlueprintProfit(params: {
     isManualBaseOverride: hasManualBaseOverride,
     baseConsumedOnStep1Fail,
     usesReforgeRecycling,
-    cascadesOnStep2Fail: Boolean(secondStep?.step.resetsToStep1OnFail),
-    cascadeMultiplierEv: Number(cascadeEvMult.toFixed(2)),
-    evBaseComponentExalted: Number(evBaseComponent.toFixed(2)),
-    evStepsComponentExalted: Number(evStepsTotal.toFixed(2)),
+    cascadesOnStep2Fail: anyCascade,
+    cascadeMultiplierEv: Number(totalCascadeMult.toFixed(2)),
+    evBaseComponentExalted: Number(evBaseRunning.toFixed(2)),
+    evStepsComponentExalted: Number(evStepsRunning.toFixed(2)),
+    evSalvageCreditExalted: Number(evSalvageCreditRunning.toFixed(2)),
     evCostExalted,
     p50CostExalted,
     p90BudgetExalted,

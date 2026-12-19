@@ -1,11 +1,12 @@
 /**
  * Cloudflare Worker Entrypoint (Workers with Static Assets)
  *
- * Routes `/api/market-validate` (GET/POST) and `/api/economy` (GET) to our PoE 2
- * edge handlers with CORS enabled so GitHub Pages (`luxkao.github.io/poe2lens`)
+ * Routes `/api/market-validate` (GET/POST) and `/api/economy` (GET) to our hardened
+ * PoE 2 edge handlers with Origin-allowlist CORS so GitHub Pages (`luxkao.github.io/poe2lens`)
  * can call this Worker directly as its dynamic backend.
  */
 
+import { handleCorsPreflight } from '../functions/api/cors';
 import { onRequestGet as handleEconomy } from '../functions/api/economy';
 import { handleMarketValidateRequest } from '../functions/api/market-validate';
 
@@ -21,15 +22,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
-          'Access-Control-Max-Age': '86400',
-        },
-      });
+      return handleCorsPreflight(request);
     }
 
     if (

@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-19T18:07:51.149Z",
+  "updatedAt": "2026-12-19T18:15:32.699Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -682,6 +682,27 @@
         10.1
       ],
       "volume": 1
+    },
+    {
+      "id": "essence-greater-command",
+      "dictionaryId": "essence-greater-command",
+      "en": "Greater Essence of Command",
+      "pt": "Essência de Ordem Superior",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQWxseUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/55b6ba3361/GreaterAllyEssence.png",
+      "priceExalted": 8.6,
+      "priceDivine": 0.024,
+      "change7d": 1.9,
+      "sparkline7d": [
+        8.4,
+        8.7,
+        8.6,
+        8.3,
+        8.4,
+        8.7,
+        8.6
+      ],
+      "volume": 1750
     },
     {
       "id": "essence-perfect-battle",
