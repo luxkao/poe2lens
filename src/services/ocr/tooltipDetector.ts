@@ -320,11 +320,16 @@ export function detectTooltipInFrame(
     return (bestT + bestB) * 0.5;
   };
 
+  // On tall portrait phone screens (9:20), height can be >2x width.
+  // Use refH capped at ~1.45*width for vertical tooltip proportions so title bars & height coverage
+  // stay physically proportional to PoE 2 tooltips instead of bloating to swallow TV bezels/streets!
+  const refH = Math.min(height, Math.round(width * 1.45));
+
   const minBoxW = Math.round(width * 0.30);
   const maxBoxW = Math.round(width * 0.92);
-  const minBoxH = Math.round(height * 0.075);
-  const maxBoxH = Math.round(height * 0.78);
-  const minSpacingY = Math.max(4, Math.round(height * 0.032));
+  const minBoxH = Math.round(refH * 0.075);
+  const maxBoxH = Math.round(refH * 0.80);
+  const minSpacingY = Math.max(4, Math.round(refH * 0.032));
 
   let bestDetected: DetectedTooltip | null = null;
   let bestScore = 0;
@@ -361,16 +366,16 @@ export function detectTooltipInFrame(
       );
 
       for (const rawY1 of topRows) {
-        // Extend rawY1 upward if a parallel title-bar top border sits 3..7.5% above it
+        // Extend rawY1 upward if a parallel title-bar top border sits 3..7.5% (of refH) above it
         // AND the strip above is not brighter than the tooltip interior below (avoids pulling in inventory above Shark Fin!)
         let extendedY1 = rawY1;
-        const minBarH = Math.max(4, Math.round(height * 0.03));
-        const maxBarH = Math.round(height * 0.075);
+        const minBarH = Math.max(4, Math.round(refH * 0.03));
+        const maxBarH = Math.round(refH * 0.075);
         const belowSampleMean = rectMeanLum(
           x1 + 2,
           rawY1 + 1,
           x2 - 2,
-          Math.min(height - 1, rawY1 + Math.round(height * 0.08))
+          Math.min(height - 1, rawY1 + Math.round(refH * 0.08))
         );
         let bestAboveEdge = 0;
         for (
@@ -415,8 +420,8 @@ export function detectTooltipInFrame(
           const tiltedY1 = findTiltedTopY(y1, x1, x2);
 
           const headerH = Math.max(
-            Math.round(height * 0.048),
-            Math.min(Math.round(boxH * 0.42), Math.round(height * 0.08))
+            Math.round(refH * 0.048),
+            Math.min(Math.round(boxH * 0.42), Math.round(refH * 0.08))
           );
           const hy1 = Math.min(height - 1, tiltedY1 + 1);
           const hy2 = Math.min(y2 - 1, tiltedY1 + headerH);
@@ -425,10 +430,11 @@ export function detectTooltipInFrame(
           const headerMean = rectMeanLum(x1 + 2, hy1, x2 - 2, hy2);
           if (headerMean > 158) continue;
 
-          // Physical TV-bezel rejection: only triggers near the top bezel (dark room wall above -> bright TV below)
-          if (tiltedY1 >= 4 && tiltedY1 < height * 0.24) {
+          // Physical TV-bezel rejection at ANY Y (on tall 9:20 phones the TV bezel sits around y = 0.24..0.38!):
+          // Rejects pitch-dark room wall/bezel above transitioning into brighter TV screen below.
+          if (tiltedY1 >= 4) {
             const aboveMean = rectMeanLum(x1 + 3, Math.max(0, tiltedY1 - 5), x2 - 3, tiltedY1 - 2);
-            if (aboveMean < 65 && aboveMean < headerMean - 18) continue;
+            if (aboveMean < 72 && aboveMean < headerMean - 18) continue;
           }
 
           // O(1) tooltip body darkness (PoE 2 tooltips have dark translucent bodies below their header)
@@ -445,7 +451,7 @@ export function detectTooltipInFrame(
           const bodyDarkBonus = bodyMean < 85 ? 0.08 : 0;
           const darkBonus = headerMean < 122 ? 1 : 0.72;
           const centerBonus = Math.max(0, 1 - Math.hypot((cx - 0.5) * 2.2, (cy - 0.44) * 0.85));
-          const heightCoverage = Math.min(1, boxH / (height * 0.24));
+          const heightCoverage = Math.min(1, boxH / (refH * 0.24));
 
           // O(1) branch-and-bound pruning: skip pixel loop if even max textScore + accentBonus can't beat bestScore!
           const baseScore =
@@ -499,7 +505,7 @@ export function detectTooltipInFrame(
 
           const score = baseScore + textScore * 0.15 + accentBonus;
 
-          if (score > bestScore && score >= 0.48) {
+          if (score > bestScore && score >= 0.52) {
             bestScore = score;
 
             let rarityHint: DetectedTooltipHint = 'currency';
@@ -517,20 +523,20 @@ export function detectTooltipInFrame(
 
             // Tight-enough top margin so background scenery above tilted borders isn't pulled in,
             // while tiltedY1 already shifted up to the higher corner!
-            const topPad = Math.max(1, Math.round(height * 0.009));
-            const visualY1 = Math.max(0, tiltedY1 - Math.round(height * 0.005));
+            const topPad = Math.max(1, Math.round(refH * 0.009));
+            const visualY1 = Math.max(0, tiltedY1 - Math.round(refH * 0.005));
             const visualH = Math.min(height - visualY1, y2 - visualY1);
             const ocrHeaderY = Math.max(0, tiltedY1 - topPad);
             const ocrHeaderH =
               rarityHint === 'unique'
-                ? Math.round(height * 0.088)
+                ? Math.round(refH * 0.088)
                 : rarityHint === 'quest'
-                ? Math.round(height * 0.095)
+                ? Math.round(refH * 0.095)
                 : rarityHint === 'rare' || rarityHint === 'magic'
-                ? Math.round(height * 0.082)
+                ? Math.round(refH * 0.082)
                 : rarityHint === 'gem'
-                ? Math.round(height * 0.068)
-                : Math.round(height * 0.072);
+                ? Math.round(refH * 0.068)
+                : Math.round(refH * 0.072);
 
             bestDetected = {
               box: {
@@ -622,7 +628,7 @@ export function preprocessTooltipHeaderForOcr(source: ImageData): ImageData {
   const cutoff = Math.min(220, Math.max(95, Math.round(otsuThresh + 14)));
   const softBand = 22;
 
-  const pad = 20;
+  const pad = 12;
   const outW = width + pad * 2;
   const outH = height + pad * 2;
   const out = new Uint8ClampedArray(outW * outH * 4);

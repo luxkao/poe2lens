@@ -48,9 +48,11 @@ export class LocalTesseractProvider implements OcrProvider {
       const lang = this.getTesseractLang();
       this.workerPromise = (async () => {
         const { createWorker, PSM } = await import('tesseract.js');
-        // Single active language model runs ~3-4x faster on mobile WASM;
-        // Latin models (por/spa/deu/fra) also recognize English A-Z cleanly.
+        // Use Tesseract 4.0.0_fast quantized LSTM models (3-4x faster on mobile ARM WASM,
+        // ~3x smaller download) + disable double-pass auto-inversion since our preprocessor
+        // ALWAYS produces black ink on pure white paper!
         const worker = await createWorker(lang, 1, {
+          langPath: 'https://tessdata.projectnaptha.com/4.0.0_fast',
           logger: (msg) => {
             if (this.onProgress && typeof msg.progress === 'number') {
               this.onProgress(msg.status ?? 'processing', msg.progress);
@@ -59,6 +61,7 @@ export class LocalTesseractProvider implements OcrProvider {
         });
         await worker.setParameters({
           tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+          tessedit_do_invert: '0',
         });
         return worker;
       })();

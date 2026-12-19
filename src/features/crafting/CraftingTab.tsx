@@ -1,19 +1,24 @@
 import {
-  CheckSquare,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Dices,
   ExternalLink,
+  Hammer,
+  Lock,
+  Plus,
   RotateCcw,
   Search,
   Sparkles,
-  Square,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
   calculateCraftingOdds,
   getAvailableModsForClass,
+  type AvailableModGroup,
 } from '../../services/crafting/oddsCalculator';
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
 import type {
@@ -32,13 +37,22 @@ interface CraftingTabProps {
   preselectedBaseId?: string;
 }
 
+type ForgeRarity = 'magic' | 'rare';
+
+interface SlottedMod {
+  groupId: string;
+  tierNum: number | null; // null = any tier in this mod group
+}
+
 const ILVL_PRESETS = [45, 65, 75, 81, 82, 84];
 
 const SLOT_GROUPS: Array<{ id: CraftingItemClass['slotGroup']; label: string }> = [
   { id: 'weapon', label: 'Weapons' },
-  { id: 'armour', label: 'Armour & Off-Hand' },
-  { id: 'jewellery', label: 'Jewellery & Flasks' },
+  { id: 'armour', label: 'Armour' },
+  { id: 'jewellery', label: 'Jewellery' },
 ];
+
+const EMPTY_THREE: [SlottedMod | null, SlottedMod | null, SlottedMod | null] = [null, null, null];
 
 export function CraftingTab({
   crafting,
@@ -48,47 +62,61 @@ export function CraftingTab({
   preselectedClassId,
   preselectedBaseId,
 }: CraftingTabProps) {
-  const [slotGroup, setSlotGroup] = useState<CraftingItemClass['slotGroup']>('weapon');
-  const [selectedClassId, setSelectedClassId] = useState<string>('wand');
-  const [selectedBaseId, setSelectedBaseId] = useState<string>('');
-  const [baseSearch, setBaseSearch] = useState('');
+  // Diegetic Forge state: starts empty until user taps '+' (or arrives from Scanner/Glossary)
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+  const [selectedBaseId, setSelectedBaseId] = useState<string | null>(null); // null = Any base of class
+  const [rarity, setRarity] = useState<ForgeRarity>('rare');
   const [ilvl, setIlvl] = useState<number>(82);
-  const [activeSlot, setActiveSlot] = useState<ModSlot>('prefix');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-  const [selectedTargets, setSelectedTargets] = useState<Set<string>>(() => new Set());
+  const [showIlvlDrawer, setShowIlvlDrawer] = useState(false);
+
+  // 3 Prefix slots + 3 Suffix slots
+  const [prefixSlots, setPrefixSlots] =
+    useState<[SlottedMod | null, SlottedMod | null, SlottedMod | null]>(EMPTY_THREE);
+  const [suffixSlots, setSuffixSlots] =
+    useState<[SlottedMod | null, SlottedMod | null, SlottedMod | null]>(EMPTY_THREE);
   const [specialModifierId, setSpecialModifierId] = useState<string | null>(null);
 
+  // Item Forge Picker Modal (Step 1: Class -> Step 2: Optional Base)
+  const [itemPickerOpen, setItemPickerOpen] = useState(false);
+  const [pickerSlotGroup, setPickerSlotGroup] = useState<CraftingItemClass['slotGroup']>('weapon');
+  const [pickerStep, setPickerStep] = useState<'class' | 'base'>('class');
+  const [pickerClassId, setPickerClassId] = useState<string | null>(null);
+  const [baseSearch, setBaseSearch] = useState('');
+
+  // Mod Slot Picker Modal (opened by tapping any Prefix or Suffix slot)
+  const [modPickerTarget, setModPickerTarget] = useState<{
+    slot: ModSlot;
+    index: 0 | 1 | 2;
+  } | null>(null);
+  const [modSearch, setModSearch] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [expandedModGroupId, setExpandedModGroupId] = useState<string | null>(null);
+
+  // Handle deep-link from Scanner or Glossary
   useEffect(() => {
     if (!crafting) return;
     if (preselectedClassId) {
       const targetClass = crafting.itemClasses.find((c) => c.id === preselectedClassId);
       if (targetClass) {
-        setSlotGroup(targetClass.slotGroup);
         setSelectedClassId(targetClass.id);
-        setSelectedTargets(new Set());
-        setBaseSearch('');
+        setPickerSlotGroup(targetClass.slotGroup);
+        setSelectedBaseId(preselectedBaseId ?? null);
+        setPrefixSlots(EMPTY_THREE);
+        setSuffixSlots(EMPTY_THREE);
+        setSpecialModifierId(null);
       }
-    }
-    if (preselectedBaseId) {
-      setSelectedBaseId(preselectedBaseId);
     }
   }, [crafting, preselectedClassId, preselectedBaseId]);
 
-  const classesInSlot = useMemo(() => {
-    if (!crafting) return [];
-    return crafting.itemClasses.filter((c) => c.slotGroup === slotGroup);
-  }, [crafting, slotGroup]);
-
   const activeClass = useMemo(() => {
-    if (!crafting) return null;
-    return (
-      crafting.itemClasses.find((c) => c.id === selectedClassId) ??
-      classesInSlot[0] ??
-      crafting.itemClasses[0] ??
-      null
-    );
-  }, [crafting, selectedClassId, classesInSlot]);
+    if (!crafting || !selectedClassId) return null;
+    return crafting.itemClasses.find((c) => c.id === selectedClassId) ?? null;
+  }, [crafting, selectedClassId]);
+
+  const activeBase = useMemo(() => {
+    if (!activeClass || !selectedBaseId) return null;
+    return activeClass.bases.find((b) => b.id === selectedBaseId) ?? null;
+  }, [activeClass, selectedBaseId]);
 
   const getBaseLocalized = (baseId: string, ptFallback: string, enName: string) => {
     if (gameLang === 'en') return null;
@@ -97,26 +125,7 @@ export function CraftingTab({
     return loc;
   };
 
-  const filteredBases = useMemo(() => {
-    if (!activeClass) return [];
-    const q = baseSearch.trim().toLowerCase();
-    if (!q) return activeClass.bases;
-    return activeClass.bases.filter((b) => {
-      const loc = getBaseLocalized(b.id, b.pt, b.en) ?? '';
-      return b.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
-    });
-  }, [activeClass, baseSearch, gameLang, localizedNames]);
-
-  const activeBase = useMemo(() => {
-    if (!activeClass) return null;
-    return (
-      filteredBases.find((b) => b.id === selectedBaseId) ??
-      filteredBases[0] ??
-      activeClass.bases[0] ??
-      null
-    );
-  }, [activeClass, filteredBases, selectedBaseId]);
-
+  // All eligible mods for placed item (if specific base chosen, filters by base spawnTags; else full class pool)
   const allClassMods = useMemo(() => {
     if (!crafting || !activeClass) return [];
     return getAvailableModsForClass(
@@ -128,28 +137,164 @@ export function CraftingTab({
     );
   }, [crafting, activeClass, activeBase, ilvl]);
 
-  const visibleMods = useMemo(() => {
-    return allClassMods.filter(({ group }) => {
-      if (group.slot !== activeSlot) return false;
-      if (selectedTags.length === 0) return true;
-      return selectedTags.some((tag) => group.tags.includes(tag));
-    });
-  }, [allClassMods, activeSlot, selectedTags]);
+  const modById = useMemo(() => {
+    const map = new Map<string, AvailableModGroup>();
+    for (const item of allClassMods) {
+      map.set(item.group.id, item);
+    }
+    return map;
+  }, [allClassMods]);
 
   const activeSpecialModifier = useMemo(() => {
     if (!crafting || !specialModifierId) return null;
     return crafting.specialModifiers.find((m) => m.id === specialModifierId) ?? null;
   }, [crafting, specialModifierId]);
 
+  // Convert active slotted mods into target keys for the Odds Calculator
+  const activeSlottedTargetKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const activePrefixes = rarity === 'magic' ? prefixSlots.slice(0, 1) : prefixSlots;
+    const activeSuffixes = rarity === 'magic' ? suffixSlots.slice(0, 1) : suffixSlots;
+    for (const s of [...activePrefixes, ...activeSuffixes]) {
+      if (!s) continue;
+      if (!modById.has(s.groupId)) continue;
+      if (s.tierNum !== null) {
+        keys.add(`tier:${s.groupId}:${s.tierNum}`);
+      } else {
+        keys.add(`group:${s.groupId}`);
+      }
+    }
+    return keys;
+  }, [rarity, prefixSlots, suffixSlots, modById]);
+
   const odds = useMemo(
     () =>
       calculateCraftingOdds({
         allClassMods,
-        selectedTargetKeys: selectedTargets,
+        selectedTargetKeys: activeSlottedTargetKeys,
         specialModifier: activeSpecialModifier,
       }),
-    [allClassMods, selectedTargets, activeSpecialModifier]
+    [allClassMods, activeSlottedTargetKeys, activeSpecialModifier]
   );
+
+  // Pool totals per slot (used for individual slot roll % badge)
+  const slotPoolWeights = useMemo(() => {
+    let prefix = 0;
+    let suffix = 0;
+    for (const m of allClassMods) {
+      if (m.group.slot === 'prefix') prefix += m.totalGroupWeight;
+      else suffix += m.totalGroupWeight;
+    }
+    return { prefix, suffix, total: prefix + suffix };
+  }, [allClassMods]);
+
+  // Picker helpers
+  const pickerClasses = useMemo(() => {
+    if (!crafting) return [];
+    return crafting.itemClasses.filter((c) => c.slotGroup === pickerSlotGroup);
+  }, [crafting, pickerSlotGroup]);
+
+  const pickerActiveClass = useMemo(() => {
+    if (!crafting || !pickerClassId) return null;
+    return crafting.itemClasses.find((c) => c.id === pickerClassId) ?? null;
+  }, [crafting, pickerClassId]);
+
+  const filteredPickerBases = useMemo(() => {
+    if (!pickerActiveClass) return [];
+    const q = baseSearch.trim().toLowerCase();
+    if (!q) return pickerActiveClass.bases;
+    return pickerActiveClass.bases.filter((b) => {
+      const loc = getBaseLocalized(b.id, b.pt, b.en) ?? '';
+      return b.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
+    });
+  }, [pickerActiveClass, baseSearch, gameLang, localizedNames]);
+
+  // Mod Picker filtered list
+  const pickerModList = useMemo(() => {
+    if (!modPickerTarget) return [];
+    const q = modSearch.trim().toLowerCase();
+    return allClassMods.filter(({ group }) => {
+      if (group.slot !== modPickerTarget.slot) return false;
+      if (selectedTags.length > 0 && !selectedTags.some((t) => group.tags.includes(t))) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        group.labelEn.toLowerCase().includes(q) ||
+        group.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [allClassMods, modPickerTarget, selectedTags, modSearch]);
+
+  const openItemPicker = () => {
+    if (activeClass) {
+      setPickerSlotGroup(activeClass.slotGroup);
+      setPickerClassId(activeClass.id);
+    }
+    setPickerStep('class');
+    setBaseSearch('');
+    setItemPickerOpen(true);
+  };
+
+  const commitForgeItem = (classId: string, baseId: string | null) => {
+    const classChanged = classId !== selectedClassId || baseId !== selectedBaseId;
+    setSelectedClassId(classId);
+    setSelectedBaseId(baseId);
+    if (classChanged) {
+      setPrefixSlots(EMPTY_THREE);
+      setSuffixSlots(EMPTY_THREE);
+      setSpecialModifierId(null);
+    }
+    setItemPickerOpen(false);
+  };
+
+  const clearForgeItem = () => {
+    setSelectedClassId(null);
+    setSelectedBaseId(null);
+    setPrefixSlots(EMPTY_THREE);
+    setSuffixSlots(EMPTY_THREE);
+    setSpecialModifierId(null);
+  };
+
+  const openModPicker = (slot: ModSlot, index: 0 | 1 | 2) => {
+    if (!activeClass) {
+      openItemPicker();
+      return;
+    }
+    if (rarity === 'magic' && index > 0) {
+      setRarity('rare');
+      return;
+    }
+    setModSearch('');
+    setSelectedTags([]);
+    setExpandedModGroupId(null);
+    setModPickerTarget({ slot, index });
+  };
+
+  const setSlotMod = (slot: ModSlot, index: 0 | 1 | 2, mod: SlottedMod | null) => {
+    if (slot === 'prefix') {
+      setPrefixSlots((prev) => {
+        const next: [SlottedMod | null, SlottedMod | null, SlottedMod | null] = [...prev];
+        next[index] = mod;
+        return next;
+      });
+    } else {
+      setSuffixSlots((prev) => {
+        const next: [SlottedMod | null, SlottedMod | null, SlottedMod | null] = [...prev];
+        next[index] = mod;
+        return next;
+      });
+    }
+    if (mod !== null) {
+      setModPickerTarget(null);
+    }
+  };
+
+  const clearAllSlots = () => {
+    setPrefixSlots(EMPTY_THREE);
+    setSuffixSlots(EMPTY_THREE);
+    setSpecialModifierId(null);
+  };
 
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
@@ -157,276 +302,465 @@ export function CraftingTab({
     );
   };
 
-  const toggleGroupTarget = (groupId: string) => {
-    setSelectedTargets((prev) => {
-      const next = new Set(prev);
-      const groupKey = `group:${groupId}`;
-      if (next.has(groupKey)) {
-        next.delete(groupKey);
-      } else {
-        for (const k of Array.from(next)) {
-          if (k.startsWith(`tier:${groupId}:`)) next.delete(k);
-        }
-        next.add(groupKey);
-      }
-      return next;
-    });
-  };
-
-  const toggleTierTarget = (groupId: string, tierNum: number) => {
-    setSelectedTargets((prev) => {
-      const next = new Set(prev);
-      const groupKey = `group:${groupId}`;
-      const tierKey = `tier:${groupId}:${tierNum}`;
-      if (next.has(groupKey)) next.delete(groupKey);
-      if (next.has(tierKey)) next.delete(tierKey);
-      else next.add(tierKey);
-      return next;
-    });
-  };
-
-  if (!crafting || !activeClass) {
+  if (!crafting) {
     return (
       <div className="poe-card rounded-xl p-6 text-center text-sm text-[#9E9587]">
-        Loading Path of Exile 2 crafting data...
+        Loading Path of Exile 2 Forge data...
       </div>
     );
   }
 
-  const prefixCount = allClassMods.filter((m) => m.group.slot === 'prefix').length;
-  const suffixCount = allClassMods.filter((m) => m.group.slot === 'suffix').length;
   const totalBaseCount = crafting.itemClasses.reduce((s, c) => s + c.bases.length, 0);
+  const prefixPoolCount = allClassMods.filter((m) => m.group.slot === 'prefix').length;
+  const suffixPoolCount = allClassMods.filter((m) => m.group.slot === 'suffix').length;
+  const alreadySlottedGroupIds = new Set(
+    [...prefixSlots, ...suffixSlots].filter(Boolean).map((s) => s!.groupId)
+  );
+
+  // Render a single diegetic Prefix or Suffix slot bar
+  const renderModSlotRow = (slot: ModSlot, index: 0 | 1 | 2, slotted: SlottedMod | null) => {
+    const isLockedByMagic = rarity === 'magic' && index > 0;
+    const isRestrictedOut =
+      activeSpecialModifier?.effect.restrictSlot &&
+      activeSpecialModifier.effect.restrictSlot !== slot;
+    const isPrefix = slot === 'prefix';
+
+    // 1) Locked state (Magic items only hold 1 Prefix & 1 Suffix — tap to upgrade to Rare!)
+    if (isLockedByMagic) {
+      return (
+        <button
+          key={`${slot}-${index}`}
+          type="button"
+          onClick={() => setRarity('rare')}
+          className="group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-[#2A241E]/80 bg-[#110F0D]/90 px-3 text-center transition hover:border-[#C8A45D]/40 active:scale-[0.99]"
+        >
+          <Lock className="h-3.5 w-3.5 text-[#756A5C] transition group-hover:text-[#C8A45D]" />
+          <span className="poe-serif text-xs tracking-wide text-[#756A5C] transition group-hover:text-[#D6C6A5]">
+            Requires &ldquo;Rare&rdquo; Rarity
+          </span>
+        </button>
+      );
+    }
+
+    // 2) Filled state — arcane blue bar for Prefixes, gilded gold bar for Suffixes
+    const resolved = slotted ? modById.get(slotted.groupId) : undefined;
+    if (slotted && resolved) {
+      const tierObj =
+        slotted.tierNum !== null
+          ? resolved.availableTiers.find((t) => t.tier === slotted.tierNum) ?? null
+          : null;
+      const weight = tierObj ? tierObj.weight : resolved.totalGroupWeight;
+      const denom = isPrefix ? slotPoolWeights.prefix : slotPoolWeights.suffix;
+      const singleSlotPct = denom > 0 ? Number(((weight / denom) * 100).toFixed(1)) : 0;
+
+      return (
+        <div
+          key={`${slot}-${index}`}
+          className={`flex min-h-[52px] items-center gap-2 rounded-lg border px-2.5 py-1.5 transition ${
+            isRestrictedOut
+              ? 'border-[#2A2622] bg-[#141418]/70 opacity-50'
+              : isPrefix
+              ? 'border-[#5D7CE8]/70 bg-gradient-to-r from-[#131C3E] via-[#172452] to-[#131C3E] shadow-[inset_0_1px_0_rgba(160,185,255,0.2)]'
+              : 'border-[#C8A45D]/70 bg-gradient-to-r from-[#261E11] via-[#342815] to-[#261E11] shadow-[inset_0_1px_0_rgba(244,216,148,0.2)]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => openModPicker(slot, index)}
+            className="min-w-0 flex-1 text-left"
+          >
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                  isPrefix
+                    ? 'bg-[#8888FF]/25 text-[#C7D2FF]'
+                    : 'bg-[#C8A45D]/25 text-[#F4D99B]'
+                }`}
+              >
+                {tierObj ? `T${tierObj.tier}` : 'ANY'}
+              </span>
+              <span
+                className={`truncate text-xs font-semibold ${
+                  isPrefix ? 'text-[#E3E9FF]' : 'text-[#FAF0D7]'
+                }`}
+              >
+                {tierObj ? tierObj.statEn : resolved.group.labelEn}
+              </span>
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-white/60">
+              <span>{tierObj ? tierObj.nameEn : `${resolved.availableTiers.length} tiers`}</span>
+              <span>•</span>
+              <span className="font-mono text-[#E5C682]">~{singleSlotPct}% in {slot} pool</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSlotMod(slot, index, null)}
+            aria-label={`Remove ${resolved.group.labelEn}`}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/35 text-white/70 hover:text-white active:scale-90"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      );
+    }
+
+    // 3) Empty slot — tactile recessed Forge groove with '+' affordance
+    const poolCount = isPrefix ? prefixPoolCount : suffixPoolCount;
+    return (
+      <button
+        key={`${slot}-${index}`}
+        type="button"
+        disabled={!activeClass}
+        onClick={() => openModPicker(slot, index)}
+        className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-dashed px-3 text-left transition active:scale-[0.99] ${
+          !activeClass
+            ? 'cursor-not-allowed border-[#24201C] bg-[#0D0D10]/70 opacity-45'
+            : isRestrictedOut
+            ? 'border-[#26231F] bg-[#0E0E11] opacity-40'
+            : isPrefix
+            ? 'border-[#3B4268] bg-[#0E1019] hover:border-[#8888FF]/70'
+            : 'border-[#463A28] bg-[#13100C] hover:border-[#C8A45D]/70'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-md border ${
+              isPrefix
+                ? 'border-[#8888FF]/35 bg-[#8888FF]/10 text-[#9DA9FF]'
+                : 'border-[#C8A45D]/35 bg-[#C8A45D]/10 text-[#E5C682]'
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-xs font-medium text-[#B8B0A2]">
+            {activeClass ? `Add ${isPrefix ? 'Prefix' : 'Suffix'} #${index + 1}` : `${isPrefix ? 'Prefix' : 'Suffix'} Slot ${index + 1}`}
+          </span>
+        </div>
+
+        {activeClass && (
+          <span className="text-[10px] font-medium text-[#7F776B]">
+            {poolCount} mods
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Cascading Selection: Slot Group -> Class -> Base -> ilvl */}
-      <section className="poe-card rounded-xl p-3.5">
+    <div className="flex flex-col gap-3 pb-2">
+      {/* 1. DIEGETIC FORGE ALTAR (Item Socket + Rarity + ilvl) */}
+      <section className="poe-tooltip-frame relative overflow-hidden rounded-2xl p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="poe-serif text-sm font-bold text-[#E5C682]">1. Item Class & Base</h2>
+          <div className="flex items-center gap-1.5">
+            <Hammer className="h-4 w-4 text-[#C8A45D]" />
+            <h2 className="poe-serif text-sm font-bold tracking-wide text-[#E5C682]">
+              PoE 2 Crafting Forge
+            </h2>
+          </div>
           <span className="text-[10px] text-[#8E867A]">
             {crafting.itemClasses.length} classes • {totalBaseCount} bases
           </span>
         </div>
 
-        {/* Slot Group Tabs (Weapons / Armour / Jewellery) */}
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
-          {SLOT_GROUPS.map((sg) => {
-            const active = sg.id === slotGroup;
-            return (
-              <button
-                key={sg.id}
-                type="button"
-                onClick={() => {
-                  setSlotGroup(sg.id);
-                  const first = crafting.itemClasses.find((c) => c.slotGroup === sg.id);
-                  if (first) {
-                    setSelectedClassId(first.id);
-                    setSelectedBaseId(first.bases[0]?.id ?? '');
-                    setBaseSearch('');
-                    setSelectedTargets(new Set());
-                  }
-                }}
-                className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-semibold transition ${
-                  active
-                    ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
-                    : 'border-[#2A2622] bg-[#0E0E12] text-[#9E9587]'
-                }`}
-              >
-                {sg.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Horizontal Item Class Chips with PoE 2 Icons */}
-        <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {classesInSlot.map((cls) => {
-            const active = cls.id === activeClass.id;
-            return (
-              <button
-                key={cls.id}
-                type="button"
-                onClick={() => {
-                  setSelectedClassId(cls.id);
-                  setSelectedBaseId(cls.bases[0]?.id ?? '');
-                  setBaseSearch('');
-                  setSelectedTargets(new Set());
-                }}
-                className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border pl-1.5 pr-3 text-xs font-semibold transition active:scale-95 ${
-                  active
-                    ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
-                    : 'border-[#2A2622] bg-[#101014] text-[#9E9587]'
-                }`}
-              >
-                <GameItemIcon src={cls.iconUrl} alt={cls.en} category="base" size="xs" />
-                <span>{cls.en}</span>
-                <span className="text-[10px] opacity-65">({cls.bases.length})</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Base Search + Specific Base Selector */}
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          {activeClass.bases.length > 12 && (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
-              <input
-                type="search"
-                value={baseSearch}
-                onChange={(e) => setBaseSearch(e.target.value)}
-                placeholder={`Filter ${activeClass.bases.length} ${activeClass.en} bases...`}
-                className="h-9 w-full rounded-lg border border-[#2A2622] bg-[#0B0B0D] pl-8 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
-              />
-            </div>
-          )}
-
-          <select
-            id="crafting-base-select"
-            aria-label="Select Base Item"
-            value={activeBase?.id ?? ''}
-            onChange={(e) => {
-              setSelectedBaseId(e.target.value);
-              setSelectedTargets(new Set());
-            }}
-            className="h-11 w-full rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-3 text-sm font-medium text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
+        {!activeClass ? (
+          /* EMPTY FORGE ALTAR SOCKET */
+          <button
+            type="button"
+            onClick={openItemPicker}
+            className="group mt-3 flex w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#C8A45D]/50 bg-[radial-gradient(circle_at_center,rgba(200,164,93,0.12)_0%,rgba(11,11,13,0.9)_75%)] px-4 py-6 text-center transition hover:border-[#E5C682] active:scale-[0.99]"
           >
-            {filteredBases.map((base) => {
-              const loc = getBaseLocalized(base.id, base.pt, base.en);
-              return (
-                <option key={base.id} value={base.id}>
-                  {base.en}
-                  {loc ? ` (${loc})` : ''} • Lvl {base.dropLevel}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
-        {/* Base Implicit, Icon & Requirements */}
-        {activeBase && (
-          <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 p-2.5 text-xs">
-            <GameItemIcon src={activeBase.iconUrl} alt={activeBase.en} category="base" size="md" />
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-[#8888FF]">
-                {activeBase.implicitEn ?? 'No fixed implicit'}
-              </div>
-              {getBaseLocalized(activeBase.id, activeBase.pt, activeBase.en) && (
-                <div className="text-[11px] text-[#CFC7B8]">
-                  In-game ({gameLang}):{' '}
-                  {getBaseLocalized(activeBase.id, activeBase.pt, activeBase.en)}
-                </div>
-              )}
-              {activeBase.requirements && (
-                <div className="mt-0.5 text-[11px] text-[#9E9587]">
-                  Req:
-                  {activeBase.requirements.level ? ` Lvl ${activeBase.requirements.level}` : ''}
-                  {activeBase.requirements.str ? ` • ${activeBase.requirements.str} Str` : ''}
-                  {activeBase.requirements.dex ? ` • ${activeBase.requirements.dex} Dex` : ''}
-                  {activeBase.requirements.int ? ` • ${activeBase.requirements.int} Int` : ''}
-                </div>
-              )}
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-xl border border-[#C8A45D]/60 bg-[#0B0B0D]/90 shadow-[0_0_24px_rgba(200,164,93,0.18)] transition group-hover:scale-105">
+              <Plus className="h-7 w-7 text-[#E5C682]" />
+              <span className="absolute -left-1 -top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#C8A45D]" />
+              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#C8A45D]" />
+              <span className="absolute -bottom-1 -left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#C8A45D]" />
+              <span className="absolute -bottom-1 -right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#C8A45D]" />
             </div>
-            <a
-              href={buildOfficialPoE2TradeUrl({
-                leagueName,
-                itemNameEn: activeBase.en,
-                baseTypeEn: activeBase.en,
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/10 px-2 py-1.5 text-[10px] font-semibold text-[#E5C682]"
-            >
-              <ExternalLink className="h-3 w-3" />
-              Trade
-            </a>
+            <div>
+              <div className="poe-serif text-sm font-bold text-[#F3E2BA]">
+                Place an Item in the Forge
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#9E9587]">
+                Choose an item class first — specific base is optional
+              </p>
+            </div>
+          </button>
+        ) : (
+          /* ACTIVE ITEM IN FORGE SOCKET */
+          <div className="mt-3 flex flex-col gap-2.5">
+            <div className="flex items-center gap-3 rounded-xl border border-[#C8A45D]/40 bg-[#0B0B0D]/90 p-2.5">
+              <button
+                type="button"
+                onClick={openItemPicker}
+                aria-label="Change forged item"
+                className="relative shrink-0 rounded-xl border border-[#C8A45D]/50 bg-[#151419] p-1 shadow-[0_0_16px_rgba(200,164,93,0.18)] active:scale-95"
+              >
+                <GameItemIcon
+                  src={activeBase?.iconUrl ?? activeClass.iconUrl}
+                  alt={activeBase?.en ?? activeClass.en}
+                  rarity={rarity}
+                  category="base"
+                  size="lg"
+                />
+              </button>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                      rarity === 'rare'
+                        ? 'bg-[#FFFF77]/15 text-[#FFFF77]'
+                        : 'bg-[#8888FF]/20 text-[#A7B2FF]'
+                    }`}
+                  >
+                    {rarity}
+                  </span>
+                  <span className="truncate text-[10px] uppercase tracking-wider text-[#9E9587]">
+                    {activeClass.en}
+                  </span>
+                </div>
+
+                <div
+                  className={`poe-serif mt-0.5 truncate text-sm font-bold ${
+                    rarity === 'rare' ? 'text-[#FFFF99]' : 'text-[#A7B2FF]'
+                  }`}
+                >
+                  {activeBase ? activeBase.en : `Any ${activeClass.en}`}
+                </div>
+
+                {activeBase ? (
+                  <div className="mt-0.5 truncate text-[11px] text-[#8888FF]">
+                    {activeBase.implicitEn ?? 'No fixed implicit'}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerSlotGroup(activeClass.slotGroup);
+                      setPickerClassId(activeClass.id);
+                      setPickerStep('base');
+                      setBaseSearch('');
+                      setItemPickerOpen(true);
+                    }}
+                    className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-[#C8A45D] hover:underline"
+                  >
+                    All {activeClass.bases.length} bases • Pick specific base
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={openItemPicker}
+                  className="rounded-lg border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-2.5 py-1 text-[10px] font-semibold text-[#E5C682] active:scale-95"
+                >
+                  Swap
+                </button>
+                <button
+                  type="button"
+                  onClick={clearForgeItem}
+                  aria-label="Remove item from forge"
+                  className="rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 py-1 text-[10px] font-medium text-[#9E9587] active:scale-95"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            {/* Inline Forge Controls: Magic/Rare toggle + ilvl pill + Trade */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex rounded-lg border border-[#2A2622] bg-[#0B0B0D] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setRarity('magic')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    rarity === 'magic'
+                      ? 'bg-[#8888FF]/25 text-[#C1C8FF]'
+                      : 'text-[#8E867A]'
+                  }`}
+                >
+                  Magic (1P/1S)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRarity('rare')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    rarity === 'rare'
+                      ? 'bg-[#FFFF77]/20 text-[#FFFF99]'
+                      : 'text-[#8E867A]'
+                  }`}
+                >
+                  Rare (3P/3S)
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowIlvlDrawer((v) => !v)}
+                  className="flex items-center gap-1 rounded-lg border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-2.5 py-1 font-mono text-[11px] font-bold text-[#E5C682] active:scale-95"
+                >
+                  ilvl {ilvl >= 84 ? '84+' : ilvl}
+                  {showIlvlDrawer ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+
+                {activeBase && (
+                  <a
+                    href={buildOfficialPoE2TradeUrl({
+                      leagueName,
+                      itemNameEn: activeBase.en,
+                      baseTypeEn: activeBase.en,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 py-1 text-[11px] font-semibold text-[#D6CFC2]"
+                  >
+                    <ExternalLink className="h-3 w-3 text-[#C8A45D]" />
+                    Trade
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {showIlvlDrawer && (
+              <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/90 p-2.5">
+                <input
+                  type="range"
+                  min={1}
+                  max={84}
+                  value={ilvl}
+                  onChange={(e) => setIlvl(Number(e.target.value))}
+                  className="poe-slider h-2 w-full cursor-pointer"
+                  aria-label="Select Item Level"
+                />
+                <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+                  {ILVL_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setIlvl(preset)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
+                        ilvl === preset
+                          ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
+                          : 'border-[#2A2622] bg-[#141418] text-[#9E9587]'
+                      }`}
+                    >
+                      {preset === 84 ? '84+' : preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
-
-        {/* Item Level Slider (1 to 84+) */}
-        <div className="mt-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[#D6CFC2]">Item Level (ilvl)</span>
-            <span className="rounded bg-[#C8A45D]/20 px-2 py-0.5 font-mono text-xs font-bold text-[#E5C682]">
-              ilvl {ilvl >= 84 ? '84+' : ilvl}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={1}
-            max={84}
-            value={ilvl}
-            onChange={(e) => setIlvl(Number(e.target.value))}
-            className="poe-slider mt-2 h-2 w-full cursor-pointer"
-            aria-label="Select Item Level"
-          />
-          <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
-            {ILVL_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setIlvl(preset)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
-                  ilvl === preset
-                    ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
-                    : 'border-[#2A2622] bg-[#101014] text-[#9E9587]'
-                }`}
-              >
-                {preset === 84 ? '84+' : preset}
-              </button>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {/* Real-Time Odds Calculator + Omen / Essence Simulator */}
-      <section className="poe-tooltip-frame rounded-xl p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Dices className="h-4 w-4 text-[#C8A45D]" />
-            <h2 className="poe-serif text-sm font-bold text-[#E5C682]">Odds Calculator</h2>
-          </div>
-          {selectedTargets.size > 0 && (
+      {/* 2. DIEGETIC 6-SLOT AFFIX BENCH (3 PREFIXES + 3 SUFFIXES) */}
+      <section className="poe-card overflow-hidden rounded-2xl p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="poe-serif text-xs font-bold tracking-wide text-[#D6CFC2]">
+            Affix Slots
+          </span>
+          {activeSlottedTargetKeys.size > 0 && (
             <button
               type="button"
-              onClick={() => {
-                setSelectedTargets(new Set());
-                setSpecialModifierId(null);
-              }}
+              onClick={clearAllSlots}
               className="inline-flex items-center gap-1 text-[11px] text-[#9E9587] hover:text-[#E5C682]"
             >
               <RotateCcw className="h-3 w-3" />
-              Clear ({selectedTargets.size})
+              Reset slots
             </button>
           )}
         </div>
 
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          <div className="rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Est. Chance</div>
+        {/* PREFIXES RACK */}
+        <div className="flex gap-2">
+          <div className="flex w-6 shrink-0 flex-col items-center justify-center rounded-lg border border-[#5D7CE8]/35 bg-[#121830] py-2">
+            <span
+              className="poe-serif text-[10px] font-bold tracking-[0.22em] text-[#9EB2FF]"
+              style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+            >
+              PREFIX
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {([0, 1, 2] as const).map((idx) => renderModSlotRow('prefix', idx, prefixSlots[idx]))}
+          </div>
+        </div>
+
+        {/* Subtle ornate divider between Prefixes & Suffixes */}
+        <div className="my-2.5 flex items-center gap-2">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#3B3328] to-transparent" />
+          <span className="h-1.5 w-1.5 rotate-45 bg-[#C8A45D]/60" />
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#3B3328] to-transparent" />
+        </div>
+
+        {/* SUFFIXES RACK */}
+        <div className="flex gap-2">
+          <div className="flex w-6 shrink-0 flex-col items-center justify-center rounded-lg border border-[#C8A45D]/35 bg-[#211A10] py-2">
+            <span
+              className="poe-serif text-[10px] font-bold tracking-[0.22em] text-[#E5C682]"
+              style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+            >
+              SUFFIX
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {([0, 1, 2] as const).map((idx) => renderModSlotRow('suffix', idx, suffixSlots[idx]))}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. LIVE ODDS READOUT & OMEN / ESSENCE SIMULATOR */}
+      <section className="poe-card rounded-2xl p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Dices className="h-4 w-4 text-[#C8A45D]" />
+            <h3 className="poe-serif text-xs font-bold tracking-wide text-[#E5C682]">
+              Craft Roll Odds
+            </h3>
+          </div>
+          <span className="text-[10px] text-[#8E867A]">
+            {activeSlottedTargetKeys.size === 0
+              ? 'Tap any slot to target mods'
+              : `${activeSlottedTargetKeys.size} target(s) slotted`}
+          </span>
+        </div>
+
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">Hit Chance</div>
             <div className="mt-0.5 text-base font-bold text-[#E5C682]">
               {odds.probabilityPercent > 0 ? `${odds.probabilityPercent}%` : '—'}
             </div>
           </div>
-          <div className="rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Avg Attempts</div>
+          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">Avg Tries</div>
             <div className="mt-0.5 text-base font-bold text-[#E8E2D5]">
               {odds.averageAttempts ? `~${odds.averageAttempts}` : '—'}
             </div>
           </div>
-          <div className="rounded-lg border border-[#2A2622] bg-[#0B0B0D]/80 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Target / Pool</div>
+          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">Weight</div>
             <div className="mt-0.5 font-mono text-[11px] font-semibold text-[#AA9E82]">
               {odds.targetWeight}/{odds.totalPoolWeight}
             </div>
           </div>
         </div>
 
-        {/* Omen & Essence Simulator */}
+        {/* Omen & Greater Essence Strip */}
         <div className="mt-3">
           <div className="flex items-center gap-1 text-[11px] text-[#9E9587]">
             <Sparkles className="h-3 w-3 text-[#C8A45D]" />
-            Simulate Omen or Greater Essence:
+            Omen / Greater Essence Modifier:
           </div>
           <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <button
@@ -435,10 +769,10 @@ export function CraftingTab({
               className={`min-h-[34px] shrink-0 rounded-full border px-3 text-[11px] font-medium ${
                 specialModifierId === null
                   ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
-                  : 'border-[#2A2622] bg-[#101014] text-[#9E9587]'
+                  : 'border-[#2A2622] bg-[#0F0F13] text-[#9E9587]'
               }`}
             >
-              Normal Pool
+              Standard Orb
             </button>
             {crafting.specialModifiers.map((mod) => {
               const active = specialModifierId === mod.id;
@@ -450,7 +784,7 @@ export function CraftingTab({
                   className={`flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-[11px] font-medium ${
                     active
                       ? 'border-[#C8A45D] bg-[#C8A45D]/25 text-[#E5C682]'
-                      : 'border-[#2A2622] bg-[#101014] text-[#B9B1A3]'
+                      : 'border-[#2A2622] bg-[#0F0F13] text-[#B9B1A3]'
                   }`}
                 >
                   <GameItemIcon
@@ -473,166 +807,383 @@ export function CraftingTab({
         </div>
       </section>
 
-      {/* Horizontal Tag Filter Chips */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        {crafting.availableTags.map((tag) => {
-          const active = selectedTags.includes(tag);
-          return (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => toggleTag(tag)}
-              className={`min-h-[34px] shrink-0 rounded-full border px-3 text-xs font-medium transition ${
-                active
-                  ? 'border-[#C8A45D] bg-[#C8A45D] font-bold text-[#0B0B0D]'
-                  : 'border-[#2A2622] bg-[#141418] text-[#B9B1A3]'
-              }`}
-            >
-              {tag}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Prefix / Suffix Tabs */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveSlot('prefix')}
-          className={`min-h-[44px] rounded-xl border text-xs font-bold transition ${
-            activeSlot === 'prefix'
-              ? 'border-[#8888FF]/70 bg-[#8888FF]/15 text-[#B4B4FF]'
-              : 'border-[#2A2622] bg-[#141418] text-[#9E9587]'
-          }`}
+      {/* =================================================================== */}
+      {/* MODAL 1: DIEGETIC ITEM FORGE PICKER (Step 1 Class -> Step 2 Optional Base) */}
+      {/* =================================================================== */}
+      {itemPickerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
+          onClick={() => setItemPickerOpen(false)}
         >
-          Prefixes ({prefixCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSlot('suffix')}
-          className={`min-h-[44px] rounded-xl border text-xs font-bold transition ${
-            activeSlot === 'suffix'
-              ? 'border-[#C8A45D]/70 bg-[#C8A45D]/15 text-[#E5C682]'
-              : 'border-[#2A2622] bg-[#141418] text-[#9E9587]'
-          }`}
-        >
-          Suffixes ({suffixCount})
-        </button>
-      </div>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="poe-tooltip-frame flex max-h-[84dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+          >
+            <div className="mb-2 flex items-center justify-center">
+              <div className="h-1 w-10 rounded-full bg-white/20" />
+            </div>
 
-      {/* Expandable Mod Groups */}
-      <div className="flex flex-col gap-2">
-        {visibleMods.length === 0 ? (
-          <div className="poe-card rounded-xl p-5 text-center text-xs text-[#9E9587]">
-            No modifiers available for this base, ilvl, and tag filter combination.
-          </div>
-        ) : (
-          visibleMods.map(({ group, availableTiers, totalGroupWeight }) => {
-            const isExpanded = Boolean(expandedGroups[group.id]);
-            const isGroupChecked = selectedTargets.has(`group:${group.id}`);
-            const checkedTiersCount = availableTiers.filter((t) =>
-              selectedTargets.has(`tier:${group.id}:${t.tier}`)
-            ).length;
-
-            return (
-              <div key={group.id} className="poe-card overflow-hidden rounded-xl">
-                <div className="flex items-center gap-2 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {pickerStep === 'base' && (
                   <button
                     type="button"
-                    onClick={() => toggleGroupTarget(group.id)}
-                    aria-label={`Select ${group.labelEn} as target`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#2A2622] bg-[#0B0B0D] text-[#C8A45D] active:scale-95"
+                    onClick={() => setPickerStep('class')}
+                    aria-label="Back to item classes"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#E5C682]"
                   >
-                    {isGroupChecked ? (
-                      <CheckSquare className="h-5 w-5 text-[#E5C682]" />
-                    ) : (
-                      <Square className="h-5 w-5 text-[#6D655A]" />
-                    )}
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
+                )}
+                <div>
+                  <h3 className="poe-serif text-base font-bold text-[#E5C682]">
+                    {pickerStep === 'class'
+                      ? 'Choose Item Type'
+                      : `${pickerActiveClass?.en ?? 'Item'} Base (Optional)`}
+                  </h3>
+                  <p className="text-[11px] text-[#9E9587]">
+                    {pickerStep === 'class'
+                      ? 'Step 1 of 2 — Pick any PoE 2 weapon, armour, or jewellery class'
+                      : 'Use all bases of this class or narrow to a specific base'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setItemPickerOpen(false)}
+                aria-label="Close item picker"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))
-                    }
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#E8E2D5]">{group.labelEn}</div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#9E9587]">
-                        <span>{availableTiers.length} tiers</span>
-                        <span>•</span>
-                        <span>Weight: {totalGroupWeight}</span>
-                        {checkedTiersCount > 0 && !isGroupChecked && (
-                          <span className="rounded bg-[#C8A45D]/20 px-1.5 text-[#E5C682]">
-                            {checkedTiersCount} tier(s) targeted
-                          </span>
-                        )}
-                        {group.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded bg-[#1E1D22] px-1.5 py-0.5 text-[10px] text-[#AA9E82]"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    {isExpanded ? (
-                      <ChevronUp className="h-5 w-5 shrink-0 text-[#9E9587]" />
-                    ) : (
-                      <ChevronDown className="h-5 w-5 shrink-0 text-[#9E9587]" />
-                    )}
-                  </button>
+            {pickerStep === 'class' ? (
+              <>
+                <div className="mt-3 grid grid-cols-3 gap-1.5">
+                  {SLOT_GROUPS.map((sg) => {
+                    const active = sg.id === pickerSlotGroup;
+                    return (
+                      <button
+                        key={sg.id}
+                        type="button"
+                        onClick={() => setPickerSlotGroup(sg.id)}
+                        className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#C8A45D] bg-[#C8A45D] text-[#0B0B0D]'
+                            : 'border-[#2A2622] bg-[#0F0F13] text-[#9E9587]'
+                        }`}
+                      >
+                        {sg.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {isExpanded && (
-                  <div className="border-t border-[#2A2622] bg-[#0E0E12] px-3 py-2">
-                    <div className="flex flex-col divide-y divide-[#23201D]">
-                      {availableTiers.map((tier) => {
-                        const tierSelected =
-                          isGroupChecked ||
-                          selectedTargets.has(`tier:${group.id}:${tier.tier}`);
-                        return (
-                          <button
-                            key={tier.tier}
-                            type="button"
-                            onClick={() => toggleTierTarget(group.id, tier.tier)}
-                            className="flex items-center justify-between gap-2 py-2.5 text-left active:opacity-80"
-                          >
-                            <div className="flex min-w-0 items-start gap-2">
-                              {tierSelected ? (
-                                <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-[#E5C682]" />
-                              ) : (
-                                <Square className="mt-0.5 h-4 w-4 shrink-0 text-[#5C554C]" />
-                              )}
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="rounded bg-[#C8A45D]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#E5C682]">
-                                    T{tier.tier}
-                                  </span>
-                                  <span className="truncate text-xs font-semibold text-[#D6CFC2]">
-                                    {tier.nameEn}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 text-xs text-[#8888FF]">{tier.statEn}</div>
-                              </div>
-                            </div>
-                            <div className="shrink-0 text-right font-mono text-[11px] text-[#9E9587]">
-                              <div>ilvl {tier.minIlvl}+</div>
-                              <div className="text-[#AA9E82]">W: {tier.weight}</div>
-                            </div>
-                          </button>
-                        );
-                      })}
+                <div className="mt-3 grid grid-cols-2 gap-2 overflow-y-auto pr-0.5">
+                  {pickerClasses.map((cls) => (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      onClick={() => {
+                        setPickerClassId(cls.id);
+                        setBaseSearch('');
+                        setPickerStep('base');
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
+                        cls.id === selectedClassId
+                          ? 'border-[#C8A45D] bg-[#C8A45D]/15'
+                          : 'border-[#2A2622] bg-[#0F0F13] hover:border-[#C8A45D]/50'
+                      }`}
+                    >
+                      <GameItemIcon src={cls.iconUrl} alt={cls.en} category="base" size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-[#E8E2D5]">{cls.en}</div>
+                        <div className="text-[10px] text-[#9E9587]">{cls.bases.length} bases</div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[#6F675C]" />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              pickerActiveClass && (
+                <>
+                  {/* Primary quick action: Skip specific base (optional!) */}
+                  <button
+                    type="button"
+                    onClick={() => commitForgeItem(pickerActiveClass.id, null)}
+                    className="mt-3 flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-[#C8A45D] bg-[#C8A45D]/20 px-3.5 text-left active:scale-[0.99]"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <GameItemIcon
+                        src={pickerActiveClass.iconUrl}
+                        alt={pickerActiveClass.en}
+                        category="base"
+                        size="sm"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-[#F6E2B3]">
+                          Any {pickerActiveClass.en} (Skip Base)
+                        </div>
+                        <div className="text-[10px] text-[#CFC3AA]">
+                          Inspect full {pickerActiveClass.en} Prefix &amp; Suffix pool
+                        </div>
+                      </div>
                     </div>
+                    <ChevronRight className="h-4 w-4 text-[#E5C682]" />
+                  </button>
+
+                  {pickerActiveClass.bases.length > 8 && (
+                    <div className="relative mt-2.5">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
+                      <input
+                        type="search"
+                        value={baseSearch}
+                        onChange={(e) => setBaseSearch(e.target.value)}
+                        placeholder={`Filter ${pickerActiveClass.bases.length} ${pickerActiveClass.en} bases...`}
+                        className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+                    {filteredPickerBases.map((base) => {
+                      const loc = getBaseLocalized(base.id, base.pt, base.en);
+                      const isCurrent = base.id === selectedBaseId;
+                      return (
+                        <button
+                          key={base.id}
+                          type="button"
+                          onClick={() => commitForgeItem(pickerActiveClass.id, base.id)}
+                          className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition active:scale-[0.99] ${
+                            isCurrent
+                              ? 'border-[#C8A45D] bg-[#C8A45D]/15'
+                              : 'border-[#2A2622] bg-[#0F0F13]'
+                          }`}
+                        >
+                          <GameItemIcon src={base.iconUrl} alt={base.en} category="base" size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-[#E8E2D5]">
+                                {base.en}
+                              </span>
+                              <span className="shrink-0 rounded bg-[#1D1C22] px-1.5 py-0.5 font-mono text-[9px] text-[#9E9587]">
+                                Lvl {base.dropLevel}
+                              </span>
+                            </div>
+                            {loc && (
+                              <div className="truncate text-[10px] text-[#B8B0A2]">{loc}</div>
+                            )}
+                            {base.implicitEn && (
+                              <div className="truncate text-[10px] text-[#8888FF]">
+                                {base.implicitEn}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
+                </>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODAL 2: MOD SLOT PICKER (Prefixes or Suffixes + Tier Selector)     */}
+      {/* =================================================================== */}
+      {modPickerTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs"
+          onClick={() => setModPickerTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="poe-tooltip-frame flex max-h-[84dvh] w-full max-w-2xl flex-col rounded-t-3xl border-b-0 p-4"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+          >
+            <div className="mb-2 flex items-center justify-center">
+              <div className="h-1 w-10 rounded-full bg-white/20" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3
+                  className={`poe-serif text-base font-bold ${
+                    modPickerTarget.slot === 'prefix' ? 'text-[#A7B6FF]' : 'text-[#E5C682]'
+                  }`}
+                >
+                  Select {modPickerTarget.slot === 'prefix' ? 'Prefix' : 'Suffix'} (Slot #
+                  {modPickerTarget.index + 1})
+                </h3>
+                <p className="text-[11px] text-[#9E9587]">
+                  {activeBase ? activeBase.en : activeClass?.en} • ilvl{' '}
+                  {ilvl >= 84 ? '84+' : ilvl} • {pickerModList.length} eligible mods
+                </p>
               </div>
-            );
-          })
-        )}
-      </div>
+              <button
+                type="button"
+                onClick={() => setModPickerTarget(null)}
+                aria-label="Close modifier picker"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Search + Tag chips */}
+            <div className="relative mt-2.5">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
+              <input
+                type="search"
+                value={modSearch}
+                onChange={(e) => setModSearch(e.target.value)}
+                placeholder={`Search ${modPickerTarget.slot}es (e.g. Life, Fire, Crit, Speed)...`}
+                className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+              />
+            </div>
+
+            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {crafting.availableTags.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleTag(tag)}
+                    className={`min-h-[30px] shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-[#C8A45D] bg-[#C8A45D] font-bold text-[#0B0B0D]'
+                        : 'border-[#2A2622] bg-[#101014] text-[#B9B1A3]'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Eligible Mod Groups */}
+            <div className="mt-2.5 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+              {pickerModList.length === 0 ? (
+                <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D] p-5 text-center text-xs text-[#9E9587]">
+                  No {modPickerTarget.slot}es match this filter at ilvl {ilvl}.
+                </div>
+              ) : (
+                pickerModList.map(({ group, availableTiers, totalGroupWeight }) => {
+                  const isExpanded = expandedModGroupId === group.id;
+                  const usedElsewhere = alreadySlottedGroupIds.has(group.id);
+                  const denom =
+                    modPickerTarget.slot === 'prefix'
+                      ? slotPoolWeights.prefix
+                      : slotPoolWeights.suffix;
+                  const pct = denom > 0 ? ((totalGroupWeight / denom) * 100).toFixed(1) : '0';
+
+                  return (
+                    <div
+                      key={group.id}
+                      className={`overflow-hidden rounded-xl border ${
+                        usedElsewhere
+                          ? 'border-[#23201D] bg-[#0C0C0F] opacity-50'
+                          : 'border-[#2A2622] bg-[#111116]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 p-2.5">
+                        <button
+                          type="button"
+                          disabled={usedElsewhere}
+                          onClick={() =>
+                            setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
+                              groupId: group.id,
+                              tierNum: null,
+                            })
+                          }
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="text-xs font-semibold text-[#E8E2D5]">
+                            {group.labelEn}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[#9E9587]">
+                            <span className="font-mono text-[#E5C682]">~{pct}%</span>
+                            <span>•</span>
+                            <span>{availableTiers.length} tiers</span>
+                            {group.tags.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded bg-[#1D1C22] px-1.5 py-0.5 text-[9px] text-[#AA9E82]"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedModGroupId((prev) => (prev === group.id ? null : group.id))
+                          }
+                          className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#2A2622] bg-[#0B0B0D] px-2 text-[10px] font-semibold text-[#C8A45D]"
+                        >
+                          Tiers
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="border-t border-[#26231F] bg-[#0B0B0E] px-2.5 py-1.5">
+                          <div className="flex flex-col divide-y divide-[#1E1C19]">
+                            {availableTiers.map((tier) => (
+                              <button
+                                key={tier.tier}
+                                type="button"
+                                disabled={usedElsewhere}
+                                onClick={() =>
+                                  setSlotMod(modPickerTarget.slot, modPickerTarget.index, {
+                                    groupId: group.id,
+                                    tierNum: tier.tier,
+                                  })
+                                }
+                                className="flex items-center justify-between gap-2 py-2 text-left active:opacity-80"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="rounded bg-[#C8A45D]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#E5C682]">
+                                      T{tier.tier}
+                                    </span>
+                                    <span className="truncate text-xs font-medium text-[#D6CFC2]">
+                                      {tier.nameEn}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-[#8888FF]">
+                                    {tier.statEn}
+                                  </div>
+                                </div>
+                                <div className="shrink-0 text-right font-mono text-[10px] text-[#9E9587]">
+                                  <div>ilvl {tier.minIlvl}+</div>
+                                  <div className="text-[#AA9E82]">W: {tier.weight}</div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

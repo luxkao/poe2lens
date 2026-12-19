@@ -97,9 +97,49 @@ function getRarityPillLabel(hint: DetectedTooltipHint): string {
   return 'Tooltip detected';
 }
 
-const AUTO_LOCK_HOLD_MS = 280;
-const AUTO_LOCK_COOLDOWN_MS = 950;
+const AUTO_LOCK_HOLD_MS = 520;
+const AUTO_LOCK_COOLDOWN_MS = 1000;
 const DETECT_FRAME_INTERVAL_MS = 66; // ~15 FPS responsive border tracking
+const HEADER_MOTION_MAX_DIFF = 13; // Reject auto-lock while camera/TV frame is still moving
+
+/**
+ * Fast mean luminance delta inside a normalized header box directly from the 144px detection buffer
+ * (avoids extra canvas draw/getImageData calls on low-end mobile devices).
+ */
+function sampleHeaderPatch(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  box: NormalizedBox
+): Uint8Array {
+  const cols = 16;
+  const rows = 6;
+  const out = new Uint8Array(cols * rows);
+  const x0 = Math.max(0, Math.min(width - 1, Math.round(box.x * width)));
+  const y0 = Math.max(0, Math.min(height - 1, Math.round(box.y * height)));
+  const bw = Math.max(1, Math.round(box.w * width));
+  const bh = Math.max(1, Math.round(box.h * height));
+
+  let k = 0;
+  for (let r = 0; r < rows; r++) {
+    const py = Math.min(height - 1, y0 + Math.floor(((r + 0.5) * bh) / rows));
+    const rowOff = py * width;
+    for (let c = 0; c < cols; c++) {
+      const px = Math.min(width - 1, x0 + Math.floor(((c + 0.5) * bw) / cols));
+      const idx = (rowOff + px) * 4;
+      out[k++] = Math.round(rgba[idx] * 0.299 + rgba[idx + 1] * 0.587 + rgba[idx + 2] * 0.114);
+    }
+  }
+  return out;
+}
+
+function patchMeanDiff(a: Uint8Array, b: Uint8Array): number {
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 255;
+  let sum = 0;
+  for (let i = 0; i < len; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / len;
+}
 
 export function ScannerTab({
   matcher,
@@ -125,8 +165,10 @@ export function ScannerTab({
   const missedFramesRef = useRef<number>(0);
   const stableSinceRef = useRef<number | null>(null);
   const stableAnchorBoxRef = useRef<NormalizedBox | null>(null);
+  const prevHeaderPatchRef = useRef<Uint8Array | null>(null);
   const cooldownUntilRef = useRef<number>(0);
   const scanningLockRef = useRef<boolean>(false);
+  const scanEpochRef = useRef<number>(0);
 
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'denied' | 'unavailable'>(
     'starting'
@@ -388,10 +430,11 @@ export function ScannerTab({
       };
       const rarityHint: DetectedTooltipHint = detected?.rarityHint ?? 'unknown';
 
+      const scanEpoch = ++scanEpochRef.current;
       scanningLockRef.current = true;
       setIsScanning(true);
       setLockProgress(1);
-      setOcrStatus('Locked! You can lower your phone...');
+      setOcrStatus('Locked! Tap frame to cancel');
 
       try {
         // 1) Capture crisp frozen snapshot of the FULL detected tooltip for the floating Lens frame
@@ -400,7 +443,7 @@ export function ScannerTab({
         const fullSw = Math.max(16, fullBox.w * visible.sw);
         const fullSh = Math.max(16, fullBox.h * visible.sh);
 
-        const previewW = Math.min(540, Math.round(fullSw));
+        const previewW = Math.min(480, Math.round(fullSw));
         const previewH = Math.max(16, Math.round((fullSh / fullSw) * previewW));
         captureCanvas.width = previewW;
         captureCanvas.height = previewH;
@@ -408,19 +451,19 @@ export function ScannerTab({
         if (pCtx) {
           pCtx.drawImage(video, fullSx, fullSy, fullSw, fullSh, 0, 0, previewW, previewH);
           setFrozenCapture({
-            dataUrl: captureCanvas.toDataURL('image/jpeg', 0.88),
+            dataUrl: captureCanvas.toDataURL('image/jpeg', 0.85),
             box: fullBox,
             rarity: rarityHint,
           });
         }
 
-        // 2) Crop ONLY the tilt-safe header band for ultra-fast, high-accuracy local OCR
+        // 2) Crop ONLY the tilt-safe header band at 420px (3-4x faster on mobile WASM with full accuracy)
         const hSx = visible.sx + headerBox.x * visible.sw;
         const hSy = visible.sy + headerBox.y * visible.sh;
         const hSw = Math.max(16, headerBox.w * visible.sw);
         const hSh = Math.max(12, headerBox.h * visible.sh);
 
-        const ocrW = Math.min(560, Math.max(360, Math.round(hSw)));
+        const ocrW = Math.min(500, Math.max(320, Math.round(hSw)));
         const ocrH = Math.max(24, Math.round((hSh / hSw) * ocrW));
         captureCanvas.width = ocrW;
         captureCanvas.height = ocrH;
@@ -432,20 +475,39 @@ export function ScannerTab({
         const processed = preprocessTooltipHeaderForOcr(rawPixels);
 
         const result = await provider.scan(processed);
+        // Ignore stale result if the user tapped to cancel while WASM OCR was in-flight
+        if (scanEpochRef.current !== scanEpoch) return;
         processOcrResult(result, rarityHint);
       } catch (err) {
+        if (scanEpochRef.current !== scanEpoch) return;
         setFrozenCapture(null);
         cooldownUntilRef.current = performance.now() + AUTO_LOCK_COOLDOWN_MS;
         setOcrStatus(`OCR error: ${(err as Error).message}`);
       } finally {
-        scanningLockRef.current = false;
-        setIsScanning(false);
+        if (scanEpochRef.current === scanEpoch) {
+          scanningLockRef.current = false;
+          setIsScanning(false);
+        }
       }
     },
     [processOcrResult]
   );
 
-  // High-responsiveness ~15 FPS border-tracking + true zero-click auto-lock loop
+  // Instant tap-to-cancel whenever a bad/partial frame was frozen
+  const cancelActiveScan = useCallback(() => {
+    scanEpochRef.current += 1;
+    scanningLockRef.current = false;
+    setIsScanning(false);
+    setFrozenCapture(null);
+    stableSinceRef.current = null;
+    stableAnchorBoxRef.current = null;
+    prevHeaderPatchRef.current = null;
+    setLockProgress(0);
+    cooldownUntilRef.current = performance.now() + 650;
+    setOcrStatus('Cancelled — re-aim at tooltip');
+  }, []);
+
+  // High-responsiveness ~15 FPS border-tracking + steady zero-click auto-lock loop
   useEffect(() => {
     if (cameraState !== 'active' || isPaused || sheetOpen || isScanning) return;
 
@@ -482,12 +544,12 @@ export function ScannerTab({
         digitalZoomRef.current
       );
 
-      // 144px-wide detection frame runs in ~2-5ms for crisp 15 FPS polygon tracking
+      // 144px-wide detection preserving true portrait aspect ratio (up to 320px tall on 9:20 phones)
       const detW = 144;
       const detH = Math.max(
         90,
         Math.min(
-          240,
+          320,
           Math.round((container.clientHeight / Math.max(1, container.clientWidth)) * detW)
         )
       );
@@ -519,27 +581,40 @@ export function ScannerTab({
         setHasTooltipLock(true);
         setDetectedRarity(found.rarityHint);
 
-        // True zero-click Auto-Lock: once a single PoE 2 tooltip stays steady for ~280ms, lock & scan!
-        if (now < cooldownUntilRef.current) {
+        // Steady Zero-Click Auto-Lock:
+        // Require BOTH tight box stability AND low pixel motion inside the header for 520ms
+        // so panning or half-aligned boxes NEVER trigger premature wrong captures!
+        if (now < cooldownUntilRef.current || found.confidence < 0.68) {
           setLockProgress(0);
+          prevHeaderPatchRef.current = null;
           return;
         }
 
+        const currPatch = sampleHeaderPatch(detRgba, detW, detH, found.headerBox);
+        const motionDiff = prevHeaderPatchRef.current
+          ? patchMeanDiff(prevHeaderPatchRef.current, currPatch)
+          : 0;
+        prevHeaderPatchRef.current = currPatch;
+
         const anchor = stableAnchorBoxRef.current;
-        if (!anchor || !areBoxesStable(anchor, found.box)) {
+        const boxSteady = anchor ? areBoxesStable(anchor, found.box, 0.028, 0.05) : false;
+        const frameStill = motionDiff <= HEADER_MOTION_MAX_DIFF;
+
+        if (!anchor || !boxSteady || !frameStill) {
           stableAnchorBoxRef.current = found.box;
           stableSinceRef.current = now;
-          setLockProgress(0.12);
-          setOcrStatus('Holding steady to lock...');
+          setLockProgress(0.08);
+          setOcrStatus(frameStill ? 'Aligning tooltip borders...' : 'Hold steady...');
         } else {
           const heldMs = now - (stableSinceRef.current ?? now);
           const progress = Math.min(1, heldMs / AUTO_LOCK_HOLD_MS);
           setLockProgress(progress);
+          setOcrStatus('Holding steady to lock...');
 
           if (heldMs >= AUTO_LOCK_HOLD_MS) {
             stableSinceRef.current = null;
             stableAnchorBoxRef.current = null;
-            // Lock immediately with the EXACT raw detected bounds from this crisp frame!
+            prevHeaderPatchRef.current = null;
             void runScanFromVideo(found);
           }
         }
@@ -549,6 +624,7 @@ export function ScannerTab({
           latestDetectedRef.current = null;
           stableSinceRef.current = null;
           stableAnchorBoxRef.current = null;
+          prevHeaderPatchRef.current = null;
           setHasTooltipLock(false);
           setDetectedRarity('unknown');
           setLockProgress(0);
@@ -618,7 +694,7 @@ export function ScannerTab({
       const hw = detected ? detected.headerBox.w * bitmap.width : bitmap.width;
       const hh = detected ? detected.headerBox.h * bitmap.height : bitmap.height;
 
-      const ocrW = Math.min(560, Math.max(360, Math.round(hw)));
+      const ocrW = Math.min(500, Math.max(320, Math.round(hw)));
       const ocrH = Math.max(24, Math.round((hh / Math.max(1, hw)) * ocrW));
       canvas.width = ocrW;
       canvas.height = ocrH;
@@ -889,7 +965,9 @@ export function ScannerTab({
 
       {/* Dynamic Border-Tracking Reticle + Frozen Tooltip Preview inside Frame */}
       <div
-        className="pointer-events-none absolute z-20 transition-all duration-75 ease-out"
+        className={`absolute z-20 transition-all duration-75 ease-out ${
+          frozenCapture && isScanning ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
         style={{
           left: `${(activeFrameBox.x * 100).toFixed(2)}%`,
           top: `${(activeFrameBox.y * 100).toFixed(2)}%`,
@@ -898,6 +976,7 @@ export function ScannerTab({
         }}
       >
         <div
+          onClick={frozenCapture && isScanning ? cancelActiveScan : undefined}
           className={`relative h-full w-full overflow-hidden rounded-xl border transition-all duration-200 ${
             frozenCapture
               ? 'border-[#E5C682] shadow-[0_0_32px_rgba(200,164,93,0.5)]'
@@ -915,7 +994,20 @@ export function ScannerTab({
                 className="h-full w-full object-cover"
               />
               {isScanning && (
-                <div className="poe-scan-beam absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-transparent via-[#E5C682]/60 to-transparent" />
+                <>
+                  <div className="poe-scan-beam absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-transparent via-[#E5C682]/60 to-transparent" />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cancelActiveScan();
+                    }}
+                    aria-label="Cancel scan"
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/75 text-white backdrop-blur-md active:scale-90"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </>
               )}
             </>
           )}
@@ -945,12 +1037,24 @@ export function ScannerTab({
           )}
         </div>
 
-        {/* Floating status chip right beneath the dynamic frame */}
+        {/* Floating status chip right beneath the dynamic frame (tappable to cancel mid-scan!) */}
         {!sheetOpen && (
           <div className="mt-2.5 flex justify-center">
-            <span className="rounded-full border border-white/10 bg-black/65 px-3 py-1 text-[11px] font-medium text-[#E8E2D5]/95 backdrop-blur-md">
-              {ocrStatus}
-            </span>
+            {isScanning ? (
+              <button
+                type="button"
+                onClick={cancelActiveScan}
+                className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[#E5C682]/40 bg-black/75 px-3.5 py-1 text-[11px] font-medium text-[#F4E6C3] backdrop-blur-md active:scale-95"
+              >
+                <span>{ocrStatus}</span>
+                <span className="text-white/50">•</span>
+                <span className="font-semibold text-rose-300">Cancel</span>
+              </button>
+            ) : (
+              <span className="rounded-full border border-white/10 bg-black/65 px-3 py-1 text-[11px] font-medium text-[#E8E2D5]/95 backdrop-blur-md">
+                {ocrStatus}
+              </span>
+            )}
           </div>
         )}
       </div>
