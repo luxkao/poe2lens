@@ -60,3 +60,21 @@
 input[type="range"].poe-slider {
   accent-color: #c8a45d;
 }
+
+@keyframes poe-scan-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(400%);
+    opacity: 0.25;
+  }
+}
+
+.poe-scan-beam {
+  animation: poe-scan-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

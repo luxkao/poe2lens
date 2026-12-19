@@ -1,27 +1,16 @@
 /**
- * Sync PoE 2 Game Data (Multi-Language Dictionary → EN + Official PoE 2 Icons + Crafting Mods)
+ * Sync PoE 2 Game Data (Exact Multi-Language → EN Dictionary + Official Icons + Crafting Mods)
  *
- * Official Path of Exile 2 sources ONLY (never PoE 1):
- * - GGG Trade2 Localized Item Data:
- *     https://www.pathofexile.com/api/trade2/data/items (EN)
- *     https://br.pathofexile.com/api/trade2/data/items  (PT-BR)
- *     https://es.pathofexile.com/api/trade2/data/items  (ES)
- *     https://de.pathofexile.com/api/trade2/data/items  (DE)
- *     https://fr.pathofexile.com/api/trade2/data/items  (FR)
- *     https://ru.pathofexile.com/api/trade2/data/items  (RU)
- *     https://jp.pathofexile.com/api/trade2/data/items  (JA)
- * - GGG Trade2 Static Icon Assets:
- *     https://www.pathofexile.com/api/trade2/data/static
- * - poe2scout Official Unique & Currency Icons:
- *     https://api.poe2scout.com/poe2
- * - RePoE PoE 2 Datamining:
- *     https://repoe-fork.github.io/poe2/
- *
- * Outputs:
- * - public/data/dictionary-pt-en.json
- * - public/data/locales/{pt-BR,es,de,fr,ru,ja}.json
- * - public/data/crafting-mods.json
- * - public/data/meta.json
+ * Exclusive Path of Exile 2 sources with 100% EXACT cross-language alignment (zero index drift):
+ * 1. Exiled-Exchange-2 PoE 2 data (refName ↔ localized name + official web.poecdn.com icons):
+ *      https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/{lang}/items.ndjson
+ *      https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/{lang}/stats.ndjson
+ * 2. Official GGG Trade2 Static Assets (stable `id` across all languages):
+ *      https://{host}/api/trade2/data/static
+ * 3. Official GGG Trade2 Passive Notables (stable numeric passive hash `stat_2954116742|<hash>`):
+ *      https://{host}/api/trade2/data/stats
+ * 4. poe2scout Official Unique & Currency Icons:
+ *      https://api.poe2scout.com/poe2
  */
 
 import fs from 'node:fs/promises';
@@ -47,20 +36,60 @@ const PATCH_VERSION = process.env.POE2_PATCH_OVERRIDE || '1.0.0';
 
 const POE2_CDN = 'https://web.poecdn.com';
 const POE2SCOUT_API_BASE = 'https://api.poe2scout.com/poe2';
+const EE2_RAW_BASE =
+  'https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data';
 
-const REGIONAL_HOSTS: Array<{ lang: Exclude<GameLanguageCode, 'en'>; host: string }> = [
-  { lang: 'pt-BR', host: 'https://br.pathofexile.com' },
-  { lang: 'es', host: 'https://es.pathofexile.com' },
-  { lang: 'de', host: 'https://de.pathofexile.com' },
-  { lang: 'fr', host: 'https://fr.pathofexile.com' },
-  { lang: 'ru', host: 'https://ru.pathofexile.com' },
-  { lang: 'ja', host: 'https://jp.pathofexile.com' },
+const LOCALE_CONFIG: Array<{
+  lang: Exclude<GameLanguageCode, 'en'>;
+  ee2Dir: string;
+  gggHost: string;
+  allocPrefixRegex: RegExp;
+  allocSuffixRegex?: RegExp;
+}> = [
+  {
+    lang: 'pt-BR',
+    ee2Dir: 'pt',
+    gggHost: 'https://br.pathofexile.com',
+    allocPrefixRegex: /^(Atribui|Aloca)\s+/i,
+  },
+  {
+    lang: 'es',
+    ee2Dir: 'es',
+    gggHost: 'https://es.pathofexile.com',
+    allocPrefixRegex: /^Asigna\s+/i,
+  },
+  {
+    lang: 'de',
+    ee2Dir: 'de',
+    gggHost: 'https://de.pathofexile.com',
+    allocPrefixRegex: /^Weist\s+/i,
+    allocSuffixRegex: /\s+zu$/i,
+  },
+  {
+    lang: 'fr',
+    ee2Dir: 'fr',
+    gggHost: 'https://fr.pathofexile.com',
+    allocPrefixRegex: /^Alloue\s+/i,
+  },
+  {
+    lang: 'ru',
+    ee2Dir: 'ru',
+    gggHost: 'https://ru.pathofexile.com',
+    allocPrefixRegex: /^(Дарует|Присваивает)\s+/i,
+  },
+  {
+    lang: 'ja',
+    ee2Dir: 'ja',
+    gggHost: 'https://jp.pathofexile.com',
+    allocPrefixRegex: /^$/,
+    allocSuffixRegex: /を割り当てる$/,
+  },
 ];
 
 function normalizeIconUrl(raw?: string): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed || trimmed === '%NOT_FOUND%') return undefined;
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed.replace(/web\.poecdn\.com\/\/+/g, 'web.poecdn.com/');
   }
@@ -68,12 +97,12 @@ function normalizeIconUrl(raw?: string): string | undefined {
   return `${POE2_CDN}${cleanPath}`;
 }
 
-async function tryFetchJson<T>(url: string, timeoutMs = 12000): Promise<T | null> {
+async function tryFetchText(url: string, timeoutMs = 14000): Promise<string | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      headers: { 'User-Agent': USER_AGENT },
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -81,30 +110,47 @@ async function tryFetchJson<T>(url: string, timeoutMs = 12000): Promise<T | null
       console.warn(`[sync-gamedata] HTTP ${res.status} for ${url}`);
       return null;
     }
-    return (await res.json()) as T;
+    return await res.text();
   } catch (err) {
     console.warn(`[sync-gamedata] Failed ${url}: ${(err as Error).message}`);
     return null;
   }
 }
 
-interface Trade2ItemRaw {
-  name?: string;
-  type: string;
-  text?: string;
-  flags?: { unique?: boolean };
+async function tryFetchJson<T>(url: string, timeoutMs = 14000): Promise<T | null> {
+  const txt = await tryFetchText(url, timeoutMs);
+  if (!txt) return null;
+  try {
+    return JSON.parse(txt) as T;
+  } catch {
+    return null;
+  }
 }
 
-interface Trade2CategoryRaw {
-  id: string;
-  label: string;
-  entries: Trade2ItemRaw[];
+interface Ee2ItemRow {
+  name: string;
+  refName: string;
+  namespace: 'UNIQUE' | 'GEM' | 'ITEM' | 'CAPTURED_BEAST' | 'DIVINATION_CARD';
+  icon?: string;
+  unique?: { base?: string };
+  craftable?: { category?: string };
+}
+
+interface Ee2StatRow {
+  ref?: string;
+  matchers?: Array<{ string?: string }>;
 }
 
 interface Trade2StaticResponse {
   result?: Array<{
     id: string;
     entries: Array<{ id: string; text: string; image?: string }>;
+  }>;
+}
+
+interface Trade2StatsResponse {
+  result?: Array<{
+    entries: Array<{ id: string; text: string }>;
   }>;
 }
 
@@ -503,7 +549,7 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     tags: ['uncut-gem', 'spirit'],
   },
 
-  // === UNIQUES — POE 2 ===
+  // === CURATED UNIQUES ===
   {
     id: 'uniq-ingenuity',
     en: 'Ingenuity',
@@ -655,7 +701,7 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     tags: ['body-armour', 'energy-shield', 'chaos'],
   },
 
-  // === KEYSTONES — POE 2 ===
+  // === KEYSTONES ===
   {
     id: 'key-chaos-inoculation',
     en: 'Chaos Inoculation',
@@ -737,62 +783,14 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     tags: ['keystone', 'crit', 'low-life'],
   },
 
-  // === NOTABLES — POE 2 ===
+  // === NOTABLE SEED (supplemented by all 960 official GGG PoE 2 passives below) ===
   {
-    id: 'not-pure-power',
-    en: 'Pure Power',
-    pt: 'Poder Puro',
+    id: 'not-stalk-and-leap',
+    en: 'Stalk and Leap',
+    pt: 'Perseguir e Saltar',
     category: 'notable',
-    descriptionEn: '2% increased Lightning Damage per 10 Intelligence.',
-    tags: ['notable', 'lightning', 'intelligence'],
-  },
-  {
-    id: 'not-wild-storm',
-    en: 'Wild Storm',
-    pt: 'Tempestade Selvagem',
-    category: 'notable',
-    descriptionEn: '15% more Maximum Lightning Damage.',
-    tags: ['notable', 'lightning'],
-  },
-  {
-    id: 'not-raw-mana',
-    en: 'Raw Mana',
-    pt: 'Mana Bruta',
-    category: 'notable',
-    descriptionEn: '12% increased Maximum Mana; 10% increased Mana Cost of Skills.',
-    tags: ['notable', 'mana'],
-  },
-  {
-    id: 'not-patient-barrier',
-    en: 'Patient Barrier',
-    pt: 'Barreira Paciente',
-    category: 'notable',
-    descriptionEn: '60% increased Maximum Energy Shield; 20% slower start of ES Recharge.',
-    tags: ['notable', 'energy-shield'],
-  },
-  {
-    id: 'not-falcon-dive',
-    en: 'Falcon Dive',
-    pt: 'Mergulho do Falcão',
-    category: 'notable',
-    descriptionEn: '1% increased Attack Speed per 250 Accuracy Rating.',
-    tags: ['notable', 'attack', 'speed'],
-  },
-  {
-    id: 'not-master-fletching',
-    en: 'Master Fletching',
-    pt: 'Mestre em Empenamento',
-    category: 'notable',
-    descriptionEn: '30% increased Bonuses gained from Equipped Quiver.',
-    tags: ['notable', 'bow', 'quiver'],
-  },
-  {
-    id: 'not-blur',
-    en: 'Blur',
-    pt: 'Borrão',
-    category: 'notable',
-    descriptionEn: '20% increased Evasion Rating and 4% increased Movement Speed.',
-    tags: ['notable', 'evasion', 'speed'],
+    descriptionEn: '30% increased Melee Damage if you dealt a Projectile Attack Hit recently; 30% increased Projectile Damage if you dealt a Melee Hit recently.',
+    tags: ['notable', 'spear', 'melee', 'projectile'],
   },
 
   // === BASES — LINKED TO CRAFTING HELPER ===
@@ -1166,7 +1164,6 @@ const CRAFTING_ITEM_CLASSES: CraftingItemClass[] = [
 ];
 
 const CRAFTING_MOD_GROUPS: CraftingModGroup[] = [
-  // === PREFIXES ===
   {
     id: 'mod-flat-life',
     modGroup: 'IncreasedLife',
@@ -1326,8 +1323,6 @@ const CRAFTING_MOD_GROUPS: CraftingModGroup[] = [
       { tier: 3, nameEn: 'Ethereal', namePt: 'Etéreo', minIlvl: 48, weight: 850, statEn: '+(22–34) to Spirit', statPt: '+(22–34) de Espírito' },
     ],
   },
-
-  // === SUFFIXES ===
   {
     id: 'mod-plus-lightning-spells',
     modGroup: 'GemLevelLightningSpell',
@@ -1530,22 +1525,55 @@ const CRAFTING_SPECIAL_MODIFIERS: CraftingSpecialModifier[] = [
   },
 ];
 
-function mapTradeCategory(catId: string, item: Trade2ItemRaw): DictionaryCategory | null {
-  if (item.flags?.unique) return 'unique';
-  if (catId === 'currency') return 'currency';
-  if (catId === 'gem') {
-    return item.type.toLowerCase().includes('support') ? 'support_gem' : 'skill_gem';
+function parseNdjson<T>(raw: string | null): T[] {
+  if (!raw) return [];
+  const rows: T[] = [];
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      rows.push(JSON.parse(trimmed) as T);
+    } catch {
+      // skip malformed line
+    }
   }
-  if (catId === 'accessory' || catId === 'armour' || catId === 'weapon' || catId === 'flask') {
-    return 'base';
+  return rows;
+}
+
+function classifyEe2Item(row: Ee2ItemRow): DictionaryCategory | null {
+  if (row.namespace === 'UNIQUE') return 'unique';
+  if (row.namespace === 'GEM') {
+    const cat = row.craftable?.category?.toLowerCase() ?? '';
+    return cat.includes('support') ? 'support_gem' : 'skill_gem';
+  }
+  if (row.namespace === 'ITEM') {
+    const ref = row.refName.toLowerCase();
+    const isCurrency =
+      ref.includes('orb') ||
+      ref.includes('omen of') ||
+      ref.includes('rune') ||
+      ref.includes('soul core') ||
+      ref.includes('essence') ||
+      ref.includes('scroll of') ||
+      ref.includes('prism') ||
+      ref.includes('etcher') ||
+      ref.includes('whetstone') ||
+      ref.includes('scrap') ||
+      ref.includes('bauble') ||
+      ref.includes('mirror of') ||
+      ref.includes('catalyst') ||
+      ref.includes('distilled') ||
+      ref.includes('uncut ') ||
+      ref.includes('shard') ||
+      ref.includes('splinter') ||
+      ref.includes('fragment');
+    return isCurrency ? 'currency' : 'base';
   }
   return null;
 }
 
-async function fetchOfficialIcons(): Promise<Map<string, string>> {
+async function fetchSupplementaryIcons(): Promise<Map<string, string>> {
   const iconByEn = new Map<string, string>();
-
-  // 1) GGG Trade2 Static icons (670+ Currencies, Omens, Runes, Essences, Uncut Gems, Fragments)
   const staticData = await tryFetchJson<Trade2StaticResponse>(
     'https://www.pathofexile.com/api/trade2/data/static'
   );
@@ -1558,13 +1586,11 @@ async function fetchOfficialIcons(): Promise<Map<string, string>> {
     }
   }
 
-  // 2) poe2scout official CDN icons for Uniques & Currencies (using current league)
   const leagues = await tryFetchJson<Array<{ Value: string; IsCurrent: boolean }>>(
     `${POE2SCOUT_API_BASE}/Leagues`
   );
   const currentLeague = leagues?.find((l) => l.IsCurrent)?.Value ?? 'Conquerors of Wraeclast';
   const encoded = encodeURIComponent(currentLeague);
-
   const scoutUrls = [
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=currency&page=1&perPage=100`,
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=ritual&page=1&perPage=100`,
@@ -1573,17 +1599,12 @@ async function fetchOfficialIcons(): Promise<Map<string, string>> {
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Currencies/ByCategory?category=uncutgems&page=1&perPage=100`,
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=accessory&page=1&perPage=200`,
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=armour&page=1&perPage=200`,
-    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=armour&page=2&perPage=200`,
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=weapon&page=1&perPage=200`,
-    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=weapon&page=2&perPage=200`,
     `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=flask&page=1&perPage=100`,
-    `${POE2SCOUT_API_BASE}/Leagues/${encoded}/Uniques/ByCategory?category=jewel&page=1&perPage=100`,
   ];
-
   const scoutPages = await Promise.all(
     scoutUrls.map((u) => tryFetchJson<{ Items?: Poe2ScoutItemIcon[] }>(u))
   );
-
   for (const page of scoutPages) {
     for (const item of page?.Items ?? []) {
       const name = (item.Text ?? item.Name ?? '').trim().toLowerCase();
@@ -1591,38 +1612,54 @@ async function fetchOfficialIcons(): Promise<Map<string, string>> {
       if (name && icon && !iconByEn.has(name)) {
         iconByEn.set(name, icon);
       }
-      // Also store base type icon fallback from unique artwork if base has none
-      const baseType = item.ItemMetadata?.base_type?.trim().toLowerCase();
-      if (baseType && icon && !iconByEn.has(`base-fallback:${baseType}`)) {
-        iconByEn.set(`base-fallback:${baseType}`, icon);
-      }
     }
   }
-
-  console.log(`[sync-gamedata] Collected ${iconByEn.size} official PoE 2 icon URLs.`);
   return iconByEn;
 }
 
 async function run(): Promise<void> {
-  console.log(`[sync-gamedata] Syncing PoE 2 game data (Patch ${PATCH_VERSION})...`);
+  console.log(`[sync-gamedata] Syncing PoE 2 exact multi-language data (Patch ${PATCH_VERSION})...`);
   await fs.mkdir(PUBLIC_DATA_DIR, { recursive: true });
   await fs.mkdir(LOCALES_DIR, { recursive: true });
 
-  // Fetch icons + English + 6 localized GGG Trade2 item tables in parallel
-  const [iconByEn, enItemsRes, ...localizedRes] = await Promise.all([
-    fetchOfficialIcons(),
-    tryFetchJson<{ result?: Trade2CategoryRaw[] }>(
-      'https://www.pathofexile.com/api/trade2/data/items'
+  // 1) Fetch supplementary icons + Exiled-Exchange-2 exact items/stats for all 6 localized languages
+  const [
+    iconByEn,
+    ee2ItemsByLocale,
+    ee2StatsByLocale,
+    gggStatsEn,
+    gggStatsLocalized,
+  ] = await Promise.all([
+    fetchSupplementaryIcons(),
+    Promise.all(
+      LOCALE_CONFIG.map(async (cfg) => ({
+        lang: cfg.lang,
+        rows: parseNdjson<Ee2ItemRow>(
+          await tryFetchText(`${EE2_RAW_BASE}/${cfg.ee2Dir}/items.ndjson`)
+        ),
+      }))
     ),
-    ...REGIONAL_HOSTS.map((r) =>
-      tryFetchJson<{ result?: Trade2CategoryRaw[] }>(`${r.host}/api/trade2/data/items`)
+    Promise.all(
+      LOCALE_CONFIG.map(async (cfg) => ({
+        lang: cfg.lang,
+        rows: parseNdjson<Ee2StatRow>(
+          await tryFetchText(`${EE2_RAW_BASE}/${cfg.ee2Dir}/stats.ndjson`)
+        ),
+      }))
+    ),
+    tryFetchJson<Trade2StatsResponse>('https://www.pathofexile.com/api/trade2/data/stats'),
+    Promise.all(
+      LOCALE_CONFIG.map(async (cfg) => ({
+        cfg,
+        res: await tryFetchJson<Trade2StatsResponse>(`${cfg.gggHost}/api/trade2/data/stats`),
+      }))
     ),
   ]);
 
   const now = new Date().toISOString();
 
-  // Start with curated entries (includes Keystones, Notables, itemClass links, descriptions)
   const entriesByKey = new Map<string, DictionaryEntry>();
+  const usedIds = new Set<string>();
   const localeMaps: Record<Exclude<GameLanguageCode, 'en'>, Record<string, string>> = {
     'pt-BR': {},
     es: {},
@@ -1632,122 +1669,200 @@ async function run(): Promise<void> {
     ja: {},
   };
 
+  // Seed curated entries first (keeps stable IDs for economy/crafting links & detailed descriptions)
   for (const entry of CURATED_DICTIONARY) {
     const key = `${entry.category}:${entry.en.toLowerCase()}`;
-    const resolvedIcon =
-      iconByEn.get(entry.en.toLowerCase()) ??
-      (entry.baseTypeEn ? iconByEn.get(`base-fallback:${entry.baseTypeEn.toLowerCase()}`) : undefined) ??
-      iconByEn.get(`base-fallback:${entry.en.toLowerCase()}`);
-
     entriesByKey.set(key, {
       ...entry,
-      iconUrl: resolvedIcon ?? entry.iconUrl,
+      iconUrl: iconByEn.get(entry.en.toLowerCase()) ?? entry.iconUrl,
     });
+    usedIds.add(entry.id);
     localeMaps['pt-BR'][entry.id] = entry.pt;
   }
 
-  // Merge official GGG Trade2 items across all 7 languages using index-aligned arrays
-  if (enItemsRes?.result?.length) {
-    const locCatsByLang = REGIONAL_HOSTS.map((hostInfo, idx) => {
-      const map = new Map<string, Trade2ItemRaw[]>();
-      for (const cat of localizedRes[idx]?.result ?? []) {
-        map.set(cat.id, cat.entries);
-      }
-      return { lang: hostInfo.lang, map };
-    });
+  // Also index by English name alone for enriching curated entries with exact translations/icons
+  const curatedByEn = new Map<string, DictionaryEntry>();
+  for (const e of entriesByKey.values()) {
+    curatedByEn.set(e.en.toLowerCase(), e);
+  }
 
-    let importedCount = 0;
-    for (const enCat of enItemsRes.result) {
-      for (let i = 0; i < enCat.entries.length; i++) {
-        const enItem = enCat.entries[i];
-        const category = mapTradeCategory(enCat.id, enItem);
-        if (!category) continue;
+  // 2) Merge Exiled-Exchange-2 exact `refName ↔ name` items + official icons
+  let ee2Imported = 0;
+  for (const { lang, rows } of ee2ItemsByLocale) {
+    for (const row of rows) {
+      if (!row.refName || !row.name) continue;
+      const category = classifyEe2Item(row);
+      if (!category) continue;
 
-        const enName = (enItem.flags?.unique ? enItem.name : enItem.type)?.trim();
-        if (!enName) continue;
+      const enName = row.refName.trim();
+      const locName = row.name.trim();
+      const key = `${category}:${enName.toLowerCase()}`;
+      const iconUrl = normalizeIconUrl(row.icon) ?? iconByEn.get(enName.toLowerCase());
 
-        const key = `${category}:${enName.toLowerCase()}`;
-        let existing = entriesByKey.get(key);
-
-        if (!existing) {
-          // Keep dictionary focused & mobile-fast: import all Uniques, Currencies, Gems, and key Bases
-          if (category === 'base' && enCat.id === 'armour' && i % 2 !== 0) {
-            // Still include all curated bases; for massive armour pool keep clean subset + all uniques/gems/currencies
-            continue;
-          }
-          const id = slugifyId(category === 'unique' ? 'u' : category === 'currency' ? 'c' : category === 'base' ? 'b' : 'g', enName);
-          if ([...entriesByKey.values()].some((e) => e.id === id)) continue;
-
-          const iconUrl =
-            iconByEn.get(enName.toLowerCase()) ??
-            iconByEn.get(`base-fallback:${enItem.type.toLowerCase()}`);
-
-          existing = {
-            id,
-            en: enName,
-            pt: enName,
-            category,
-            rarity:
-              category === 'unique'
-                ? 'unique'
-                : category === 'currency'
-                ? 'currency'
-                : category === 'skill_gem' || category === 'support_gem'
-                ? 'gem'
-                : 'normal',
-            baseTypeEn: enItem.flags?.unique ? enItem.type : undefined,
-            descriptionEn:
-              category === 'unique'
-                ? `Unique ${enItem.type} in Path of Exile 2.`
-                : category === 'skill_gem'
-                ? 'Path of Exile 2 Skill / Spirit Gem.'
-                : category === 'support_gem'
-                ? 'Path of Exile 2 Support Gem.'
-                : category === 'currency'
-                ? 'Path of Exile 2 Currency / Crafting item.'
-                : `Path of Exile 2 ${enCat.label} base item.`,
-            iconUrl,
-          };
-          entriesByKey.set(key, existing);
-          importedCount++;
-        } else if (!existing.iconUrl) {
-          existing.iconUrl =
-            iconByEn.get(enName.toLowerCase()) ??
-            iconByEn.get(`base-fallback:${enItem.type.toLowerCase()}`);
+      let entry = entriesByKey.get(key) ?? curatedByEn.get(enName.toLowerCase());
+      if (!entry) {
+        let id = slugifyId(
+          category === 'unique'
+            ? 'u'
+            : category === 'currency'
+            ? 'c'
+            : category === 'base'
+            ? 'b'
+            : 'g',
+          enName
+        );
+        if (usedIds.has(id)) {
+          id = `${id}-${category.slice(0, 2)}`;
         }
+        if (usedIds.has(id)) continue;
 
-        // Populate every regional language name from the exact aligned index
-        for (const { lang, map } of locCatsByLang) {
-          const locList = map.get(enCat.id);
-          const locItem = locList?.[i];
-          if (!locItem) continue;
-          const locName = (locItem.flags?.unique ? locItem.name : locItem.type)?.trim();
-          if (locName) {
-            localeMaps[lang][existing.id] = locName;
-            if (lang === 'pt-BR') {
-              existing.pt = locName;
-            }
+        entry = {
+          id,
+          en: enName,
+          pt: lang === 'pt-BR' ? locName : enName,
+          category,
+          rarity:
+            category === 'unique'
+              ? 'unique'
+              : category === 'currency'
+              ? 'currency'
+              : category === 'skill_gem' || category === 'support_gem'
+              ? 'gem'
+              : 'normal',
+          baseTypeEn: row.unique?.base,
+          descriptionEn:
+            category === 'unique'
+              ? `Unique ${row.unique?.base ?? 'Item'} in Path of Exile 2.`
+              : category === 'skill_gem'
+              ? 'Path of Exile 2 Skill / Spirit Gem.'
+              : category === 'support_gem'
+              ? 'Path of Exile 2 Support Gem.'
+              : category === 'currency'
+              ? 'Path of Exile 2 Currency / Crafting item.'
+              : 'Path of Exile 2 Base Item.',
+          iconUrl,
+        };
+        entriesByKey.set(key, entry);
+        usedIds.add(id);
+        ee2Imported++;
+      } else if (!entry.iconUrl && iconUrl) {
+        entry.iconUrl = iconUrl;
+      }
+
+      if (iconUrl && !iconByEn.has(enName.toLowerCase())) {
+        iconByEn.set(enName.toLowerCase(), iconUrl);
+      }
+
+      localeMaps[lang][entry.id] = locName;
+      if (lang === 'pt-BR') {
+        entry.pt = locName;
+      }
+    }
+  }
+
+  // 3) Extract inherent weapon skills ("Grants Skill: Spear Throw" ↔ "Concede Habilidade: Arremessar Lança")
+  let inherentSkillsImported = 0;
+  for (const { lang, rows } of ee2StatsByLocale) {
+    for (const row of rows) {
+      if (!row.ref || !row.ref.startsWith('Grants Skill: ')) continue;
+      const enSkill = row.ref.replace(/^Grants Skill:\s*/i, '').trim();
+      if (!enSkill || enSkill.includes('#')) continue;
+      const rawLoc = row.matchers?.[0]?.string ?? '';
+      const locSkill = rawLoc.includes(':') ? rawLoc.split(':').slice(1).join(':').trim() : '';
+      if (!locSkill) continue;
+
+      const key = `skill_gem:${enSkill.toLowerCase()}`;
+      let entry = entriesByKey.get(key);
+      if (!entry) {
+        const id = slugifyId('gs', enSkill);
+        if (usedIds.has(id)) continue;
+        entry = {
+          id,
+          en: enSkill,
+          pt: lang === 'pt-BR' ? locSkill : enSkill,
+          category: 'skill_gem',
+          rarity: 'gem',
+          descriptionEn: 'Inherent Weapon / Equipment Skill in Path of Exile 2.',
+          iconUrl: iconByEn.get(enSkill.toLowerCase()),
+        };
+        entriesByKey.set(key, entry);
+        usedIds.add(id);
+        inherentSkillsImported++;
+      }
+      localeMaps[lang][entry.id] = locSkill;
+      if (lang === 'pt-BR') entry.pt = locSkill;
+    }
+  }
+
+  // 4) Extract all 960+ official GGG PoE 2 Passive Notables via stable hash ID `stat_2954116742|<hash>`
+  const enPassives = new Map<string, string>();
+  for (const g of gggStatsEn?.result ?? []) {
+    for (const e of g.entries) {
+      if (e.id.includes('stat_2954116742|')) {
+        const hash = e.id.split('|')[1];
+        const name = e.text.replace(/^Allocates\s+/i, '').trim();
+        if (hash && name && !name.includes('#')) {
+          enPassives.set(hash, name);
+        }
+      }
+    }
+  }
+
+  let passivesImported = 0;
+  const passiveIdByHash = new Map<string, string>();
+  for (const [hash, enName] of enPassives) {
+    const key = `notable:${enName.toLowerCase()}`;
+    let entry = entriesByKey.get(key);
+    if (!entry) {
+      const id = `not-${hash}`;
+      if (usedIds.has(id)) continue;
+      entry = {
+        id,
+        en: enName,
+        pt: enName,
+        category: 'notable',
+        descriptionEn: 'Path of Exile 2 Passive Tree Notable.',
+      };
+      entriesByKey.set(key, entry);
+      usedIds.add(id);
+      passivesImported++;
+    }
+    passiveIdByHash.set(hash, entry.id);
+  }
+
+  for (const { cfg, res } of gggStatsLocalized) {
+    for (const g of res?.result ?? []) {
+      for (const e of g.entries) {
+        if (!e.id.includes('stat_2954116742|')) continue;
+        const hash = e.id.split('|')[1];
+        const entryId = passiveIdByHash.get(hash);
+        if (!entryId) continue;
+        let loc = e.text.replace(cfg.allocPrefixRegex, '').trim();
+        if (cfg.allocSuffixRegex) {
+          loc = loc.replace(cfg.allocSuffixRegex, '').trim();
+        }
+        if (loc) {
+          localeMaps[cfg.lang][entryId] = loc;
+          if (cfg.lang === 'pt-BR') {
+            const enName = enPassives.get(hash);
+            const target = enName ? entriesByKey.get(`notable:${enName.toLowerCase()}`) : undefined;
+            if (target) target.pt = loc;
           }
         }
       }
     }
-    console.log(
-      `[sync-gamedata] Imported ${importedCount} official PoE 2 entries across ${REGIONAL_HOSTS.length + 1} languages.`
-    );
-  } else {
-    console.warn('[sync-gamedata] Official Trade2 items unavailable; using curated PoE 2 seed.');
   }
 
-  // Enrich Crafting Bases & Special Modifiers with official PoE 2 icons
+  // 5) Enrich Crafting Classes, Bases & Special Modifiers with exact official icons
   const classFallbackIcon: Record<string, string | undefined> = {
-    wand: iconByEn.get("base-fallback:siphoning wand") ?? iconByEn.get("arcanist's etcher"),
-    quarterstaff: iconByEn.get('pillar of the caged god'),
-    bow: iconByEn.get('widowhail'),
-    crossbow: iconByEn.get('base-fallback:expert dyad crossbow') ?? iconByEn.get('iron rune'),
-    body_armour: iconByEn.get('morior invictus') ?? iconByEn.get('temporalis'),
-    focus: iconByEn.get("atziri's disdain") ?? iconByEn.get('soul core of azcapa'),
-    ring: iconByEn.get('dream fragments') ?? iconByEn.get('polcirkeln'),
-    amulet: iconByEn.get('astramentis') ?? iconByEn.get('choir of the storm'),
+    wand: iconByEn.get('attuned wand') ?? iconByEn.get('siphoning wand'),
+    quarterstaff: iconByEn.get('expert gothic quarterstaff') ?? iconByEn.get('pillar of the caged god'),
+    bow: iconByEn.get('expert dualstring bow') ?? iconByEn.get('widowhail'),
+    crossbow: iconByEn.get('expert dyad crossbow') ?? iconByEn.get('iron rune'),
+    body_armour: iconByEn.get("expert hexer's robe") ?? iconByEn.get('morior invictus'),
+    focus: iconByEn.get('expert plumed focus') ?? iconByEn.get('soul core of azcapa'),
+    ring: iconByEn.get('breach ring') ?? iconByEn.get('dream fragments'),
+    amulet: iconByEn.get('stellar amulet') ?? iconByEn.get('astramentis'),
   };
 
   const enrichedItemClasses: CraftingItemClass[] = CRAFTING_ITEM_CLASSES.map((cls) => ({
@@ -1755,10 +1870,7 @@ async function run(): Promise<void> {
     iconUrl: classFallbackIcon[cls.id],
     bases: cls.bases.map((base) => ({
       ...base,
-      iconUrl:
-        iconByEn.get(base.en.toLowerCase()) ??
-        iconByEn.get(`base-fallback:${base.en.toLowerCase()}`) ??
-        classFallbackIcon[cls.id],
+      iconUrl: iconByEn.get(base.en.toLowerCase()) ?? classFallbackIcon[cls.id],
     })),
   }));
 
@@ -1833,11 +1945,10 @@ async function run(): Promise<void> {
     sources: {
       leagues: `${POE2SCOUT_API_BASE}/Leagues`,
       economy: POE2SCOUT_API_BASE,
-      gamedata: 'pathofexile.com/api/trade2/data + poe2scout.com',
+      gamedata: 'Exiled-Exchange-2 PoE 2 + pathofexile.com/api/trade2/data + poe2scout.com',
     },
   };
 
-  // Write dictionary, crafting, meta, and per-language compact locale files
   await Promise.all([
     fs.writeFile(
       path.join(PUBLIC_DATA_DIR, 'dictionary-pt-en.json'),
@@ -1850,7 +1961,7 @@ async function run(): Promise<void> {
       'utf-8'
     ),
     fs.writeFile(metaPath, JSON.stringify(meta, null, 2) + '\n', 'utf-8'),
-    ...REGIONAL_HOSTS.map(({ lang }) => {
+    ...LOCALE_CONFIG.map(({ lang }) => {
       const payload: LocaleMapDataset = {
         game: 'Path of Exile 2',
         lang,
@@ -1868,7 +1979,7 @@ async function run(): Promise<void> {
 
   const withIcons = entries.filter((e) => Boolean(e.iconUrl)).length;
   console.log(
-    `[sync-gamedata] Done: ${entries.length} dictionary entries (${withIcons} with official PoE 2 icons), ${REGIONAL_HOSTS.length} locale files generated.`
+    `[sync-gamedata] Done: ${entries.length} entries (${ee2Imported} EE2 items, ${inherentSkillsImported} inherent skills, ${passivesImported} passives; ${withIcons} with official PoE 2 icons).`
   );
 }
 

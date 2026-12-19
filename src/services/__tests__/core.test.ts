@@ -7,6 +7,7 @@ import {
   computeFrameDiff,
   FrameStabilityTracker,
 } from '../ocr/frameStability';
+import { computeVisibleVideoWindow } from '../ocr/tooltipDetector';
 import {
   BilingualFuzzyMatcher,
   normalizeForOcrMatch,
@@ -112,6 +113,49 @@ describe('BilingualFuzzyMatcher (Multi-Language → EN + OCR Noise)', () => {
       'curr-divine-orb': '神のオーブ',
     });
     expect(jaMatcher.matchOcrOutput('神のオーブ', ['神のオーブ'])[0]?.entry.en).toBe('Divine Orb');
+  });
+  it('matches noisy TV OCR headers with decorative border junk and Ç->G / J->I confusions', () => {
+    const tvEntries: DictionaryEntry[] = [
+      ...sampleEntries,
+      {
+        id: 'u-tangletongue',
+        en: 'Tangletongue',
+        pt: 'Enrolíngua',
+        category: 'unique',
+        baseTypeEn: 'Forked Spear',
+        descriptionEn: 'Unique Forked Spear.',
+      },
+      {
+        id: 'g-lightning-spear',
+        en: 'Lightning Spear',
+        pt: 'Lança Relampejante',
+        category: 'skill_gem',
+        descriptionEn: 'Skill gem.',
+      },
+    ];
+    const tvMatcher = new BilingualFuzzyMatcher(tvEntries);
+    const hit1 = tvMatcher.matchOcrOutput('» / ENROLÍNGUAS o ro\nLANÇA BIFURCADA', [
+      '» / ENROLÍNGUAS o ro',
+      'LANÇA BIFURCADA',
+    ]);
+    expect(hit1[0]?.entry.en).toBe('Tangletongue');
+
+    const hit2 = tvMatcher.matchOcrOutput('VIE LANGA RELAMPEIANTE oo', [
+      'VIE LANGA RELAMPEIANTE oo',
+    ]);
+    expect(hit2[0]?.entry.en).toBe('Lightning Spear');
+  });
+
+  it('projects portrait object-cover viewport and digital zoom accurately into video pixels', () => {
+    // 1920x1080 landscape stream inside a 400x800 portrait phone screen (aspect 0.5)
+    const win1x = computeVisibleVideoWindow(1920, 1080, 400, 800, 1);
+    expect(win1x.sh).toBeCloseTo(1080, 1);
+    expect(win1x.sw).toBeCloseTo(540, 1);
+    expect(win1x.sx).toBeCloseTo(690, 1);
+
+    const win2x = computeVisibleVideoWindow(1920, 1080, 400, 800, 2);
+    expect(win2x.sw).toBeCloseTo(270, 1);
+    expect(win2x.sh).toBeCloseTo(540, 1);
   });
 });
 

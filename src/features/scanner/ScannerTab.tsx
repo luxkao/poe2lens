@@ -11,18 +11,25 @@ import {
   Star,
   Unlock,
   X,
-  ZoomIn,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { Sparkline } from '../../components/Sparkline';
 import {
   FrameStabilityTracker,
-  preprocessImageDataForOcr,
   type StabilitySample,
 } from '../../services/ocr/frameStability';
 import { LocalTesseractProvider } from '../../services/ocr/LocalTesseractProvider';
 import type { ScanRawResult } from '../../services/ocr/OcrProvider';
+import {
+  computeVisibleVideoWindow,
+  detectTooltipInFrame,
+  preprocessTooltipHeaderForOcr,
+  smoothBox,
+  type DetectedTooltip,
+  type DetectedTooltipHint,
+  type NormalizedBox,
+} from '../../services/ocr/tooltipDetector';
 import type {
   BilingualFuzzyMatcher,
   FuzzyMatchResult,
@@ -55,11 +62,36 @@ interface ScannerTabProps {
 }
 
 const DEMO_TOOLTIP_IDS = [
+  { id: 'u-tangletongue', label: 'Unique Spear' },
   { id: 'uniq-ingenuity', label: 'Unique Belt' },
-  { id: 'curr-perfect-jewellers-orb', label: "Jeweller's Orb" },
-  { id: 'omen-whittling', label: 'Ritual Omen' },
-  { id: 'base-attuned-wand', label: 'Wand Base' },
+  { id: 'c-scroll-of-wisdom', label: 'Currency' },
+  { id: 'g-lightning-spear', label: 'Skill Gem' },
 ];
+
+const DEFAULT_IDLE_BOX: NormalizedBox = {
+  x: 0.12,
+  y: 0.28,
+  w: 0.76,
+  h: 0.24,
+};
+
+function getCornerColor(hint: DetectedTooltipHint, isScanning: boolean, isStabilizing: boolean): string {
+  if (isScanning) return 'border-[#E5C682]';
+  if (isStabilizing) return 'border-emerald-400';
+  if (hint === 'unique') return 'border-[#E07A38]';
+  if (hint === 'gem') return 'border-[#2AD4CC]';
+  if (hint === 'rare') return 'border-[#FFFF77]';
+  if (hint === 'magic') return 'border-[#8888FF]';
+  return 'border-[#E5C682]';
+}
+
+function getRarityPillLabel(hint: DetectedTooltipHint): string {
+  if (hint === 'unique') return 'Unique tooltip';
+  if (hint === 'gem') return 'Gem / Skill';
+  if (hint === 'rare') return 'Rare tooltip';
+  if (hint === 'magic') return 'Magic tooltip';
+  return 'Tooltip detected';
+}
 
 export function ScannerTab({
   matcher,
@@ -72,7 +104,9 @@ export function ScannerTab({
   onToggleWatchlist,
   onOpenInCrafting,
 }: ScannerTabProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const detectCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,12 +114,16 @@ export function ScannerTab({
   const ocrProviderRef = useRef<LocalTesseractProvider | null>(null);
   const stabilityRef = useRef<FrameStabilityTracker>(
     new FrameStabilityTracker({
-      diffThreshold: 9.5,
-      rearmMovementThreshold: 15,
-      stableDurationMs: 350,
-      cooldownMs: 1600,
+      diffThreshold: 11,
+      rearmMovementThreshold: 16,
+      stableDurationMs: 360,
+      cooldownMs: 1400,
     })
   );
+
+  // Track smoothed detected tooltip box without stale closure lag
+  const latestDetectedRef = useRef<DetectedTooltip | null>(null);
+  const missedFramesRef = useRef<number>(0);
 
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'denied' | 'unavailable'>(
     'starting'
@@ -93,8 +131,21 @@ export function ScannerTab({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState<string>('Point at an item tooltip');
+  const [ocrReady, setOcrReady] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string>('Aim at a PoE 2 tooltip');
   const [showDemoPopover, setShowDemoPopover] = useState(false);
+
+  // Dynamic border-tracking reticle state
+  const [trackedBox, setTrackedBox] = useState<NormalizedBox>(DEFAULT_IDLE_BOX);
+  const [hasTooltipLock, setHasTooltipLock] = useState(false);
+  const [detectedRarity, setDetectedRarity] = useState<DetectedTooltipHint>('unknown');
+
+  // Freeze-frame preview locked inside the frame while live camera keeps flowing behind
+  const [frozenCapture, setFrozenCapture] = useState<{
+    dataUrl: string;
+    box: NormalizedBox;
+    rarity: DetectedTooltipHint;
+  } | null>(null);
 
   const [stability, setStability] = useState<StabilitySample>({
     diff: 0,
@@ -104,16 +155,19 @@ export function ScannerTab({
     state: 'moving',
   });
 
-  // Hardware capabilities
+  // Hardware torch + Pinch-to-zoom (hardware optical when available, smooth digital fallback otherwise)
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchEnabled, setTorchEnabled] = useState(false);
-  const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number } | null>(
-    null
-  );
+  const hardwareZoomCapsRef = useRef<{ min: number; max: number } | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [digitalZoom, setDigitalZoom] = useState<number>(1);
+  const zoomLevelRef = useRef<number>(1);
+  const digitalZoomRef = useRef<number>(1);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
   const trackRef = useRef<MediaStreamTrack | null>(null);
 
-  // Results & Bottom Sheet swipe state
+  // Results & Swipeable Bottom Sheet
   const [lastRaw, setLastRaw] = useState<ScanRawResult | null>(null);
   const [matches, setMatches] = useState<FuzzyMatchResult[]>([]);
   const [selectedMatchIdx, setSelectedMatchIdx] = useState(0);
@@ -121,16 +175,22 @@ export function ScannerTab({
   const [sheetDragY, setSheetDragY] = useState(0);
   const touchStartYRef = useRef<number | null>(null);
 
-  // Initialize LocalTesseractProvider behind OcrProvider interface
+  // Pre-warm LocalTesseractProvider immediately on mount
   useEffect(() => {
     const provider = new LocalTesseractProvider(gameLang, (status, progress) => {
-      if (status.includes('loading')) {
-        setOcrStatus(`Loading local OCR (${Math.round(progress * 100)}%)...`);
+      if (status.includes('loading') || status.includes('initializing')) {
+        if (progress >= 0.99) {
+          setOcrReady(true);
+        } else {
+          setOcrStatus(`Warming up OCR (${Math.round(progress * 100)}%)...`);
+        }
       } else if (status.includes('recognizing')) {
-        setOcrStatus(`Reading tooltip (${Math.round(progress * 100)}%)...`);
+        setOcrReady(true);
+        setOcrStatus(`Reading title (${Math.round(progress * 100)}%)...`);
       }
     });
     ocrProviderRef.current = provider;
+    provider.preload();
 
     return () => {
       void provider.terminate();
@@ -138,10 +198,37 @@ export function ScannerTab({
     };
   }, []);
 
-  // Update OCR language pack dynamically when user changes Console Game Language
   useEffect(() => {
+    setOcrReady(false);
     void ocrProviderRef.current?.setLanguage(gameLang);
   }, [gameLang]);
+
+  const applyZoom = useCallback(async (requestedZoom: number) => {
+    const hwCaps = hardwareZoomCapsRef.current;
+    const clamped = Math.max(1, Math.min(4, Number(requestedZoom.toFixed(2))));
+    setZoomLevel(clamped);
+    zoomLevelRef.current = clamped;
+
+    const track = trackRef.current;
+    if (track && hwCaps) {
+      const hwTarget = Math.min(hwCaps.max, Math.max(hwCaps.min, clamped));
+      try {
+        await track.applyConstraints({
+          advanced: [{ zoom: hwTarget } as MediaTrackConstraintSet],
+        });
+        // If user pinched beyond hardware max, apply remaining zoom digitally
+        const remDigital = clamped > hwTarget ? clamped / hwTarget : 1;
+        setDigitalZoom(remDigital);
+        digitalZoomRef.current = remDigital;
+        return;
+      } catch {
+        // Fallback to pure digital zoom
+      }
+    }
+
+    setDigitalZoom(clamped);
+    digitalZoomRef.current = clamped;
+  }, []);
 
   // Start rear camera
   const startCamera = useCallback(async () => {
@@ -158,8 +245,8 @@ export function ScannerTab({
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
         },
         audio: false,
       });
@@ -184,12 +271,10 @@ export function ScannerTab({
         };
         setTorchSupported(Boolean(caps.torch));
         if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-          setZoomRange({
+          hardwareZoomCapsRef.current = {
             min: caps.zoom.min,
             max: Math.min(caps.zoom.max, 4),
-            step: caps.zoom.step ?? 0.1,
-          });
-          setZoomLevel(caps.zoom.min);
+          };
         }
       }
     } catch (err) {
@@ -225,114 +310,300 @@ export function ScannerTab({
         setShowDemoPopover(false);
         setOcrStatus(`Matched (${found[0].confidence}% • ${raw.durationMs}ms)`);
       } else {
-        setOcrStatus('No item recognized — center the item title');
+        setFrozenCapture(null);
+        stabilityRef.current.unlockForImmediateScan();
+        setOcrStatus('No match — zoom closer to the item title');
       }
     },
     [matcher]
   );
 
-  // Crop reticle ROI, apply anti-moiré preprocessing, run local OCR
+  // Freeze tooltip snapshot inside the frame & run local OCR on the cropped header strip
   const runScanFromVideo = useCallback(async () => {
     const video = videoRef.current;
+    const container = containerRef.current;
     const captureCanvas = captureCanvasRef.current;
     const provider = ocrProviderRef.current;
-    if (!video || !captureCanvas || !provider || video.readyState < 2 || isScanning) return;
+    if (!video || !container || !captureCanvas || !provider || video.readyState < 2 || isScanning) {
+      return;
+    }
 
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) return;
 
+    const visible = computeVisibleVideoWindow(
+      vw,
+      vh,
+      container.clientWidth,
+      container.clientHeight,
+      digitalZoomRef.current
+    );
+
+    const detected = latestDetectedRef.current;
+    const fullBox: NormalizedBox = detected?.box ?? DEFAULT_IDLE_BOX;
+    const headerBox: NormalizedBox = detected?.headerBox ?? {
+      x: DEFAULT_IDLE_BOX.x + 0.04,
+      y: DEFAULT_IDLE_BOX.y,
+      w: DEFAULT_IDLE_BOX.w - 0.08,
+      h: Math.min(0.11, DEFAULT_IDLE_BOX.h * 0.45),
+    };
+    const rarityHint: DetectedTooltipHint = detected?.rarityHint ?? 'unknown';
+
     setIsScanning(true);
-    setOcrStatus('Enhancing tooltip frame...');
+    setOcrStatus('Locked! You can lower your phone...');
 
     try {
-      const roiW = Math.round(vw * 0.8);
-      const roiH = Math.round(vh * 0.28);
-      const roiX = Math.round((vw - roiW) / 2);
-      const roiY = Math.round((vh - roiH) / 2);
+      // 1) Capture crisp frozen snapshot of the FULL detected tooltip for the floating Lens frame
+      const fullSx = visible.sx + fullBox.x * visible.sw;
+      const fullSy = visible.sy + fullBox.y * visible.sh;
+      const fullSw = Math.max(16, fullBox.w * visible.sw);
+      const fullSh = Math.max(16, fullBox.h * visible.sh);
 
-      const targetW = Math.min(720, roiW);
-      const targetH = Math.round((roiH / roiW) * targetW);
-      captureCanvas.width = targetW;
-      captureCanvas.height = targetH;
+      const previewW = Math.min(540, Math.round(fullSw));
+      const previewH = Math.max(16, Math.round((fullSh / fullSw) * previewW));
+      captureCanvas.width = previewW;
+      captureCanvas.height = previewH;
+      const pCtx = captureCanvas.getContext('2d', { willReadFrequently: true });
+      if (pCtx) {
+        pCtx.drawImage(video, fullSx, fullSy, fullSw, fullSh, 0, 0, previewW, previewH);
+        setFrozenCapture({
+          dataUrl: captureCanvas.toDataURL('image/jpeg', 0.88),
+          box: fullBox,
+          rarity: rarityHint,
+        });
+      }
 
+      // 2) Crop ONLY the tight header band for ultra-fast, high-accuracy local OCR
+      const hSx = visible.sx + headerBox.x * visible.sw;
+      const hSy = visible.sy + headerBox.y * visible.sh;
+      const hSw = Math.max(16, headerBox.w * visible.sw);
+      const hSh = Math.max(12, headerBox.h * visible.sh);
+
+      const ocrW = Math.min(560, Math.max(360, Math.round(hSw)));
+      const ocrH = Math.max(24, Math.round((hSh / hSw) * ocrW));
+      captureCanvas.width = ocrW;
+      captureCanvas.height = ocrH;
       const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
 
-      ctx.drawImage(video, roiX, roiY, roiW, roiH, 0, 0, targetW, targetH);
-      const rawPixels = ctx.getImageData(0, 0, targetW, targetH);
-      const processed = preprocessImageDataForOcr(rawPixels);
+      ctx.drawImage(video, hSx, hSy, hSw, hSh, 0, 0, ocrW, ocrH);
+      const rawPixels = ctx.getImageData(0, 0, ocrW, ocrH);
+      const processed = preprocessTooltipHeaderForOcr(rawPixels);
 
       const result = await provider.scan(processed);
       processOcrResult(result);
     } catch (err) {
+      setFrozenCapture(null);
       setOcrStatus(`OCR error: ${(err as Error).message}`);
     } finally {
       setIsScanning(false);
     }
   }, [isScanning, processOcrResult]);
 
-  // Low-frequency stability loop (~4.5 FPS) — Zero-Click!
+  // Real-time border detection + stability loop (~5 FPS)
   useEffect(() => {
-    if (cameraState !== 'active' || isPaused || sheetOpen) return;
+    if (cameraState !== 'active' || isPaused || sheetOpen || isScanning) return;
 
     const intervalId = window.setInterval(() => {
-      if (isScanning) return;
       const video = videoRef.current;
+      const container = containerRef.current;
+      const detectCanvas = detectCanvasRef.current;
       const sampleCanvas = sampleCanvasRef.current;
-      if (!video || !sampleCanvas || video.readyState < 2 || !video.videoWidth) return;
+      if (
+        !video ||
+        !container ||
+        !detectCanvas ||
+        !sampleCanvas ||
+        video.readyState < 2 ||
+        !video.videoWidth
+      ) {
+        return;
+      }
 
-      const sw = 120;
-      const sh = 60;
+      const visible = computeVisibleVideoWindow(
+        video.videoWidth,
+        video.videoHeight,
+        container.clientWidth,
+        container.clientHeight,
+        digitalZoomRef.current
+      );
+
+      // 1) Detect tooltip border rectangle in visible viewport (180px wide -> ~1.5ms)
+      const detW = 180;
+      const detH = Math.max(
+        100,
+        Math.min(260, Math.round((container.clientHeight / Math.max(1, container.clientWidth)) * detW))
+      );
+      detectCanvas.width = detW;
+      detectCanvas.height = detH;
+      const dCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
+      if (!dCtx) return;
+
+      dCtx.drawImage(video, visible.sx, visible.sy, visible.sw, visible.sh, 0, 0, detW, detH);
+      const detRgba = dCtx.getImageData(0, 0, detW, detH).data;
+      const found = detectTooltipInFrame(detRgba, detW, detH);
+
+      if (found) {
+        missedFramesRef.current = 0;
+        const prev = latestDetectedRef.current;
+        const smoothedBox = prev ? smoothBox(prev.box, found.box, 0.35) : found.box;
+        const smoothedHeader = prev
+          ? smoothBox(prev.headerBox, found.headerBox, 0.35)
+          : found.headerBox;
+        const updated: DetectedTooltip = {
+          ...found,
+          box: smoothedBox,
+          headerBox: smoothedHeader,
+        };
+        latestDetectedRef.current = updated;
+        setTrackedBox(smoothedBox);
+        setHasTooltipLock(true);
+        setDetectedRarity(found.rarityHint);
+      } else {
+        missedFramesRef.current += 1;
+        if (missedFramesRef.current >= 4) {
+          latestDetectedRef.current = null;
+          setHasTooltipLock(false);
+          setDetectedRarity('unknown');
+          setTrackedBox((prev) => smoothBox(prev, DEFAULT_IDLE_BOX, 0.25));
+        }
+      }
+
+      // 2) Only run zero-click auto-scan stability when a tooltip box is actively detected!
+      const activeBox = latestDetectedRef.current?.headerBox;
+      if (!activeBox) {
+        stabilityRef.current.reset();
+        setStability({
+          diff: 0,
+          stableMs: 0,
+          progress: 0,
+          shouldScan: false,
+          state: 'moving',
+        });
+        return;
+      }
+
+      const sw = 100;
+      const sh = 40;
       sampleCanvas.width = sw;
       sampleCanvas.height = sh;
-      const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
+      const sCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+      if (!sCtx) return;
 
-      const roiW = video.videoWidth * 0.8;
-      const roiH = video.videoHeight * 0.28;
-      const roiX = (video.videoWidth - roiW) / 2;
-      const roiY = (video.videoHeight - roiH) / 2;
-      ctx.drawImage(video, roiX, roiY, roiW, roiH, 0, 0, sw, sh);
+      const sSx = visible.sx + activeBox.x * visible.sw;
+      const sSy = visible.sy + activeBox.y * visible.sh;
+      const sSw = Math.max(8, activeBox.w * visible.sw);
+      const sSh = Math.max(8, activeBox.h * visible.sh);
+      sCtx.drawImage(video, sSx, sSy, sSw, sSh, 0, 0, sw, sh);
 
-      const frame = ctx.getImageData(0, 0, sw, sh).data;
-      const sample = stabilityRef.current.pushFrame(frame, performance.now());
+      const sample = stabilityRef.current.pushFrame(
+        sCtx.getImageData(0, 0, sw, sh).data,
+        performance.now()
+      );
       setStability(sample);
 
       if (sample.shouldScan) {
         void runScanFromVideo();
       }
-    }, 220);
+    }, 200);
 
     return () => window.clearInterval(intervalId);
   }, [cameraState, isPaused, isScanning, sheetOpen, runScanFromVideo]);
 
-  // Gallery upload fallback
+  // Gallery upload fallback — ALSO runs automatic PoE 2 tooltip border detection!
   const handleGalleryUpload = async (file: File | undefined) => {
     if (!file || !ocrProviderRef.current) return;
     setIsScanning(true);
     setShowDemoPopover(false);
-    setOcrStatus('Processing gallery photo...');
+    setOcrStatus('Detecting tooltip borders...');
 
     try {
       const bitmap = await createImageBitmap(file);
+      const detCanvas = detectCanvasRef.current ?? document.createElement('canvas');
+      const detW = 180;
+      const detH = Math.max(60, Math.round((bitmap.height / Math.max(1, bitmap.width)) * detW));
+      detCanvas.width = detW;
+      detCanvas.height = detH;
+      const dCtx = detCanvas.getContext('2d', { willReadFrequently: true });
+      let detected: DetectedTooltip | null = null;
+      if (dCtx) {
+        dCtx.drawImage(bitmap, 0, 0, detW, detH);
+        detected = detectTooltipInFrame(dCtx.getImageData(0, 0, detW, detH).data, detW, detH);
+      }
+
       const canvas = captureCanvasRef.current ?? document.createElement('canvas');
-      const maxW = 900;
-      const scale = Math.min(1, maxW / bitmap.width);
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const processed = preprocessImageDataForOcr(
-        ctx.getImageData(0, 0, canvas.width, canvas.height)
-      );
+
+      // Show frozen detected tooltip preview while OCR runs
+      if (detected) {
+        const fx = detected.box.x * bitmap.width;
+        const fy = detected.box.y * bitmap.height;
+        const fw = detected.box.w * bitmap.width;
+        const fh = detected.box.h * bitmap.height;
+        canvas.width = Math.min(540, Math.max(120, Math.round(fw)));
+        canvas.height = Math.max(60, Math.round((fh / Math.max(1, fw)) * canvas.width));
+        ctx.drawImage(bitmap, fx, fy, fw, fh, 0, 0, canvas.width, canvas.height);
+        setFrozenCapture({
+          dataUrl: canvas.toDataURL('image/jpeg', 0.88),
+          box: {
+            x: 0.14,
+            y: 0.16,
+            w: 0.72,
+            h: Math.min(0.42, Math.max(0.18, (fh / Math.max(1, fw)) * 0.55)),
+          },
+          rarity: detected.rarityHint,
+        });
+      }
+
+      // Crop header strip if tooltip detected, otherwise full uploaded crop
+      const hx = detected ? detected.headerBox.x * bitmap.width : 0;
+      const hy = detected ? detected.headerBox.y * bitmap.height : 0;
+      const hw = detected ? detected.headerBox.w * bitmap.width : bitmap.width;
+      const hh = detected ? detected.headerBox.h * bitmap.height : bitmap.height;
+
+      const ocrW = Math.min(560, Math.max(360, Math.round(hw)));
+      const ocrH = Math.max(24, Math.round((hh / Math.max(1, hw)) * ocrW));
+      canvas.width = ocrW;
+      canvas.height = ocrH;
+      ctx.drawImage(bitmap, hx, hy, hw, hh, 0, 0, ocrW, ocrH);
+
+      setOcrStatus('Reading tooltip title...');
+      const processed = preprocessTooltipHeaderForOcr(ctx.getImageData(0, 0, ocrW, ocrH));
       const result = await ocrProviderRef.current.scan(processed);
       processOcrResult(result);
     } catch (err) {
+      setFrozenCapture(null);
       setOcrStatus(`Failed to read image: ${(err as Error).message}`);
     } finally {
       setIsScanning(false);
+    }
+  };
+
+  // Pinch-to-Zoom touch handlers on the camera surface
+  const handleCameraTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDistRef.current = Math.hypot(dx, dy);
+      pinchStartZoomRef.current = zoomLevelRef.current;
+    }
+  };
+
+  const handleCameraTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchStartDistRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const ratio = dist / Math.max(20, pinchStartDistRef.current);
+      void applyZoom(pinchStartZoomRef.current * ratio);
+    }
+  };
+
+  const handleCameraTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) {
+      pinchStartDistRef.current = null;
     }
   };
 
@@ -350,19 +621,6 @@ export function ScannerTab({
     }
   };
 
-  const handleZoomChange = async (value: number) => {
-    setZoomLevel(value);
-    const track = trackRef.current;
-    if (!track || !zoomRange) return;
-    try {
-      await track.applyConstraints({
-        advanced: [{ zoom: value } as MediaTrackConstraintSet],
-      });
-    } catch {
-      // Ignore unsupported zoom constraint errors
-    }
-  };
-
   const handleSimulateItem = (entryId: string) => {
     const localized = matcher?.getLocalizedName(entryId, '') ?? '';
     const sampleText = localized || entryId;
@@ -375,14 +633,14 @@ export function ScannerTab({
     });
   };
 
-  const dismissSheet = () => {
+  const dismissSheetAndFreeze = () => {
     setSheetOpen(false);
     setSheetDragY(0);
+    setFrozenCapture(null);
     stabilityRef.current.unlockForImmediateScan();
-    setOcrStatus('Point at an item tooltip');
+    setOcrStatus('Aim at a PoE 2 tooltip');
   };
 
-  // Touch swipe-down handlers for Google Lens-style Bottom Sheet
   const handleSheetTouchStart = (e: React.TouchEvent) => {
     touchStartYRef.current = e.touches[0]?.clientY ?? null;
   };
@@ -390,14 +648,12 @@ export function ScannerTab({
   const handleSheetTouchMove = (e: React.TouchEvent) => {
     if (touchStartYRef.current === null) return;
     const delta = (e.touches[0]?.clientY ?? 0) - touchStartYRef.current;
-    if (delta > 0) {
-      setSheetDragY(delta);
-    }
+    if (delta > 0) setSheetDragY(delta);
   };
 
   const handleSheetTouchEnd = () => {
     if (sheetDragY > 75) {
-      dismissSheet();
+      dismissSheetAndFreeze();
     } else {
       setSheetDragY(0);
     }
@@ -432,33 +688,42 @@ export function ScannerTab({
     }
   };
 
-  const reticleFrameClass = isScanning
-    ? 'border-[#E5C682] shadow-[0_0_28px_rgba(200,164,93,0.45)]'
-    : stability.state === 'stabilizing'
-    ? 'border-emerald-400/90 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
-    : isPaused
-    ? 'border-white/25'
-    : 'border-[#C8A45D]/70';
-
+  const activeFrameBox = frozenCapture?.box ?? trackedBox;
+  const activeRarity = frozenCapture?.rarity ?? detectedRarity;
+  const cornerColor = getCornerColor(
+    activeRarity,
+    isScanning,
+    stability.state === 'stabilizing'
+  );
   const divineRate = economy?.rates.divineInExalted ?? 300;
 
   return (
     <div
-      className="fixed inset-x-0 top-0 z-20 overflow-hidden bg-[#060608] select-none"
+      ref={containerRef}
+      onTouchStart={handleCameraTouchStart}
+      onTouchMove={handleCameraTouchMove}
+      onTouchEnd={handleCameraTouchEnd}
+      className="fixed inset-x-0 top-0 z-20 overflow-hidden bg-[#060608] select-none touch-none"
       style={{ bottom: 'calc(58px + env(safe-area-inset-bottom, 0px))' }}
     >
-      {/* Full-bleed camera feed */}
+      {/* Live Camera Feed (continues flowing smoothly behind frozen tooltip!) */}
       <video
         ref={videoRef}
         playsInline
         muted
         autoPlay
+        style={
+          digitalZoom > 1.01
+            ? { transform: `scale(${digitalZoom})`, transformOrigin: 'center center' }
+            : undefined
+        }
         className={`h-full w-full object-cover transition-opacity duration-300 ${
           cameraState === 'active' ? 'opacity-100' : 'opacity-15'
         }`}
       />
 
-      {/* Hidden canvases for 4.5 FPS stability check & anti-moiré OCR crop */}
+      {/* Hidden processing canvases */}
+      <canvas ref={detectCanvasRef} className="hidden" />
       <canvas ref={sampleCanvasRef} className="hidden" />
       <canvas ref={captureCanvasRef} className="hidden" />
       <input
@@ -472,8 +737,14 @@ export function ScannerTab({
         }}
       />
 
-      {/* Subtle Lens radial vignette */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_32%,rgba(6,6,8,0.68)_100%)]" />
+      {/* Subtle Lens vignette (dims slightly when tooltip is frozen for reading focus) */}
+      <div
+        className={`pointer-events-none absolute inset-0 transition-colors duration-300 ${
+          frozenCapture
+            ? 'bg-black/45 backdrop-blur-[1.5px]'
+            : 'bg-[radial-gradient(circle_at_center,transparent_32%,rgba(6,6,8,0.62)_100%)]'
+        }`}
+      />
 
       {/* Top Floating Pill HUD */}
       <div
@@ -488,16 +759,24 @@ export function ScannerTab({
                 ? 'animate-ping bg-[#E5C682]'
                 : isPaused
                 ? 'bg-zinc-500'
-                : stability.state === 'stabilizing'
+                : hasTooltipLock
                 ? 'bg-emerald-400'
-                : 'bg-[#C8A45D]'
+                : ocrReady
+                ? 'bg-[#C8A45D]'
+                : 'animate-pulse bg-amber-400'
             }`}
           />
           <div className="min-w-0">
-            <div className="truncate text-[11px] font-semibold text-[#F4E6C3] leading-tight">
-              {isScanning ? 'Reading...' : isPaused ? 'Paused' : 'Auto-Scan'}
+            <div className="truncate text-[11px] font-semibold leading-tight text-[#F4E6C3]">
+              {isScanning
+                ? 'Scanning locked frame...'
+                : isPaused
+                ? 'Paused'
+                : hasTooltipLock
+                ? getRarityPillLabel(detectedRarity)
+                : 'Auto-Scan'}
             </div>
-            <div className="truncate text-[10px] text-white/60 leading-tight">
+            <div className="truncate text-[10px] leading-tight text-white/60">
               PoE 2 v{patch} • {leagueName}
             </div>
           </div>
@@ -551,39 +830,87 @@ export function ScannerTab({
         </div>
       </div>
 
-      {/* Center Lens Reticle */}
+      {/* Dynamic Border-Tracking Reticle + Frozen Tooltip Preview inside Frame */}
       <div
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6"
-        style={{ paddingBottom: sheetOpen ? '36%' : '12%' }}
+        className="pointer-events-none absolute z-20 transition-all duration-150 ease-out"
+        style={{
+          left: `${(activeFrameBox.x * 100).toFixed(2)}%`,
+          top: `${(activeFrameBox.y * 100).toFixed(2)}%`,
+          width: `${(activeFrameBox.w * 100).toFixed(2)}%`,
+          height: `${(activeFrameBox.h * 100).toFixed(2)}%`,
+        }}
       >
         <div
-          className={`relative h-[24%] max-h-[190px] min-h-[120px] w-full max-w-md rounded-2xl border transition-all duration-200 ${reticleFrameClass}`}
+          className={`relative h-full w-full overflow-hidden rounded-xl border transition-all duration-200 ${
+            frozenCapture
+              ? 'border-[#E5C682] shadow-[0_0_32px_rgba(200,164,93,0.5)]'
+              : hasTooltipLock
+              ? 'border-white/25 bg-black/5 shadow-[0_0_20px_rgba(200,164,93,0.22)]'
+              : 'border-white/15'
+          }`}
         >
-          {/* Diegetic PoE 2 gold corner brackets */}
-          <span className="absolute -left-0.5 -top-0.5 h-6 w-6 rounded-tl-2xl border-l-[3px] border-t-[3px] border-[#E5C682]" />
-          <span className="absolute -right-0.5 -top-0.5 h-6 w-6 rounded-tr-2xl border-r-[3px] border-t-[3px] border-[#E5C682]" />
-          <span className="absolute -bottom-0.5 -left-0.5 h-6 w-6 rounded-bl-2xl border-b-[3px] border-l-[3px] border-[#E5C682]" />
-          <span className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-2xl border-b-[3px] border-r-[3px] border-[#E5C682]" />
+          {/* Frozen Tooltip Snapshot locked in place while live background keeps moving! */}
+          {frozenCapture && (
+            <>
+              <img
+                src={frozenCapture.dataUrl}
+                alt="Frozen tooltip capture"
+                className="h-full w-full object-cover"
+              />
+              {isScanning && (
+                <div className="poe-scan-beam absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-transparent via-[#E5C682]/60 to-transparent" />
+              )}
+            </>
+          )}
 
-          {/* Stability progress line (350ms zero-click trigger) */}
-          <div className="absolute inset-x-5 -bottom-3 h-1 overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full bg-gradient-to-r from-[#C8A45D] to-emerald-400 transition-all duration-150"
-              style={{
-                width: `${Math.round((isScanning ? 1 : stability.progress) * 100)}%`,
-              }}
-            />
+          {/* PoE 2 Diegetic Gold / Rarity Corner Brackets */}
+          <span
+            className={`absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-[3px] border-t-[3px] transition-colors ${cornerColor}`}
+          />
+          <span
+            className={`absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-[3px] border-t-[3px] transition-colors ${cornerColor}`}
+          />
+          <span
+            className={`absolute bottom-0 left-0 h-6 w-6 rounded-bl-xl border-b-[3px] border-l-[3px] transition-colors ${cornerColor}`}
+          />
+          <span
+            className={`absolute bottom-0 right-0 h-6 w-6 rounded-br-xl border-b-[3px] border-r-[3px] transition-colors ${cornerColor}`}
+          />
+
+          {/* Stability progress bar along bottom edge of tracked tooltip */}
+          {!frozenCapture && hasTooltipLock && (
+            <div className="absolute inset-x-4 bottom-2 h-1 overflow-hidden rounded-full bg-black/50">
+              <div
+                className="h-full bg-gradient-to-r from-[#C8A45D] to-emerald-400 transition-all duration-150"
+                style={{ width: `${Math.round(stability.progress * 100)}%` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Floating status chip right beneath the dynamic frame */}
+        {!sheetOpen && (
+          <div className="mt-2.5 flex justify-center">
+            <span className="rounded-full border border-white/10 bg-black/65 px-3 py-1 text-[11px] font-medium text-[#E8E2D5]/95 backdrop-blur-md">
+              {ocrStatus}
+            </span>
           </div>
-        </div>
-
-        {/* Floating whisper hint pill */}
-        <div className="mt-6 rounded-full border border-white/10 bg-black/55 px-3.5 py-1 text-[11px] font-medium text-[#E8E2D5]/90 backdrop-blur-md">
-          {ocrStatus}
-        </div>
+        )}
       </div>
 
+      {/* Discreet Pinch-Zoom indicator pill (tap to reset to 1.0x) */}
+      {zoomLevel > 1.05 && !sheetOpen && (
+        <button
+          type="button"
+          onClick={() => void applyZoom(1)}
+          className="absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-full border border-[#C8A45D]/50 bg-black/70 px-3 py-1 font-mono text-[11px] font-semibold text-[#E5C682] backdrop-blur-md active:scale-95"
+        >
+          {zoomLevel.toFixed(1)}x • Reset
+        </button>
+      )}
+
       {/* Fallback overlay when camera is denied or unavailable */}
-      {cameraState !== 'active' && !sheetOpen && (
+      {cameraState !== 'active' && !sheetOpen && !frozenCapture && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#0B0B0D]/80 px-6 text-center backdrop-blur-xs">
           <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C8A45D]/40 bg-[#141418]">
             <Camera className="h-7 w-7 text-[#C8A45D]" />
@@ -605,7 +932,7 @@ export function ScannerTab({
         </div>
       )}
 
-      {/* Floating Demo Popover (zero scroll, dismissed automatically on pick) */}
+      {/* Floating Demo Popover */}
       {showDemoPopover && !sheetOpen && (
         <div className="absolute inset-x-4 bottom-24 z-30 mx-auto max-w-sm rounded-2xl border border-[#C8A45D]/40 bg-[#141418]/95 p-3 shadow-2xl backdrop-blur-md">
           <div className="flex items-center justify-between">
@@ -640,28 +967,14 @@ export function ScannerTab({
         </div>
       )}
 
-      {/* Bottom Floating Lens Controls (excluded from Bottom Tab Bar which stays docked below) */}
+      {/* Bottom Floating Lens Controls (Pinch camera to zoom — no slider clutter!) */}
       {!sheetOpen && (
-        <div className="absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-3 px-4">
-          {zoomRange && cameraState === 'active' && (
-            <div className="flex w-56 items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 backdrop-blur-md">
-              <ZoomIn className="h-3.5 w-3.5 shrink-0 text-[#C8A45D]" />
-              <input
-                type="range"
-                min={zoomRange.min}
-                max={zoomRange.max}
-                step={zoomRange.step}
-                value={zoomLevel}
-                onChange={(e) => void handleZoomChange(Number(e.target.value))}
-                className="poe-slider h-1.5 w-full"
-                aria-label="Camera Zoom"
-              />
-              <span className="font-mono text-[10px] text-white/75">{zoomLevel.toFixed(1)}x</span>
-            </div>
+        <div className="absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 px-4">
+          {cameraState === 'active' && zoomLevel <= 1.05 && !frozenCapture && (
+            <span className="text-[10px] text-white/45">Pinch anywhere to zoom</span>
           )}
 
           <div className="flex items-center justify-center gap-4">
-            {/* Gallery pill */}
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -671,18 +984,16 @@ export function ScannerTab({
               Gallery
             </button>
 
-            {/* Center Lens Manual Scan Shutter Pill */}
             <button
               type="button"
               disabled={isScanning || cameraState !== 'active'}
               onClick={() => void runScanFromVideo()}
-              aria-label="Scan tooltip now"
+              aria-label="Lock and scan tooltip now"
               className="flex h-15 w-15 items-center justify-center rounded-full border-2 border-[#E5C682] bg-[#C8A45D]/90 text-[#0B0B0D] shadow-[0_0_24px_rgba(200,164,93,0.45)] transition active:scale-90 disabled:opacity-45"
             >
               <ScanLine className={`h-6 w-6 ${isScanning ? 'animate-pulse' : ''}`} />
             </button>
 
-            {/* Test / Demo pill */}
             <button
               type="button"
               onClick={() => setShowDemoPopover((v) => !v)}
@@ -699,17 +1010,17 @@ export function ScannerTab({
         </div>
       )}
 
-      {/* Backdrop tap-to-dismiss when Bottom Sheet is open */}
+      {/* Backdrop tap-to-dismiss when Result Bottom Sheet is open */}
       {sheetOpen && (
         <button
           type="button"
           aria-label="Dismiss result sheet"
-          onClick={dismissSheet}
-          className="absolute inset-0 z-30 bg-black/40"
+          onClick={dismissSheetAndFreeze}
+          className="absolute inset-0 z-30 bg-black/35"
         />
       )}
 
-      {/* Google Lens-style Swipeable Bottom Sheet (Zero Page Scroll) */}
+      {/* Google Lens-style Swipeable Bottom Sheet */}
       {sheetOpen && activeMatch && (
         <div
           onTouchStart={handleSheetTouchStart}
@@ -726,7 +1037,6 @@ export function ScannerTab({
             <div className="h-1 w-10 rounded-full bg-white/25" />
           </div>
 
-          {/* Item Header with Official PoE 2 Icon */}
           <div className="flex items-start gap-3">
             <GameItemIcon
               src={matchedEconomyItem?.iconUrl ?? activeMatch.entry.iconUrl}
@@ -770,7 +1080,7 @@ export function ScannerTab({
 
             <button
               type="button"
-              onClick={dismissSheet}
+              onClick={dismissSheetAndFreeze}
               aria-label="Close result"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D]/80 text-[#9E9587] active:scale-95"
             >
@@ -778,7 +1088,6 @@ export function ScannerTab({
             </button>
           </div>
 
-          {/* Economy Price & 7d Trend Bar */}
           {matchedEconomyItem && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 px-3 py-2">
               <div>
@@ -818,7 +1127,6 @@ export function ScannerTab({
             {activeMatch.entry.descriptionEn}
           </p>
 
-          {/* Action Buttons */}
           <div className="mt-3 grid grid-cols-2 gap-2">
             {matchedEconomyItem ? (
               <button
@@ -839,7 +1147,7 @@ export function ScannerTab({
               <button
                 type="button"
                 onClick={() => {
-                  dismissSheet();
+                  dismissSheetAndFreeze();
                   onOpenInCrafting(activeMatch.entry.itemClass, activeMatch.entry.id);
                 }}
                 className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
@@ -851,7 +1159,7 @@ export function ScannerTab({
               <button
                 type="button"
                 onClick={() => {
-                  dismissSheet();
+                  dismissSheetAndFreeze();
                   onOpenInCrafting();
                 }}
                 className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#2A2622] bg-[#1A191E] px-3 text-xs font-semibold text-[#D6CFC2] active:scale-95"
@@ -877,7 +1185,6 @@ export function ScannerTab({
             </a>
           </div>
 
-          {/* Alternative matches if OCR had multiple close candidates */}
           {matches.length > 1 && (
             <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pt-0.5 no-scrollbar">
               <span className="shrink-0 text-[10px] text-[#8E867A]">Other matches:</span>

@@ -7,6 +7,8 @@ interface IndexedDictionaryEntry extends DictionaryEntry {
   enNormalized: string;
   locSkeleton: string;
   enSkeleton: string;
+  locCompact: string;
+  enCompact: string;
 }
 
 export interface FuzzyMatchResult {
@@ -19,9 +21,9 @@ export interface FuzzyMatchResult {
 
 /**
  * Normalizes OCR noise across Latin, Cyrillic, and Japanese scripts:
- * - Strips combining diacritics (á -> a, ç -> c, ü -> u, ñ -> n)
+ * - Strips Latin combining diacritics while preserving Japanese dakuten/handakuten via NFC
  * - Fixes Latin OCR digit/letter confusions inside words (0 -> o, 1 -> i, 5 -> s)
- * - Preserves Unicode letters/numbers (\p{L}\p{N}) so RU/JA/DE/FR/ES/PT all match cleanly
+ * - Preserves Unicode letters/numbers (\p{L}\p{N})
  */
 export function normalizeForOcrMatch(input: string): string {
   return input
@@ -38,8 +40,51 @@ export function normalizeForOcrMatch(input: string): string {
     .trim();
 }
 
+/**
+ * Aggressive TV-font OCR skeleton unifying frequent visual lookalikes:
+ * 1/l/j -> i, 0 -> o, g -> c (TV font renders Ç as G, e.g. LANÇA -> LANGA).
+ */
 function toOcrSkeleton(normalized: string): string {
-  return normalized.replace(/[1l]/g, 'i').replace(/0/g, 'o');
+  return normalized
+    .replace(/[1lj]/g, 'i')
+    .replace(/0/g, 'o')
+    .replace(/g/g, 'c');
+}
+
+function toCompact(skeleton: string): string {
+  return skeleton.replace(/[\s'-]+/g, '');
+}
+
+/**
+ * Fast bounded Levenshtein distance for verifying OCR substrings accurately.
+ */
+function levenshtein(a: string, b: string, maxDist = 4): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  let prev = new Uint16Array(n + 1);
+  let curr = new Uint16Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    let rowMin = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      const v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n];
 }
 
 export class BilingualFuzzyMatcher {
@@ -51,26 +96,30 @@ export class BilingualFuzzyMatcher {
       const localizedName = localizedNames?.[entry.id] ?? entry.pt ?? entry.en;
       const locNormalized = normalizeForOcrMatch(localizedName);
       const enNormalized = normalizeForOcrMatch(entry.en);
+      const locSkeleton = toOcrSkeleton(locNormalized);
+      const enSkeleton = toOcrSkeleton(enNormalized);
       return {
         ...entry,
         localizedName,
         locNormalized,
         enNormalized,
-        locSkeleton: toOcrSkeleton(locNormalized),
-        enSkeleton: toOcrSkeleton(enNormalized),
+        locSkeleton,
+        enSkeleton,
+        locCompact: toCompact(locSkeleton),
+        enCompact: toCompact(enSkeleton),
       };
     });
 
     this.fuse = new Fuse(this.entries, {
       includeScore: true,
-      threshold: 0.42,
+      threshold: 0.38,
       ignoreLocation: true,
-      minMatchCharLength: 2,
+      minMatchCharLength: 3,
       keys: [
-        { name: 'en', weight: 0.3 },
-        { name: 'localizedName', weight: 0.3 },
-        { name: 'enNormalized', weight: 0.12 },
-        { name: 'locNormalized', weight: 0.12 },
+        { name: 'en', weight: 0.28 },
+        { name: 'localizedName', weight: 0.28 },
+        { name: 'enNormalized', weight: 0.14 },
+        { name: 'locNormalized', weight: 0.14 },
         { name: 'enSkeleton', weight: 0.08 },
         { name: 'locSkeleton', weight: 0.08 },
       ],
@@ -91,7 +140,6 @@ export class BilingualFuzzyMatcher {
     const category = options.category ?? 'all';
 
     if (!trimmed) {
-      // Prioritize items with icons & curated entries first when browsing without query
       const filtered = (
         category === 'all'
           ? this.entries
@@ -127,80 +175,126 @@ export class BilingualFuzzyMatcher {
   }
 
   /**
-   * Matches multi-line OCR output from a PoE 2 tooltip (any supported console language or English)
-   * against the multilingual dictionary.
+   * Matches multi-line TV OCR output against the PoE 2 multilingual dictionary.
+   * Extracts clean word sliding windows (1..4 words) from the top title lines so decorative
+   * border noise at the left/right edges never ruins a match (e.g. "VIE LANGA RELAMPEIANTE oo"
+   * cleanly extracts "langa relampejante" -> "Lightning Spear").
    */
   public matchOcrOutput(rawText: string, lines: string[]): FuzzyMatchResult[] {
-    const candidates = new Set<string>();
+    const candidates: Array<{ text: string; lineRank: number }> = [];
+    const seen = new Set<string>();
 
-    for (const line of lines.slice(0, 8)) {
+    const addCandidate = (text: string, lineRank: number) => {
+      const norm = normalizeForOcrMatch(text);
+      if (norm.length < 4 || norm.length > 56 || seen.has(norm)) return;
+      seen.add(norm);
+      candidates.push({ text: norm, lineRank });
+    };
+
+    const topLines = lines.slice(0, 5);
+    topLines.forEach((line, idx) => {
       const norm = normalizeForOcrMatch(line);
-      if (norm.length >= 2) candidates.add(norm);
-    }
+      if (!norm) return;
+      addCandidate(norm, idx);
 
-    for (let i = 0; i < Math.min(lines.length - 1, 5); i++) {
-      const pair = normalizeForOcrMatch(`${lines[i]} ${lines[i + 1]}`);
-      if (pair.length >= 4 && pair.length <= 64) {
-        candidates.add(pair);
+      // Generate 1..4 word sliding windows to strip decorative border/icon artifacts
+      const words = norm.split(' ').filter((w) => w.length >= 2);
+      for (let win = Math.min(4, words.length); win >= 1; win--) {
+        for (let start = 0; start <= words.length - win; start++) {
+          const phrase = words.slice(start, start + win).join(' ');
+          if (phrase.length >= 5) {
+            addCandidate(phrase, idx);
+          }
+        }
       }
+    });
+
+    // Adjacent top line pairs (2-line wrapped titles)
+    for (let i = 0; i < Math.min(topLines.length - 1, 2); i++) {
+      addCandidate(`${topLines[i]} ${topLines[i + 1]}`, i);
     }
 
-    const fullNorm = normalizeForOcrMatch(rawText);
-    if (fullNorm.length >= 2 && fullNorm.length <= 80) {
-      candidates.add(fullNorm);
+    if (candidates.length === 0 && rawText.trim().length >= 3) {
+      addCandidate(rawText, 0);
     }
 
     const bestById = new Map<string, FuzzyMatchResult>();
 
-    for (const candidate of candidates) {
-      const candidateSkeleton = toOcrSkeleton(candidate);
-      for (const entry of this.entries) {
-        const exactHit =
-          entry.enNormalized === candidate ||
-          entry.locNormalized === candidate ||
-          entry.enSkeleton === candidateSkeleton ||
-          entry.locSkeleton === candidateSkeleton;
-        const containsHit =
-          candidate.length >= 5 &&
-          ((entry.enNormalized.length >= 4 && candidate.includes(entry.enNormalized)) ||
-            (entry.locNormalized.length >= 4 && candidate.includes(entry.locNormalized)) ||
-            (entry.enSkeleton.length >= 4 && candidateSkeleton.includes(entry.enSkeleton)) ||
-            (entry.locSkeleton.length >= 4 && candidateSkeleton.includes(entry.locSkeleton)));
+    for (const { text: candidate, lineRank } of candidates) {
+      const candSkel = toOcrSkeleton(candidate);
+      const candCompact = toCompact(candSkel);
+      const linePenalty = lineRank * 0.03;
 
-        if (exactHit || containsHit) {
-          const score = exactHit ? 0.01 : 0.08;
-          const prev = bestById.get(entry.id);
+      // 1) Fast skeleton & bounded-Levenshtein pass across all PoE 2 entries (handles Ç->G, J->I, O->G, missing spaces)
+      for (const entry of this.entries) {
+        const targets = [entry.locCompact, entry.enCompact];
+        for (const target of targets) {
+          if (target.length < 4) continue;
+          const lenDiff = Math.abs(candCompact.length - target.length);
+          const maxEdits = target.length >= 10 ? 3 : target.length >= 7 ? 2 : 1;
+          if (lenDiff > maxEdits) continue;
+
+          const dist = candCompact === target ? 0 : levenshtein(candCompact, target, maxEdits);
+          if (dist <= maxEdits) {
+            // Normalize edit ratio; reward longer, specific item names over short coincidental words
+            const editRatio = dist / Math.max(target.length, candCompact.length);
+            const shortPenalty = target.length < 7 ? 0.08 : 0;
+            const score = Math.min(0.45, editRatio * 0.85 + linePenalty + shortPenalty);
+            const prev = bestById.get(entry.id);
+            if (!prev || score < prev.score) {
+              bestById.set(entry.id, {
+                entry,
+                localizedName: entry.localizedName,
+                score,
+                confidence: Math.max(55, Math.min(99, Math.round((1 - score) * 100))),
+                matchedText: candidate,
+              });
+            }
+          }
+        }
+      }
+
+      // 2) Fuse.js fallback on longer phrases if no near-exact hit was found yet
+      if (candidate.length >= 6) {
+        const fuseHits = this.fuse.search(candidate, { limit: 3 });
+        for (const hit of fuseHits) {
+          const baseScore = hit.score ?? 0.6;
+          if (baseScore > 0.34) continue;
+          const score = Math.min(0.48, baseScore + linePenalty + 0.04);
+          const prev = bestById.get(hit.item.id);
           if (!prev || score < prev.score) {
-            bestById.set(entry.id, {
-              entry,
-              localizedName: entry.localizedName,
+            bestById.set(hit.item.id, {
+              entry: hit.item,
+              localizedName: hit.item.localizedName,
               score,
-              confidence: Math.round((1 - score) * 100),
+              confidence: Math.max(52, Math.min(96, Math.round((1 - score) * 100))),
               matchedText: candidate,
             });
           }
         }
       }
-
-      const fuseHits = this.fuse.search(candidate, { limit: 4 });
-      for (const hit of fuseHits) {
-        const score = hit.score ?? 0.6;
-        if (score > 0.42) continue;
-        const prev = bestById.get(hit.item.id);
-        if (!prev || score < prev.score) {
-          bestById.set(hit.item.id, {
-            entry: hit.item,
-            localizedName: hit.item.localizedName,
-            score,
-            confidence: Math.max(1, Math.min(99, Math.round((1 - score) * 100))),
-            matchedText: candidate,
-          });
-        }
-      }
     }
 
+    // Prefer Unique/Currency/Gem/Notable over generic Base when a Unique + its Base both appear in the tooltip header
+    // (e.g. "Tangletongue" + "Forked Spear" -> Tangletongue wins #1!)
+    const categoryPriority: Record<DictionaryCategory, number> = {
+      unique: 0,
+      currency: 1,
+      skill_gem: 2,
+      support_gem: 2,
+      keystone: 2,
+      notable: 2,
+      base: 3,
+    };
+
     return Array.from(bestById.values())
-      .sort((a, b) => a.score - b.score)
+      .sort((a, b) => {
+        // Give Uniques a strong bonus when both Unique name and its Base type matched in the same tooltip
+        const aAdj = a.score - (a.entry.category === 'unique' ? 0.08 : 0);
+        const bAdj = b.score - (b.entry.category === 'unique' ? 0.08 : 0);
+        if (Math.abs(aAdj - bAdj) > 0.03) return aAdj - bAdj;
+        return categoryPriority[a.entry.category] - categoryPriority[b.entry.category];
+      })
       .slice(0, 5);
   }
 }
