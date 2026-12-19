@@ -2,6 +2,7 @@ import type {
   CraftStep,
   CraftStepMetrics,
   LeagueProfitPricesDataset,
+  PriceSourceKind,
   ProfitBlueprint,
   ProfitBlueprintMetrics,
 } from '../../features/profit/types';
@@ -131,15 +132,26 @@ export function resolveCurrencyCost(
   };
 }
 
+export interface ResolvedStepProbability {
+  hitChance: number;
+  source: 'dynamic_weight' | 'fallback';
+  targetWeightUsed?: number;
+  poolWeightUsed?: number;
+  matchedModLabel?: string;
+  matchedTierSummary?: string;
+}
+
 /**
  * Resolves dynamic probability p_i = weight_target / weight_total_available from crafting-mods.json
  * when the blueprint's base item + targetModGroup exist in the crafting dataset.
+ * Supports `targetModLabelContains` (disambiguating elemental variants) and `targetMaxTier`
+ * (counting only sellable top tiers T1..T_k instead of all junk tiers).
  */
 export function resolveDynamicStepProbability(
   blueprint: ProfitBlueprint,
   step: CraftStep,
   crafting: CraftingDataset | null
-): { hitChance: number; source: 'dynamic_weight' | 'fallback' } {
+): ResolvedStepProbability {
   const fallbackP = Math.min(1, Math.max(0.001, step.fallbackHitChance ?? 0.25));
 
   if (!crafting || !step.targetModGroup) {
@@ -188,27 +200,90 @@ export function resolveDynamicStepProbability(
   );
 
   const targetLower = step.targetModGroup.toLowerCase();
-  const matched = allMods.find(
-    (m) =>
-      m.group.modGroup.toLowerCase() === targetLower ||
-      m.group.id.toLowerCase() === targetLower
-  );
+  const labelFilters = step.targetModLabelContains
+    ? step.targetModLabelContains
+        .split('|')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
 
-  if (!matched || matched.totalGroupWeight <= 0) {
+  const matchingGroups = allMods.filter((m) => {
+    const groupMatches =
+      m.group.modGroup.toLowerCase() === targetLower ||
+      m.group.id.toLowerCase() === targetLower;
+    if (!groupMatches) return false;
+    if (labelFilters.length > 0) {
+      const lbl = m.group.labelEn.toLowerCase();
+      return labelFilters.some((f) => lbl.includes(f));
+    }
+    return true;
+  });
+
+  if (matchingGroups.length === 0) {
+    return { hitChance: fallbackP, source: 'fallback' };
+  }
+
+  // Apply optional targetMaxTier filter across ALL matching groups (e.g. T1 of any sellable +4 school / +3 all)
+  const maxTier =
+    typeof step.targetMaxTier === 'number' && step.targetMaxTier >= 1
+      ? step.targetMaxTier
+      : null;
+
+  const targetSlot = matchingGroups[0].group.slot;
+  const sameSlotMatches = matchingGroups.filter((m) => m.group.slot === targetSlot);
+
+  let targetWeight = 0;
+  let matchedTierCount = 0;
+  let totalTiersInFirst = sameSlotMatches[0].availableTiers.length;
+
+  for (const m of sameSlotMatches) {
+    const eligible = maxTier
+      ? m.availableTiers.filter((t) => t.tier <= maxTier)
+      : m.availableTiers;
+    for (const t of eligible) {
+      targetWeight += t.weight;
+      matchedTierCount++;
+    }
+  }
+
+  if (targetWeight <= 0) {
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
   // Compute total available pool weight for the same affix slot (prefix or suffix)
   const slotTotalWeight = allMods
-    .filter((m) => m.group.slot === matched.group.slot)
+    .filter((m) => m.group.slot === targetSlot)
     .reduce((sum, m) => sum + m.totalGroupWeight, 0);
 
   if (slotTotalWeight <= 0) {
     return { hitChance: fallbackP, source: 'fallback' };
   }
 
-  const p = Math.min(1, Math.max(0.001, matched.totalGroupWeight / slotTotalWeight));
-  return { hitChance: p, source: 'dynamic_weight' };
+  const p = Math.min(1, Math.max(0.001, targetWeight / slotTotalWeight));
+  const tierRangeLabel =
+    maxTier === 1
+      ? 'T1 only'
+      : maxTier
+      ? `T1–T${Math.min(maxTier, totalTiersInFirst)}`
+      : `All tiers`;
+  const tierSummary =
+    sameSlotMatches.length > 1
+      ? `${sameSlotMatches.length} mod variants • ${tierRangeLabel} (${matchedTierCount} tiers)`
+      : maxTier === 1
+      ? `T1 only (${sameSlotMatches[0].availableTiers[0]?.statEn ?? 'T1'})`
+      : `${tierRangeLabel} of ${totalTiersInFirst}`;
+
+  return {
+    hitChance: p,
+    source: 'dynamic_weight',
+    targetWeightUsed: targetWeight,
+    poolWeightUsed: slotTotalWeight,
+    matchedModLabel:
+      sameSlotMatches.length > 1
+        ? `${sameSlotMatches.length} ${targetSlot} groups (${step.targetModGroup})`
+        : sameSlotMatches[0].group.labelEn,
+    matchedTierSummary: tierSummary,
+  };
 }
 
 /**
@@ -240,17 +315,17 @@ export function calculateBlueprintProfit(params: {
   const orderedSteps = [...blueprint.steps].sort((a, b) => a.order - b.order);
 
   const stepMetrics: CraftStepMetrics[] = orderedSteps.map((step) => {
-    const { hitChance, source } = resolveDynamicStepProbability(blueprint, step, crafting);
-    const expectedTries = computeExpectedTries(hitChance);
-    const p90Tries = computeP90Tries(hitChance);
+    const resolved = resolveDynamicStepProbability(blueprint, step, crafting);
+    const expectedTries = computeExpectedTries(resolved.hitChance);
+    const p90Tries = computeP90Tries(resolved.hitChance);
     const currency = resolveCurrencyCost(step.currencyId, economy);
     const qty = Math.max(0, step.currencyQtyPerTry);
     const costPerTryExalted = currency.unitCostExalted * qty;
 
     return {
       step,
-      hitChance,
-      probabilitySource: source,
+      hitChance: resolved.hitChance,
+      probabilitySource: resolved.source,
       expectedTries,
       p90Tries,
       currencyUnitCostExalted: currency.unitCostExalted,
@@ -259,33 +334,44 @@ export function calculateBlueprintProfit(params: {
       costPerTryExalted,
       evStepCostExalted: expectedTries * costPerTryExalted,
       p90StepCostExalted: p90Tries * costPerTryExalted,
+      targetWeightUsed: resolved.targetWeightUsed,
+      poolWeightUsed: resolved.poolWeightUsed,
+      matchedModLabel: resolved.matchedModLabel,
+      matchedTierSummary: resolved.matchedTierSummary,
     };
   });
 
   const firstStep = stepMetrics[0];
   const baseConsumedOnStep1Fail = Boolean(firstStep?.step.consumesBaseOnFail);
 
-  const evBaseComponent = baseConsumedOnStep1Fail && firstStep
-    ? baseCostExalted * firstStep.expectedTries
-    : baseCostExalted;
+  // If Step 2 explicitly resets back to Step 1 on fail (without salvage resale), cascade Step 1's cost
+  const secondStep = stepMetrics[1];
+  const cascadeEvMult =
+    secondStep?.step.resetsToStep1OnFail ? secondStep.expectedTries : 1;
+  const cascadeP90Mult =
+    secondStep?.step.resetsToStep1OnFail ? secondStep.p90Tries : 1;
 
-  const p90BaseComponent = baseConsumedOnStep1Fail && firstStep
-    ? baseCostExalted * firstStep.p90Tries
-    : baseCostExalted;
+  const evBaseComponent =
+    (baseConsumedOnStep1Fail && firstStep
+      ? baseCostExalted * firstStep.expectedTries
+      : baseCostExalted) * cascadeEvMult;
 
-  const evCostExalted = Number(
-    (
-      evBaseComponent +
-      stepMetrics.reduce((sum, s) => sum + s.evStepCostExalted, 0)
-    ).toFixed(2)
+  const p90BaseComponent =
+    (baseConsumedOnStep1Fail && firstStep
+      ? baseCostExalted * firstStep.p90Tries
+      : baseCostExalted) * cascadeP90Mult;
+
+  const evStepsTotal = stepMetrics.reduce(
+    (sum, s, idx) => sum + s.evStepCostExalted * (idx === 0 ? cascadeEvMult : 1),
+    0
+  );
+  const p90StepsTotal = stepMetrics.reduce(
+    (sum, s, idx) => sum + s.p90StepCostExalted * (idx === 0 ? cascadeP90Mult : 1),
+    0
   );
 
-  const p90BudgetExalted = Number(
-    (
-      p90BaseComponent +
-      stepMetrics.reduce((sum, s) => sum + s.p90StepCostExalted, 0)
-    ).toFixed(2)
-  );
+  const evCostExalted = Number((evBaseComponent + evStepsTotal).toFixed(2));
+  const p90BudgetExalted = Number((p90BaseComponent + p90StepsTotal).toFixed(2));
 
   const hasManualOverride =
     typeof manualSellPriceOverrideExalted === 'number' &&
@@ -293,19 +379,25 @@ export function calculateBlueprintProfit(params: {
     manualSellPriceOverrideExalted >= 0;
 
   let sellPriceExalted: number | null = null;
+  let priceSourceKind: PriceSourceKind = 'unset';
+
   if (hasManualOverride) {
     sellPriceExalted = manualSellPriceOverrideExalted;
+    priceSourceKind = 'manual_override';
   } else if (
     typeof blueprint.manualSellPriceExalted === 'number' &&
     blueprint.manualSellPriceExalted >= 0
   ) {
     sellPriceExalted = blueprint.manualSellPriceExalted;
+    priceSourceKind = 'manual_override';
   } else if (
     syncedPriceEntry &&
     typeof syncedPriceEntry.sellPriceExalted === 'number' &&
     syncedPriceEntry.sellPriceExalted >= 0
   ) {
     sellPriceExalted = syncedPriceEntry.sellPriceExalted;
+    priceSourceKind =
+      syncedPriceEntry.sampleSize > 0 ? 'live_trade' : 'estimated_baseline';
   }
 
   const netProfitExalted =
@@ -324,6 +416,7 @@ export function calculateBlueprintProfit(params: {
     p90BudgetExalted,
     sellPriceExalted,
     isManualPriceOverride: hasManualOverride,
+    priceSourceKind,
     netProfitExalted,
     roiPercent,
     stepMetrics,

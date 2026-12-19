@@ -10,9 +10,9 @@
     "baseItemEn": "Daggerfoot Shoes",
     "baseItemPt": "Sapatos Ponta de Adaga",
     "minIlvl": 82,
-    "baseCostExaltedFallback": 4,
+    "baseCostExaltedFallback": 2,
     "targetModsEn": [
-      "30% to 35% increased Movement Speed",
+      "30% to 35% increased Movement Speed (Prefix T1-T2)",
       "+70+ to maximum Life or Energy Shield",
       "Dual Elemental / Chaos Resistance"
     ],
@@ -20,16 +20,17 @@
     "steps": [
       {
         "order": 1,
-        "action": "Transmute + Augment",
+        "action": "Transmute + Augment (30-35% MS)",
         "currencyId": "orb-of-augmentation",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
         "targetModGroup": "MovementVelocity",
-        "fallbackHitChance": 0.14,
-        "instructionEn": "Apply Orb of Transmutation and Augmentation on ilvl 82+ bases fishing for T1/T2 Movement Speed (30-35%).",
-        "instructionPt": "Use Orb of Transmutation e Augmentation em bases ilvl 82+ buscando 30-35% Movement Speed.",
-        "stopConditionEn": "If Movement Speed is below 25% or misses completely, vendor/reforge the base and grab the next one.",
-        "stopConditionPt": "Se não vier Movement Speed 30%+, descarte a base (ou use Reforging Bench 3-para-1) e passe para a próxima."
+        "targetMaxTier": 2,
+        "fallbackHitChance": 0.1,
+        "instructionEn": "Apply Orb of Transmutation and Augmentation on ilvl 82+ bases fishing for T1-T2 Movement Speed (30-35% prefix).",
+        "instructionPt": "Use Orb of Transmutation e Augmentation em bases ilvl 82+ buscando Movement Speed T1-T2 (30-35%).",
+        "stopConditionEn": "If Movement Speed misses T1-T2 (below 30%), reforge 3-to-1 or discard the base and roll the next one.",
+        "stopConditionPt": "Se não vier 30-35% Movement Speed (T1-T2), use Reforging Bench 3-para-1 ou descarte a base."
       },
       {
         "order": 2,
@@ -39,53 +40,56 @@
         "fallbackHitChance": 0.45,
         "instructionEn": "Upgrade to Rare with a Regal Orb, then slam 2-3 Exalted Orbs looking for Life/ES and Resistances.",
         "instructionPt": "Aplique Regal Orb e complete com 2-3 Exalted Orbs buscando Vida/ES e Resistências.",
-        "stopConditionEn": "Stop slamming if suffixes fill with low-tier stun/attributes; list 30% MS boots with 1 good resist for quick breakeven.",
-        "stopConditionPt": "Pare de gastar Exalted se os sufixos encherem com mods fracos; venda botas 30% MS medianas para recuperar o custo."
+        "stopConditionEn": "Stop slamming if suffixes fill with low-tier mods; list 30% MS boots with 1 resistance for quick breakeven.",
+        "stopConditionPt": "Pare de gastar Exalted se os sufixos encherem com mods fracos; venda botas 30% MS medianas para empatar o custo."
       }
     ]
   },
   {
     "id": "quiver-bow-proj-speed",
     "patch": "1.0.0",
-    "titleEn": "Deadeye Proj Speed + Attack Speed Quiver",
-    "titlePt": "Aljava Vel. Projétil + Vel. Ataque (Deadeye)",
+    "titleEn": "Deadeye Bow Damage + Attack Speed Quiver",
+    "titlePt": "Aljava Dano de Arco + Vel. Ataque (Deadeye)",
     "tier": "entry",
     "itemClassId": "quiver",
     "baseId": "b-visceral-quiver",
     "baseItemEn": "Visceral Quiver",
     "baseItemPt": "Aljava Visceral",
     "minIlvl": 81,
-    "baseCostExaltedFallback": 5,
+    "baseCostExaltedFallback": 3,
     "targetModsEn": [
-      "+2 to Level of all Projectile Skills",
-      "Increased Projectile Speed / Damage with Bow Skills",
-      "Increased Attack Speed + Crit Chance"
+      "Increased Damage with Bow Skills (Prefix T1-T3)",
+      "Increased Attack Speed / Crit Chance (Suffix)",
+      "+1 to Level of all Projectile Skills (Suffix)"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Alchemy + Chaos Reroll",
+        "action": "Alchemy Base Cycling (Bow Damage)",
         "currencyId": "curr-orb-of-alchemy",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
         "targetModGroup": "DamageWithWeaponTypeSkill",
-        "fallbackHitChance": 0.16,
-        "instructionEn": "Alchemy ilvl 81+ Visceral Quivers looking for Bow Damage, Projectile Speed, or flat Elemental damage.",
-        "instructionPt": "Use Orb of Alchemy em Aljavas Viscerais ilvl 81+ buscando Dano de Arco, Vel. de Projétil ou Dano Elemental.",
-        "stopConditionEn": "If no damage prefix or +Projectile Skills rolls, swap to a fresh base instead of burning Chaos Orbs.",
-        "stopConditionPt": "Se não vier prefixo de dano ou +Nível de Projéteis, troque de base em vez de gastar Chaos."
+        "targetModLabelContains": "Bow Skills",
+        "targetMaxTier": 3,
+        "fallbackHitChance": 0.14,
+        "instructionEn": "Alchemy ilvl 81+ Visceral Quivers looking for T1-T3 Bow Damage or high Flat Elemental + Projectile Speed prefixes.",
+        "instructionPt": "Use Orb of Alchemy em Aljavas Viscerais ilvl 81+ buscando Dano de Arco T1-T3, Vel. de Projétil ou Dano Elemental.",
+        "stopConditionEn": "If no strong damage prefix rolls, swap to a fresh base instead of burning Chaos Orbs.",
+        "stopConditionPt": "Se não vier prefixo de dano forte, troque de base em vez de gastar Chaos Orbs."
       },
       {
         "order": 2,
-        "action": "Exalted Completion",
+        "action": "Exalted Suffix Completion",
         "currencyId": "curr-exalted-orb",
         "currencyQtyPerTry": 2,
         "targetModGroup": "IncreasedAttackSpeed",
-        "fallbackHitChance": 0.35,
-        "instructionEn": "Slam Exalted Orbs on 3-mod quivers with strong prefixes to hit Attack Speed, Crit, or +2 Projectile Skills.",
-        "instructionPt": "Aplique Exalted Orbs em aljavas com bons prefixos buscando Velocidade de Ataque, Crítico ou +2 Projéteis.",
-        "stopConditionEn": "Sell immediately once you hit 2 damage prefixes + 1 speed/crit suffix — don't over-invest Omens on entry bases.",
+        "targetMaxTier": 2,
+        "fallbackHitChance": 0.3,
+        "instructionEn": "Slam Exalted Orbs on 3-mod quivers with strong prefixes targeting Attack Speed, Crit, or +1 Projectile Skills.",
+        "instructionPt": "Aplique Exalted Orbs em aljavas com bons prefixos buscando Velocidade de Ataque, Crítico ou +1 Nível de Projéteis.",
+        "stopConditionEn": "Sell immediately once you hit 2 damage prefixes + 1 speed/crit suffix — don't spend Omens on entry bases.",
         "stopConditionPt": "Venda assim que bater 2 prefixos de dano + 1 sufixo de velocidade/crítico sem gastar Omens caros."
       }
     ]
@@ -93,56 +97,60 @@
   {
     "id": "wand-plus-spell-skills",
     "patch": "1.0.0",
-    "titleEn": "Wand +4/+5 Spell Skills (Caster Meta)",
-    "titlePt": "Varinha +4/+5 Magias (Meta Caster)",
+    "titleEn": "Wand +4 Lightning / +3 All Spell Skills",
+    "titlePt": "Varinha +4 Raio / +3 Todas Magias (1.0)",
     "tier": "intermediate",
     "itemClassId": "wand",
     "baseId": "b-attuned-wand",
     "baseItemEn": "Attuned Wand",
     "baseItemPt": "Varinha Ajustada",
-    "minIlvl": 81,
-    "baseCostExaltedFallback": 12,
+    "minIlvl": 80,
+    "baseCostExaltedFallback": 10,
     "targetModsEn": [
-      "+4 or +5 to Level of all Spell / Lightning Skills",
-      "Increased Spell Damage & Gain Extra Damage",
-      "Increased Cast Speed"
+      "+4 to Level of all Lightning Spell Skills (Prefix, ilvl 75+) or +3 All Spell Skills",
+      "More Spell Damage / Gain Extra Elemental Damage (Prefix)",
+      "Increased Cast Speed / Spell Crit (Suffix)"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Transmute + Augment",
+        "action": "Transmute + Augment (+4 School / +3 All Prefix)",
         "currencyId": "orb-of-augmentation",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
-        "targetModGroup": "IncreasedCastSpeed",
-        "fallbackHitChance": 0.08,
-        "instructionEn": "Roll ilvl 81+ Attuned or Siphoning Wands with Transmute + Augment aiming for +4/+5 Spell Skills or T1 Spell Damage / Cast Speed.",
-        "instructionPt": "Use Orb of Transmutation e Augment em bases ilvl 81+ buscando +4/+5 Spell Skills ou Spell Damage / Cast Speed T1.",
-        "stopConditionEn": "If neither +4/+5 Skills nor T1 Spell Damage hits, discard the base and move to the next.",
-        "stopConditionPt": "Se não bater +4/+5 ou Spell Damage T1, descarte a base e passe para a próxima."
+        "targetModGroup": "IncreaseSocketedGemLevel",
+        "targetModLabelContains": "Lightning Spell Skills|Fire Spell Skills|Cold Spell Skills|Chaos Spell Skills|all Spell Skills",
+        "targetMaxTier": 1,
+        "fallbackHitChance": 0.05,
+        "instructionEn": "Patch 1.0 rule: Spell Skill Levels on Wands are PREFIXES capped at +4 (specific school, ilvl 75+) and +3 (All Spells, ilvl 60+). Roll ilvl 80+ Attuned Wands aiming for +4 Lightning/Fire/Cold or +3 All Spell Skills.",
+        "instructionPt": "Patch 1.0: +Nível de Magias em Varinhas são PREFIXOS com teto +4 (escola específica, ilvl 75+) e +3 (Todas Magias, ilvl 60+). Role Varinhas Ajustadas ilvl 80+ buscando +4 Raio/Fogo/Gelo ou +3 Todas Magias.",
+        "stopConditionEn": "Discard bases that miss +3/+4 Spell Skills (or T1 More Spell Damage). Note: keeping any of the 4 meta schools (+4) improves effective hit rate ~3-4x vs targeting Lightning only.",
+        "stopConditionPt": "Descarte bases que não baterem +3/+4 Magias (ou T1 More Spell Damage). Dica: aceitar qualquer escola meta (+4) multiplica a chance real em ~3-4x comparado a mirar só Raio."
       },
       {
         "order": 2,
         "action": "Regal + Omen of Greater Exaltation",
         "currencyId": "omen-greater-exaltation",
         "currencyQtyPerTry": 1,
-        "fallbackHitChance": 0.32,
-        "instructionEn": "Apply a Regal Orb. On a clean hit (Cast Speed, Mana, Crit, Extra Damage), trigger Omen of Greater Exaltation + Exalted Orb.",
-        "instructionPt": "Aplique Regal Orb. Se vier mod útil (Cast Speed, Mana, Crit, Dano Extra), use Presságio da Exaltação Maior + Exalted.",
-        "stopConditionEn": "If Regal misses on a +4 wand, sell the 3-mod base as-is; reserve Chaos/Annul only when +5 is already locked.",
-        "stopConditionPt": "Se o Regal falhar numa varinha +4, venda barata como está; tente Chaos/Annul apenas se o +5 já estiver travado."
+        "fallbackHitChance": 0.35,
+        "instructionEn": "Apply a Regal Orb. If it adds a useful prefix/suffix (More Spell Damage, Extra Damage, Cast Speed, Spell Crit), pair Omen of Greater Exaltation + Exalted Orb for 2 affixes.",
+        "instructionPt": "Aplique Regal Orb. Se adicionar mod útil (More Spell Damage, Dano Extra, Cast Speed, Crítico), combine Presságio da Exaltação Maior + Exalted para adicionar 2 afixos.",
+        "stopConditionEn": "If Regal hits a dead mod on a +3 wand, liquidate as-is to recover base cost; reserve Chaos/Annul only for +4 + Cast Speed/Spell Damage combos.",
+        "stopConditionPt": "Se o Regal vier ruim numa +3, venda como está para recuperar o custo; guarde Chaos/Annul apenas se +4 já tiver sinergia."
       },
       {
         "order": 3,
-        "action": "Finish Suffixes (Exalted)",
+        "action": "Finish Suffixes (Dextral / Exalted)",
         "currencyId": "curr-exalted-orb",
         "currencyQtyPerTry": 2,
-        "fallbackHitChance": 0.4,
-        "instructionEn": "Fill remaining open affixes with Exalted Orbs or Omen of Dextral Exaltation for Cast Speed / Spell Crit.",
-        "instructionPt": "Complete os afixos abertos com Exalted Orbs ou Omen of Dextral Exaltation buscando Cast Speed / Crítico.",
-        "stopConditionEn": "Stop once 5+ useful mods are present; price check against +4/+5 listings with matching Cast Speed.",
-        "stopConditionPt": "Pare ao atingir 5+ mods úteis e compare no Trade oficial com varinhas +4/+5 e Cast Speed."
+        "targetModGroup": "IncreasedCastSpeed",
+        "targetMaxTier": 3,
+        "fallbackHitChance": 0.35,
+        "instructionEn": "Complete open suffixes with Exalted Orbs (or Omen of Dextral Exaltation) targeting T1-T3 Cast Speed or Spell Critical Hit Chance.",
+        "instructionPt": "Finalize os sufixos abertos com Exalted Orbs (ou Exaltação Dextral) buscando Cast Speed T1-T3 ou Crítico Mágico.",
+        "stopConditionEn": "Compare against +4 school / +3 all listings with matching Cast Speed on PoE 2 Trade before pricing.",
+        "stopConditionPt": "Compare no Trade oficial com varinhas +4 da mesma escola (ou +3 todas) e Cast Speed equivalente antes de anunciar."
       }
     ]
   },
@@ -157,11 +165,11 @@
     "baseItemEn": "Tasalian Focus",
     "baseItemPt": "Foco Tasaliano",
     "minIlvl": 82,
-    "baseCostExaltedFallback": 18,
+    "baseCostExaltedFallback": 15,
     "targetModsEn": [
       "High Flat + % Energy Shield (350+ ES)",
-      "+2 to Level of all Spell Skills",
-      "Increased Cast Speed / Spell Crit Chance"
+      "+2 to Level of all Spell Skills (Prefix)",
+      "Increased Cast Speed / Spell Crit Chance (Suffix)"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
@@ -171,12 +179,13 @@
         "currencyId": "orb-of-augmentation",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
-        "targetModGroup": "IncreasedEnergyShield",
-        "fallbackHitChance": 0.12,
-        "instructionEn": "Roll ilvl 82+ Tasalian Focus bases for T1/T2 Flat ES, % ES, or +2 Spell Skills.",
-        "instructionPt": "Role bases Foco Tasaliano ilvl 82+ buscando T1/T2 ES Flat, % ES ou +2 Nível de Magias.",
-        "stopConditionEn": "Discard bases that roll neither T1-T2 Energy Shield nor +2 Spell Skills.",
-        "stopConditionPt": "Descarte bases que não vierem com ES T1-T2 nem +2 Nível de Magias."
+        "targetModGroup": "DefencesPercent",
+        "targetMaxTier": 3,
+        "fallbackHitChance": 0.1,
+        "instructionEn": "Roll ilvl 82+ Tasalian Focus bases for T1-T3 Flat ES, % ES, or +2 Spell Skills.",
+        "instructionPt": "Role bases Foco Tasaliano ilvl 82+ buscando T1-T3 ES Flat, % ES ou +2 Nível de Magias.",
+        "stopConditionEn": "Discard bases that roll neither T1-T3 Energy Shield nor +2 Spell Skills.",
+        "stopConditionPt": "Descarte bases que não vierem com ES T1-T3 nem +2 Nível de Magias."
       },
       {
         "order": 2,
@@ -195,7 +204,8 @@
         "currencyId": "omen-dextral-exaltation",
         "currencyQtyPerTry": 1,
         "targetModGroup": "SpellCriticalStrikeChanceIncrease",
-        "fallbackHitChance": 0.35,
+        "targetMaxTier": 3,
+        "fallbackHitChance": 0.3,
         "instructionEn": "Use Omen of Dextral Exaltation + Exalted Orb to target Cast Speed, Spell Crit, or Chaos Resistance suffixes.",
         "instructionPt": "Use Presságio da Exaltação Dextral + Exalted para fechar Cast Speed, Crítico Mágico ou Resistência ao Caos.",
         "stopConditionEn": "Stop once prefixes are locked and at least two strong caster/resistance suffixes land.",
@@ -229,9 +239,10 @@
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": false,
         "targetModGroup": "ChaosResistance",
-        "fallbackHitChance": 0.14,
+        "targetMaxTier": 3,
+        "fallbackHitChance": 0.12,
         "instructionEn": "Use Alchemy then targeted Chaos Orbs on ilvl 82+ Unset or Breach Rings until 2 high-tier synergistic mods align.",
-        "instructionPt": "Use Alchemy e Chaos Orbs em anéis ilvl 82+ até alinhar 2 mods T1/T2 com sinergia (Vida/Mana + Dano ou Res Caos).",
+        "instructionPt": "Use Alchemy e Chaos Orbs em anéis ilvl 82+ até alinhar 2 mods T1-T3 com sinergia (Vida/Mana + Dano ou Res Caos).",
         "stopConditionEn": "Cap Chaos spending at 4-5 rolls per ring; sell playable life + dual-res rings to fund the next base.",
         "stopConditionPt": "Limite a 4-5 Chaos por anel; venda anéis jogáveis com Vida + 2 Resistências para financiar a próxima base."
       },
@@ -261,7 +272,7 @@
     "minIlvl": 82,
     "baseCostExaltedFallback": 45,
     "targetModsEn": [
-      "+45 to +50 to Spirit",
+      "+45 to +50 to Spirit (Prefix T1)",
       "+3 to Level of all Projectile / Spell / Melee Skills",
       "% Maximum Energy Shield or Life + All Resistances"
     ],
@@ -269,14 +280,15 @@
     "steps": [
       {
         "order": 1,
-        "action": "Chaos Roll for T1 Spirit",
+        "action": "Chaos Roll for T1-T2 Spirit",
         "currencyId": "curr-chaos-orb",
         "currencyQtyPerTry": 2,
         "consumesBaseOnFail": false,
         "targetModGroup": "BaseSpirit",
-        "fallbackHitChance": 0.1,
-        "instructionEn": "Roll ilvl 82+ high-value Amulets targeting T1 Spirit (+45-50) alongside a clean Life/ES or +Skills mod.",
-        "instructionPt": "Role amuletos ilvl 82+ buscando Espírito T1 (+45-50) combinado com Vida/ES ou +Nível de Habilidades.",
+        "targetMaxTier": 2,
+        "fallbackHitChance": 0.08,
+        "instructionEn": "Roll ilvl 82+ high-value Amulets targeting T1-T2 Spirit (+40-50) alongside a clean Life/ES or +Skills mod.",
+        "instructionPt": "Role amuletos ilvl 82+ buscando Espírito T1-T2 (+40-50) combinado com Vida/ES ou +Nível de Habilidades.",
         "stopConditionEn": "Sell mid-rolls (+35 Spirit + decent Life/Res) to recoup Chaos before committing expensive Omens.",
         "stopConditionPt": "Venda rolls médios (+35 Espírito + Vida/Res) para recuperar o Chaos antes de gastar Omens caros."
       },
@@ -299,7 +311,7 @@
         "fallbackHitChance": 0.45,
         "instructionEn": "Finish open suffixes with Omen of Dextral Exaltation + Exalted Orbs for Crit Multi, Attributes, or All Resistances.",
         "instructionPt": "Finalize os sufixos abertos com Presságio da Exaltação Dextral + Exalted buscando Multiplicador Crítico ou Resistências.",
-        "stopConditionEn": "Quality with Catalysts and anoint only if selling to a specific meta build; otherwise leave un-anointed for wider demand.",
+        "stopConditionEn": "Quality with Catalysts and leave un-anointed for widest market demand.",
         "stopConditionPt": "Aplique Catalisadores e deixe sem óleo (anoint) para atingir mais compradores no Trade."
       }
     ]
@@ -319,17 +331,18 @@
     "targetModsEn": [
       "T1/T2 % Increased Physical Damage + Hybrid Phys",
       "T1 Flat Added Physical Damage",
-      "+2 Additional Arrows / Attack Speed / Crit Chance"
+      "+Additional Arrow / Attack Speed / Crit Chance"
     ],
     "tradeQueryUrl": "https://www.pathofexile.com/trade2/search/poe2/Standard",
     "steps": [
       {
         "order": 1,
-        "action": "Transmute + Augment T1 Phys",
+        "action": "Transmute + Augment T1-T2 Phys",
         "currencyId": "orb-of-augmentation",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
         "targetModGroup": "LocalPhysicalDamagePercent",
+        "targetMaxTier": 2,
         "fallbackHitChance": 0.06,
         "instructionEn": "Roll ilvl 82+ Gemini Bow bases (inherent +1 Arrow) fishing for T1-T2 % Physical or Flat Physical Damage.",
         "instructionPt": "Role bases Arco Gêmeo ilvl 82+ (+1 Flecha implícita) buscando % Dano Físico T1-T2 ou Dano Físico Flat.",
@@ -353,8 +366,8 @@
         "currencyId": "omen-whittling",
         "currencyQtyPerTry": 1,
         "fallbackHitChance": 0.3,
-        "instructionEn": "Use Omen of Whittling + Chaos to clean low-tier suffixes and fish for Attack Speed, Crit Chance, or +2 Arrows.",
-        "instructionPt": "Use Presságio do Entalhe + Chaos para limpar sufixos baixos buscando Vel. de Ataque, Crítico ou +2 Flechas.",
+        "instructionEn": "Use Omen of Whittling + Chaos to clean low-tier suffixes and fish for Attack Speed, Crit Chance, or Additional Arrows.",
+        "instructionPt": "Use Presságio do Entalhe + Chaos para limpar sufixos baixos buscando Vel. de Ataque, Crítico ou Flechas Adicionais.",
         "stopConditionEn": "Add 2 Iron Runes / Soul Cores via Artificer's Orbs + 20% Quality before listing for maximum pDPS sort visibility.",
         "stopConditionPt": "Coloque 20% Qualidade e 2 Runas de Ferro com Artificer's Orbs antes de anunciar para aparecer no topo por pDPS."
       }
@@ -381,11 +394,12 @@
     "steps": [
       {
         "order": 1,
-        "action": "Alchemy + Base Cycling",
+        "action": "Alchemy + Base Cycling (T1-T2 Phys)",
         "currencyId": "curr-orb-of-alchemy",
         "currencyQtyPerTry": 1,
         "consumesBaseOnFail": true,
         "targetModGroup": "LocalPhysicalDamagePercent",
+        "targetMaxTier": 2,
         "fallbackHitChance": 0.08,
         "instructionEn": "Alchemy ilvl 82+ Bolting or Gothic Quarterstaves fishing for high Physical/Lightning prefixes.",
         "instructionPt": "Use Alchemy em Bastões de Arremesso/Góticos ilvl 82+ buscando prefixos altos de Dano Físico ou Elétrico.",
@@ -398,6 +412,7 @@
         "currencyId": "omen-dextral-exaltation",
         "currencyQtyPerTry": 2,
         "targetModGroup": "IncreasedAttackSpeed",
+        "targetMaxTier": 2,
         "fallbackHitChance": 0.3,
         "instructionEn": "Target suffixes with Omen of Dextral Exaltation + Exalted Orbs aiming for Local Crit Chance and Attack Speed.",
         "instructionPt": "Foque nos sufixos com Presságio da Exaltação Dextral + Exalted buscando Chance de Crítico Local e Vel. de Ataque.",

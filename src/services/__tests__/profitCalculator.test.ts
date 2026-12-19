@@ -258,7 +258,131 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
       manualSellPriceOverrideExalted: 88,
     });
     expect(withOverride.isManualPriceOverride).toBe(true);
+    expect(withOverride.priceSourceKind).toBe('manual_override');
     expect(withOverride.netProfitExalted).toBe(44);
     expect(withOverride.roiPercent).toBe(100);
+  });
+
+  it('supports targetMaxTier, pipe-separated targetModLabelContains, resetsToStep1OnFail, and priceSourceKind', () => {
+    const multiVariantCrafting: CraftingDataset = {
+      ...mockCrafting,
+      modGroups: [
+        {
+          id: 'm-light',
+          modGroup: 'IncreaseSocketedGemLevel',
+          slot: 'prefix',
+          labelEn: '+# to Level of all Lightning Spell Skills',
+          labelPt: '+# Raio',
+          tags: ['Caster'],
+          applicableClasses: ['wand'],
+          spawnTags: ['wand'],
+          tiers: [
+            { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 75, weight: 100, statEn: '+4', statPt: '+4' },
+            { tier: 2, nameEn: 'T2', namePt: 'T2', minIlvl: 55, weight: 400, statEn: '+3', statPt: '+3' },
+          ],
+        },
+        {
+          id: 'm-fire',
+          modGroup: 'IncreaseSocketedGemLevel',
+          slot: 'prefix',
+          labelEn: '+# to Level of all Fire Spell Skills',
+          labelPt: '+# Fogo',
+          tags: ['Caster'],
+          applicableClasses: ['wand'],
+          spawnTags: ['wand'],
+          tiers: [
+            { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 75, weight: 100, statEn: '+4', statPt: '+4' },
+            { tier: 2, nameEn: 'T2', namePt: 'T2', minIlvl: 55, weight: 400, statEn: '+3', statPt: '+3' },
+          ],
+        },
+        {
+          id: 'm-filler',
+          modGroup: 'Filler',
+          slot: 'prefix',
+          labelEn: 'Filler',
+          labelPt: 'Filler',
+          tags: ['Caster'],
+          applicableClasses: ['wand'],
+          spawnTags: ['wand'],
+          tiers: [
+            { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 1, weight: 1000, statEn: 'x', statPt: 'x' },
+          ],
+        },
+      ],
+    };
+
+    const bp: ProfitBlueprint = {
+      id: 'wand-cascade',
+      patch: '1.0.0',
+      titleEn: 'Wand Cascade Test',
+      titlePt: 'Teste Cascata',
+      tier: 'intermediate',
+      itemClassId: 'wand',
+      baseId: 'b-attuned-wand',
+      baseItemEn: 'Attuned Wand',
+      baseItemPt: 'Varinha Ajustada',
+      minIlvl: 80,
+      baseCostExaltedFallback: 10,
+      targetModsEn: ['+4 Lightning or Fire'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [
+        {
+          order: 1,
+          action: 'Roll T1 +4 Lightning/Fire',
+          currencyId: 'curr-exalted-orb', // 1 Ex
+          currencyQtyPerTry: 0,
+          consumesBaseOnFail: true,
+          targetModGroup: 'IncreaseSocketedGemLevel',
+          targetModLabelContains: 'Lightning Spell Skills|Fire Spell Skills',
+          targetMaxTier: 1, // 100 + 100 = 200 out of (500 + 500 + 1000 = 2000) => 0.10 (E[N]=10)
+          fallbackHitChance: 0.05,
+          instructionPt: 'P1',
+          stopConditionPt: 'S1',
+        },
+        {
+          order: 2,
+          action: 'Regal (resets on fail)',
+          currencyId: 'curr-chaos-orb', // 15 Ex
+          currencyQtyPerTry: 1,
+          resetsToStep1OnFail: true,
+          fallbackHitChance: 0.5, // E[N]=2, P90=4 -> multiplies Step 1 base+curr cost by 2 (EV) / 4 (P90)
+          instructionPt: 'P2',
+          stopConditionPt: 'S2',
+        },
+      ],
+    };
+
+    const seedPrices: LeagueProfitPricesDataset = {
+      league: 'Conquerors of Wraeclast',
+      leagueSlug: 'conquerors-of-wraeclast',
+      updatedAt: '2026-12-19T10:00:00.000Z',
+      prices: {
+        'wand-cascade': {
+          blueprintId: 'wand-cascade',
+          sellPriceExalted: 500,
+          sampleSize: 0,
+          updatedAt: '2026-12-19T10:00:00.000Z',
+        },
+      },
+    };
+
+    const res = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: multiVariantCrafting,
+      leagueProfitPrices: seedPrices,
+    });
+
+    // Dynamic T1-only multi-variant probability: 200 / 2000 = 0.10
+    expect(res.stepMetrics[0].probabilitySource).toBe('dynamic_weight');
+    expect(res.stepMetrics[0].hitChance).toBeCloseTo(0.1, 4);
+    expect(res.stepMetrics[0].targetWeightUsed).toBe(200);
+    expect(res.stepMetrics[0].poolWeightUsed).toBe(2000);
+    expect(res.stepMetrics[0].matchedTierSummary).toContain('2 mod variants');
+
+    // Step 1 single cycle EV = 10 * 10 Ex = 100 Ex; cascaded by Step 2 E[N]=2 => 200 Ex + Step 2 (2 * 15 Ex = 30 Ex) = 230 Ex
+    expect(res.evCostExalted).toBe(230);
+    // sampleSize === 0 => classified honestly as estimated_baseline
+    expect(res.priceSourceKind).toBe('estimated_baseline');
   });
 });

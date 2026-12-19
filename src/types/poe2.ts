@@ -145,6 +145,8 @@ export interface CraftingModGroup {
   applicableClasses: string[];
   /** Optional RePoE item tags that can spawn this mod (if present, matched against base.tags) */
   spawnTags?: string[];
+  /** Exact RePoE item tags explicitly blocking this mod (weight === 0 before positive tags) */
+  blockedTags?: string[];
   tiers: ModTier[];
 }
 

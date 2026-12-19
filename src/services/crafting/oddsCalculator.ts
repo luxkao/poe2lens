@@ -37,8 +37,12 @@ export function getAvailableModsForClass(
   const result: AvailableModGroup[] = [];
   const baseTagSet = baseTags && baseTags.length > 0 ? new Set(baseTags) : null;
 
+  const mergedByKey = new Map<string, AvailableModGroup>();
+
   for (const group of modGroups) {
     if (group.spawnTags && group.spawnTags.length > 0 && baseTagSet) {
+      const blocked = group.blockedTags?.some((t) => baseTagSet.has(t)) ?? false;
+      if (blocked) continue;
       const matchesBase = group.spawnTags.some((t) => baseTagSet.has(t));
       if (!matchesBase) continue;
     } else if (
@@ -53,8 +57,36 @@ export function getAvailableModsForClass(
     const availableTiers = group.tiers.filter((t) => t.minIlvl <= ilvl);
     if (availableTiers.length === 0) continue;
 
-    const totalGroupWeight = availableTiers.reduce((acc, t) => acc + t.weight, 0);
-    result.push({ group, availableTiers, totalGroupWeight });
+    // Merge split tier-range buckets for the SAME (slot, modGroup, labelEn) that all validly spawn
+    // on this base (e.g. T1 ilvl 80 Cast Speed on 'wand' + T2..T7 on 'wand,focus' -> one clean T1..T7 group)
+    const mergeKey = `${group.slot}:${group.modGroup}:${group.labelEn}`;
+    const existing = mergedByKey.get(mergeKey);
+    if (!existing) {
+      mergedByKey.set(mergeKey, {
+        group,
+        availableTiers: [...availableTiers],
+        totalGroupWeight: 0,
+      });
+    } else {
+      const seen = new Set(existing.availableTiers.map((t) => `${t.minIlvl}:${t.statEn}`));
+      for (const tier of availableTiers) {
+        const tk = `${tier.minIlvl}:${tier.statEn}`;
+        if (!seen.has(tk)) {
+          seen.add(tk);
+          existing.availableTiers.push(tier);
+        }
+      }
+    }
+  }
+
+  for (const entry of mergedByKey.values()) {
+    entry.availableTiers.sort((a, b) => b.minIlvl - a.minIlvl || b.statEn.localeCompare(a.statEn));
+    entry.availableTiers = entry.availableTiers.map((t, idx) => ({
+      ...t,
+      tier: idx + 1,
+    }));
+    entry.totalGroupWeight = entry.availableTiers.reduce((acc, t) => acc + t.weight, 0);
+    result.push(entry);
   }
 
   return result;

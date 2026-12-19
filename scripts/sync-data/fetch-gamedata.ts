@@ -1777,13 +1777,17 @@ function buildCraftingFromRePoE(
     });
   }
 
-  // Build real PoE 2 Prefix & Suffix Mod Groups from RePoE mods.json
+  // Build exact, zero-leak PoE 2 Prefix & Suffix Mod Groups from RePoE mods.json
+  // Keyed by (slot, modGroup, statTemplate, spawnTagSignature) so 2H/Staff/Focus tiers
+  // NEVER leak into 1H/Wand pools and elemental variants (+4 Lightning vs +3 All Spell) stay distinct!
   const grouped = new Map<
     string,
     {
       slot: 'prefix' | 'suffix';
       modGroup: string;
-      spawnTags: Set<string>;
+      statTemplate: string;
+      spawnTags: string[];
+      blockedTags: string[];
       tags: Set<string>;
       rawTiers: Array<{ nameEn: string; minIlvl: number; statEn: string }>;
     }
@@ -1796,27 +1800,46 @@ function buildCraftingFromRePoE(
     const text = cleanRePoEText(mod.text);
     if (!text || text.length > 140) continue;
 
-    const positiveTags = (mod.spawn_weights ?? [])
-      .filter((sw) => sw.weight > 0 && sw.tag !== 'default')
-      .map((sw) => sw.tag);
+    const weights = mod.spawn_weights ?? [];
+    const positiveTags: string[] = [];
+    const blockedTags: string[] = [];
+    let lastPositiveIdx = -1;
+    for (let i = 0; i < weights.length; i++) {
+      if (weights[i].weight > 0 && weights[i].tag !== 'default') {
+        lastPositiveIdx = i;
+        positiveTags.push(weights[i].tag);
+      }
+    }
     if (positiveTags.length === 0) continue;
 
-    const groupKey = mod.groups?.[0] ?? text.replace(/[0-9().+-]+/g, '#');
-    const bucketKey = `${mod.generation_type}:${groupKey}`;
+    // Tags with weight === 0 appearing BEFORE the last positive tag explicitly block spawning on those bases
+    for (let i = 0; i < lastPositiveIdx; i++) {
+      if (weights[i].weight === 0 && weights[i].tag !== 'default') {
+        blockedTags.push(weights[i].tag);
+      }
+    }
+
+    const sortedPos = Array.from(new Set(positiveTags)).sort();
+    const sortedBlk = Array.from(new Set(blockedTags)).sort();
+    const statTemplate = text.replace(/\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g, '#');
+    const groupKey = mod.groups?.[0] ?? statTemplate;
+    const spawnSig = `${sortedPos.join(',')}|${sortedBlk.join(',')}`;
+    const bucketKey = `${mod.generation_type}:${groupKey}:${statTemplate}:${spawnSig}`;
 
     let bucket = grouped.get(bucketKey);
     if (!bucket) {
       bucket = {
         slot: mod.generation_type,
         modGroup: groupKey,
-        spawnTags: new Set<string>(),
+        statTemplate,
+        spawnTags: sortedPos,
+        blockedTags: sortedBlk,
         tags: new Set<string>(),
         rawTiers: [],
       };
       grouped.set(bucketKey, bucket);
     }
 
-    for (const t of positiveTags) bucket.spawnTags.add(t);
     for (const ct of mapRePoECraftingTags(mod.implicit_tags ?? [], text)) {
       bucket.tags.add(ct);
     }
@@ -1828,8 +1851,28 @@ function buildCraftingFromRePoE(
     });
   }
 
+  // Pre-build tag sets per item class's bases so applicableClasses is 100% exact
+  const classBaseTagSets = itemClasses.map((cls) => ({
+    classId: cls.id,
+    baseTagSets: cls.bases.map((b) => new Set(b.tags ?? [])),
+  }));
+
   const modGroups: CraftingModGroup[] = [];
-  for (const [bucketKey, bucket] of grouped.entries()) {
+  const usedModIds = new Set<string>();
+
+  for (const [, bucket] of grouped.entries()) {
+    // Check which real PoE 2 item classes have at least one base matching spawnTags & not blocked
+    const applicableClasses: string[] = [];
+    for (const { classId, baseTagSets } of classBaseTagSets) {
+      const canSpawnOnClass = baseTagSets.some((tagSet) => {
+        if (bucket.blockedTags.some((bt) => tagSet.has(bt))) return false;
+        return bucket.spawnTags.some((pt) => tagSet.has(pt));
+      });
+      if (canSpawnOnClass) applicableClasses.push(classId);
+    }
+    // Skip unused/unreleased/sentinel-only mods that don't spawn on any released PoE 2 item class
+    if (applicableClasses.length === 0) continue;
+
     // Sort highest ilvl first (Tier 1 = highest ilvl) and deduplicate identical stat+ilvl
     bucket.rawTiers.sort((a, b) => b.minIlvl - a.minIlvl || b.statEn.localeCompare(a.statEn));
     const uniqueTiers: Array<{ nameEn: string; minIlvl: number; statEn: string }> = [];
@@ -1842,18 +1885,24 @@ function buildCraftingFromRePoE(
     }
     if (uniqueTiers.length === 0) continue;
 
-    const sampleStat = uniqueTiers[0].statEn;
-    const labelEn = sampleStat.replace(/\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g, '#');
+    const labelEn = bucket.statTemplate;
+    let id = slugifyId('m', `${bucket.slot}-${bucket.modGroup}-${bucket.spawnTags[0]}-${labelEn.slice(0, 32)}`);
+    let suffix = 2;
+    while (usedModIds.has(id)) {
+      id = `${id.replace(/-\d+$/, '')}-${suffix++}`;
+    }
+    usedModIds.add(id);
 
     modGroups.push({
-      id: slugifyId('m', bucketKey),
+      id,
       modGroup: bucket.modGroup,
       slot: bucket.slot,
       labelEn,
       labelPt: labelEn,
       tags: Array.from(bucket.tags),
-      applicableClasses: [],
-      spawnTags: Array.from(bucket.spawnTags),
+      applicableClasses,
+      spawnTags: bucket.spawnTags,
+      ...(bucket.blockedTags.length > 0 ? { blockedTags: bucket.blockedTags } : {}),
       tiers: uniqueTiers.map((t, idx) => ({
         tier: idx + 1,
         nameEn: t.nameEn,

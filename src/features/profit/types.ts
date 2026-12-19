@@ -6,7 +6,10 @@ export interface CraftStep {
   currencyId: string; // Compatible with economy/{league}.json (e.g. "curr-exalted-orb" or "exalted-orb")
   currencyQtyPerTry: number; // Quantity spent per attempt
   consumesBaseOnFail?: boolean; // When true on Step 1, base cost multiplies by E[N_1] (EV) and N_90,1 (P90)
+  resetsToStep1OnFail?: boolean; // When true on Step 2+, failing restarts from Step 1 (conservative cascade)
   targetModGroup?: string; // Reference to modGroup in crafting-mods.json for dynamic weight calculation
+  targetModLabelContains?: string; // Disambiguates multi-element groups (e.g. "Lightning Spell Skills")
+  targetMaxTier?: number; // Counts only tiers <= targetMaxTier (e.g. 1 for T1 only, 2 for T1-T2)
   fallbackHitChance?: number; // Probability (0..1) if dynamic weight is unavailable
   instructionEn?: string; // Clear English instruction
   instructionPt: string; // Clear PT-BR instruction
@@ -49,6 +52,12 @@ export interface LeagueProfitPricesDataset {
   prices: Record<string, ProfitPriceEntry>;
 }
 
+export type PriceSourceKind =
+  | 'live_trade'
+  | 'manual_override'
+  | 'estimated_baseline'
+  | 'unset';
+
 export interface CraftStepMetrics {
   step: CraftStep;
   hitChance: number; // 0..1
@@ -61,6 +70,10 @@ export interface CraftStepMetrics {
   costPerTryExalted: number;
   evStepCostExalted: number;
   p90StepCostExalted: number;
+  targetWeightUsed?: number;
+  poolWeightUsed?: number;
+  matchedModLabel?: string;
+  matchedTierSummary?: string;
 }
 
 export interface ProfitBlueprintMetrics {
@@ -71,6 +84,7 @@ export interface ProfitBlueprintMetrics {
   p90BudgetExalted: number;
   sellPriceExalted: number | null;
   isManualPriceOverride: boolean;
+  priceSourceKind: PriceSourceKind;
   netProfitExalted: number | null;
   roiPercent: number | null;
   stepMetrics: CraftStepMetrics[];

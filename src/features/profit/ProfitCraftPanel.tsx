@@ -3,6 +3,7 @@ import {
   Coins,
   ExternalLink,
   Hammer,
+  Info,
   Pencil,
   Plus,
   RotateCcw,
@@ -302,6 +303,8 @@ export function ProfitCraftPanel({
         leagueName,
         itemNameEn: baseName,
         baseTypeEn: baseName,
+        rarity: 'rare',
+        minIlvl: ilvl,
       }),
       steps,
       isCustom: true,
@@ -564,12 +567,20 @@ export function ProfitCraftPanel({
                         <div className="mt-0.5 text-xs font-bold text-[#E5C682]">
                           {formatCompactPrice(m.sellPriceExalted, divineRate)}
                         </div>
-                        <div className="text-[10px] text-[#7D756A]">
-                          {m.isManualPriceOverride
+                        <div
+                          className={`text-[10px] ${
+                            m.priceSourceKind === 'live_trade'
+                              ? 'text-emerald-400/90'
+                              : m.priceSourceKind === 'manual_override'
+                              ? 'text-[#E5C682]'
+                              : 'text-amber-300/85'
+                          }`}
+                        >
+                          {m.priceSourceKind === 'manual_override'
                             ? 'Manual'
-                            : m.sampleSize && m.sampleSize > 0
-                            ? `${m.sampleSize} listings`
-                            : 'Est. meta'}
+                            : m.priceSourceKind === 'live_trade'
+                            ? `Live Trade (${m.sampleSize})`
+                            : 'Est. baseline'}
                         </div>
                       </>
                     ) : (
@@ -718,20 +729,39 @@ export function ProfitCraftPanel({
                       <Pencil className="h-3 w-3 text-[#C8A45D]" />
                       Manual Sell Price Override
                     </span>
-                    {selectedMetrics.isManualPriceOverride && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSetPriceOverride(selectedMetrics.blueprint.id, null);
-                          setOverrideInput('');
-                        }}
-                        className="inline-flex items-center gap-1 text-[10px] text-[#C8A45D] hover:underline"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        Reset
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {selectedMetrics.priceSourceKind === 'live_trade' && (
+                        <span className="text-[10px] font-semibold text-emerald-400">
+                          Live Trade ({selectedMetrics.sampleSize})
+                        </span>
+                      )}
+                      {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
+                        <span className="text-[10px] font-semibold text-amber-300">
+                          Est. baseline
+                        </span>
+                      )}
+                      {selectedMetrics.isManualPriceOverride && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSetPriceOverride(selectedMetrics.blueprint.id, null);
+                            setOverrideInput('');
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] text-[#C8A45D] hover:underline"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {selectedMetrics.priceSourceKind === 'estimated_baseline' && (
+                    <p className="mt-1 text-[10px] leading-snug text-amber-200/85">
+                      Seed baseline (not live Trade). Check comparable listings on PoE 2 Trade and
+                      enter your real sell price below.
+                    </p>
+                  )}
 
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <input
@@ -843,13 +873,32 @@ export function ProfitCraftPanel({
                           <div className="font-bold text-[#E5C682]">
                             {pctLabel}{' '}
                             <span className="font-normal text-[#8E867A]">
-                              ({sm.probabilitySource === 'dynamic_weight' ? 'weight' : 'est'})
+                              ({sm.probabilitySource === 'dynamic_weight' ? 'est. weight' : 'step est.'})
                             </span>
                           </div>
                           <div className="text-[#9E9587]">
                             EV {sm.expectedTries.toFixed(1)}× • P90 {sm.p90Tries}×
                           </div>
                         </div>
+                      </div>
+
+                      {/* Transparent Formula & Weight Breakdown */}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-[#23201C] bg-[#0B0B0D]/75 px-2 py-1 font-mono text-[10px] text-[#9E9587]">
+                        {sm.probabilitySource === 'dynamic_weight' &&
+                        sm.targetWeightUsed !== undefined &&
+                        sm.poolWeightUsed !== undefined ? (
+                          <>
+                            <span className="text-[#D6CFC2]">
+                              w = {sm.targetWeightUsed.toLocaleString()}/
+                              {sm.poolWeightUsed.toLocaleString()}
+                            </span>
+                            {sm.matchedTierSummary && (
+                              <span className="text-[#C8A45D]/90">{sm.matchedTierSummary}</span>
+                            )}
+                          </>
+                        ) : (
+                          <span>Step estimate (p = {pctLabel})</span>
+                        )}
                       </div>
 
                       <p className="mt-2 text-xs leading-relaxed text-[#CFC7B8]">{instruction}</p>
@@ -865,6 +914,19 @@ export function ProfitCraftPanel({
                     </div>
                   );
                 })}
+
+                {/* Transparent Math & Weight Methodology Note */}
+                <div className="flex items-start gap-1.5 rounded-xl border border-[#24211D] bg-[#0B0B0D]/80 px-2.5 py-2 text-[10px] leading-relaxed text-[#8E867A]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9E9587]" />
+                  <span>
+                    <strong className="text-[#CFC7B8]">Math &amp; Data:</strong> Patch{' '}
+                    {selectedMetrics.blueprint.patch} RePoE pools.{' '}
+                    <code className="text-[#C8A45D]">E[N] = 1/p</code>,{' '}
+                    <code className="text-[#C8A45D]">P90 = ⌈ln(0.1)/ln(1−p)⌉</code>. P90 is the
+                    capital covering ~90% of runs (not a profit guarantee). GGG does not expose PoE
+                    2 server weights in client files; tier weights are calibrated estimates.
+                  </span>
+                </div>
               </div>
 
               {/* Action Buttons: Open Base in Forge + Official PoE 2 Trade + Delete Custom */}
@@ -892,6 +954,8 @@ export function ProfitCraftPanel({
                     leagueName,
                     itemNameEn: selectedMetrics.blueprint.baseItemEn,
                     baseTypeEn: selectedMetrics.blueprint.baseItemEn,
+                    rarity: 'rare',
+                    minIlvl: selectedMetrics.blueprint.minIlvl,
                   })}
                   target="_blank"
                   rel="noopener noreferrer"

@@ -1,62 +1,62 @@
 {
   "league": "Standard",
   "leagueSlug": "standard",
-  "updatedAt": "2026-12-19T14:41:34.807Z",
+  "updatedAt": "2026-12-19T15:50:39.983Z",
   "prices": {
     "boots-ms-life-res": {
       "blueprintId": "boots-ms-life-res",
-      "sellPriceExalted": 95,
+      "sellPriceExalted": 220,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
-      "sellPriceExalted": 135,
+      "sellPriceExalted": 270,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "wand-plus-spell-skills": {
       "blueprintId": "wand-plus-spell-skills",
-      "sellPriceExalted": 480,
+      "sellPriceExalted": 1050,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "focus-es-spell-crit": {
       "blueprintId": "focus-es-spell-crit",
-      "sellPriceExalted": 420,
+      "sellPriceExalted": 1020,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "ring-breach-attr-res": {
       "blueprintId": "ring-breach-attr-res",
-      "sellPriceExalted": 260,
+      "sellPriceExalted": 960,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "amulet-spirit-plus-skills": {
       "blueprintId": "amulet-spirit-plus-skills",
-      "sellPriceExalted": 3800,
+      "sellPriceExalted": 10500,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "bow-gemini-phys-endgame": {
       "blueprintId": "bow-gemini-phys-endgame",
-      "sellPriceExalted": 5200,
+      "sellPriceExalted": 6600,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     },
     "quarterstaff-monk-phys-crit": {
       "blueprintId": "quarterstaff-monk-phys-crit",
-      "sellPriceExalted": 2900,
+      "sellPriceExalted": 8400,
       "sampleSize": 0,
-      "updatedAt": "2026-12-19T14:41:34.807Z",
+      "updatedAt": "2026-12-19T15:50:39.983Z",
       "source": "Estimated meta baseline (editable)"
     }
   }

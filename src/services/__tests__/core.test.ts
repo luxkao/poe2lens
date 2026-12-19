@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   calculateCraftingOdds,
@@ -17,7 +19,7 @@ import {
   normalizeForOcrMatch,
 } from '../search/fuzzyMatcher';
 import { buildOfficialPoE2TradeUrl } from '../trade/tradeUrl';
-import type { CraftingModGroup, DictionaryEntry } from '../../types/poe2';
+import type { CraftingDataset, CraftingModGroup, DictionaryEntry } from '../../types/poe2';
 
 describe('FrameStabilityTracker (Zero-Click Scanner)', () => {
   const solidFrame = (val: number) => {
@@ -304,6 +306,111 @@ describe('Crafting Odds Calculator (PoE 2)', () => {
     );
     expect(esOnly.map((m) => m.group.id)).toEqual(['spell-dmg']);
   });
+
+  it('honors blockedTags and merges split tier buckets for the same mod on a base', () => {
+    const splitMods: CraftingModGroup[] = [
+      {
+        id: 'cs-t1',
+        modGroup: 'IncreasedCastSpeed',
+        slot: 'suffix',
+        labelEn: '#% increased Cast Speed',
+        labelPt: '#% Velocidade de Conjuração',
+        tags: ['Caster', 'Speed'],
+        applicableClasses: ['wand'],
+        spawnTags: ['wand'],
+        tiers: [
+          { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 80, weight: 250, statEn: '30% Cast Speed', statPt: '30%' },
+        ],
+      },
+      {
+        id: 'cs-t2',
+        modGroup: 'IncreasedCastSpeed',
+        slot: 'suffix',
+        labelEn: '#% increased Cast Speed',
+        labelPt: '#% Velocidade de Conjuração',
+        tags: ['Caster', 'Speed'],
+        applicableClasses: ['wand', 'focus'],
+        spawnTags: ['wand', 'focus'],
+        tiers: [
+          { tier: 1, nameEn: 'T2', namePt: 'T2', minIlvl: 65, weight: 500, statEn: '24% Cast Speed', statPt: '24%' },
+        ],
+      },
+      {
+        id: 'blocked-on-wand',
+        modGroup: 'StaffOnly',
+        slot: 'prefix',
+        labelEn: '+5 to Level of all Spell Skills',
+        labelPt: '+5 Magias',
+        tags: ['Caster'],
+        applicableClasses: ['staff'],
+        spawnTags: ['weapon'],
+        blockedTags: ['wand'],
+        tiers: [
+          { tier: 1, nameEn: 'T1', namePt: 'T1', minIlvl: 80, weight: 100, statEn: '+5', statPt: '+5' },
+        ],
+      },
+    ];
+
+    const wandMods = getAvailableModsForClass(splitMods, 'wand', 82, undefined, ['wand', 'weapon']);
+    expect(wandMods).toHaveLength(1);
+    expect(wandMods[0].group.modGroup).toBe('IncreasedCastSpeed');
+    expect(wandMods[0].availableTiers).toHaveLength(2);
+    expect(wandMods[0].availableTiers[0].tier).toBe(1);
+    expect(wandMods[0].availableTiers[0].minIlvl).toBe(80);
+    expect(wandMods[0].availableTiers[1].tier).toBe(2);
+    expect(wandMods[0].totalGroupWeight).toBe(750);
+  });
+
+  it('enforces zero pre-1.0 / cross-class leakage on live Patch 1.0.0 crafting-mods.json', () => {
+    const raw = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/data/crafting-mods.json'),
+      'utf8'
+    );
+    const dataset = JSON.parse(raw) as CraftingDataset;
+
+    const wandClass = dataset.itemClasses.find((c) => c.id === 'wand');
+    const attunedWand = wandClass?.bases.find((b) => b.en === 'Attuned Wand');
+    expect(attunedWand).toBeDefined();
+
+    const wandMods = getAvailableModsForClass(
+      dataset.modGroups,
+      'wand',
+      82,
+      undefined,
+      attunedWand?.tags
+    );
+
+    // Patch 1.0.0: NO +5 Spell Skills anywhere on Wand
+    const plusFiveOnWand = wandMods.filter((m) =>
+      m.availableTiers.some((t) => /\+5 to Level of all/i.test(t.statEn))
+    );
+    expect(plusFiveOnWand).toHaveLength(0);
+
+    // Patch 1.0.0: +4 Lightning Spell Skills and +3 All Spell Skills are PREFIXES on Wand
+    const lightningSkills = wandMods.find((m) =>
+      m.group.labelEn.includes('Lightning Spell Skills')
+    );
+    expect(lightningSkills?.group.slot).toBe('prefix');
+    expect(lightningSkills?.availableTiers[0].statEn).toContain('+4');
+
+    const allSpellSkills = wandMods.find((m) =>
+      m.group.labelEn.includes('Level of all Spell Skills')
+    );
+    expect(allSpellSkills?.group.slot).toBe('prefix');
+    expect(allSpellSkills?.availableTiers[0].statEn).toContain('+3');
+
+    // Focus has clean Energy Shield prefix pool
+    const focusClass = dataset.itemClasses.find((c) => c.id === 'focus');
+    const tasalianFocus = focusClass?.bases.find((b) => b.en === 'Tasalian Focus');
+    const focusPrefixes = getAvailableModsForClass(
+      dataset.modGroups,
+      'focus',
+      82,
+      'prefix',
+      tasalianFocus?.tags
+    );
+    expect(focusPrefixes.some((m) => m.group.modGroup === 'DefencesPercent')).toBe(true);
+  });
 });
 
 describe('Official PoE 2 Trade URL Builder', () => {
@@ -318,5 +425,20 @@ describe('Official PoE 2 Trade URL Builder', () => {
       'https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q='
     );
     expect(url).toContain(encodeURIComponent('"name":"Ingenuity"'));
+  });
+
+  it('encodes rarity and minIlvl filters for rare crafting bases', () => {
+    const url = buildOfficialPoE2TradeUrl({
+      leagueName: 'Conquerors of Wraeclast',
+      itemNameEn: 'Attuned Wand',
+      baseTypeEn: 'Attuned Wand',
+      rarity: 'rare',
+      minIlvl: 80,
+    });
+    const decoded = decodeURIComponent(url.split('?q=')[1] ?? '');
+    const payload = JSON.parse(decoded);
+    expect(payload.query.type).toBe('Attuned Wand');
+    expect(payload.query.filters.type_filters.filters.rarity.option).toBe('rare');
+    expect(payload.query.filters.misc_filters.filters.ilvl.min).toBe(80);
   });
 });

@@ -8,14 +8,29 @@ export function buildOfficialPoE2TradeUrl(options: {
   itemNameEn: string;
   baseTypeEn?: string;
   isUnique?: boolean;
+  rarity?: 'rare' | 'magic' | 'normal' | 'unique';
+  minIlvl?: number;
 }): string {
   const league = encodeURIComponent(options.leagueName || 'Standard');
+  const filters: Record<string, unknown> = {};
+  if (options.rarity) {
+    filters.type_filters = {
+      filters: { rarity: { option: options.rarity } },
+    };
+  }
+  if (typeof options.minIlvl === 'number' && options.minIlvl > 1) {
+    filters.misc_filters = {
+      filters: { ilvl: { min: options.minIlvl } },
+    };
+  }
+
   const queryPayload: Record<string, unknown> = {
     query: {
       status: { option: 'online' },
       ...(options.isUnique
         ? { name: options.itemNameEn, ...(options.baseTypeEn ? { type: options.baseTypeEn } : {}) }
         : { type: options.baseTypeEn ?? options.itemNameEn }),
+      ...(Object.keys(filters).length > 0 ? { filters } : {}),
     },
     sort: { price: 'asc' },
   };

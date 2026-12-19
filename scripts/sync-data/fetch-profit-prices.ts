@@ -33,14 +33,14 @@ const REQUEST_DELAY_MS = 4000;
 // live GGG Trade 2 blocks automated GitHub Actions IPs with 403/429.
 // Set via POE2_SEED_FALLBACK=1 for initial bootstrap; otherwise writes null on 403/429.
 const INITIAL_ESTIMATE_MULTIPLIERS: Record<string, number> = {
-  'boots-ms-life-res': 95,
-  'quiver-bow-proj-speed': 135,
-  'wand-plus-spell-skills': 480,
-  'focus-es-spell-crit': 420,
-  'ring-breach-attr-res': 260,
-  'amulet-spirit-plus-skills': 3800,
-  'bow-gemini-phys-endgame': 5200,
-  'quarterstaff-monk-phys-crit': 2900,
+  'boots-ms-life-res': 220,
+  'quiver-bow-proj-speed': 270,
+  'wand-plus-spell-skills': 1050,
+  'focus-es-spell-crit': 1020,
+  'ring-breach-attr-res': 960,
+  'amulet-spirit-plus-skills': 10500,
+  'bow-gemini-phys-endgame': 6600,
+  'quarterstaff-monk-phys-crit': 8400,
 };
 
 function sleep(ms: number): Promise<void> {
@@ -253,7 +253,12 @@ async function main() {
       }
 
       // Fault-tolerant fallback: preserve previous valid snapshot, or seed baseline if requested, else null
-      if (prevEntry && prevEntry.sellPriceExalted !== null) {
+      const forceReseed = process.env.POE2_FORCE_RESEED === '1';
+      if (
+        prevEntry &&
+        prevEntry.sellPriceExalted !== null &&
+        !(forceReseed && prevEntry.sampleSize === 0)
+      ) {
         nextPrices[bp.id] = prevEntry;
       } else if (allowSeedFallback && INITIAL_ESTIMATE_MULTIPLIERS[bp.id]) {
         nextPrices[bp.id] = {
