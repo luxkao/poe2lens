@@ -1088,13 +1088,28 @@ export function calculateBlueprintProfit(params: {
     });
   });
 
-  // Identify best crafting route (lowest EV cost for the same target finished item)
-  let bestCraftIdx = 0;
-  for (let i = 1; i < initialCraftEvaluations.length; i++) {
-    if (initialCraftEvaluations[i].evCostExalted < initialCraftEvaluations[bestCraftIdx].evCostExalted) {
-      bestCraftIdx = i;
+  const isUnverifiedExpensiveBase = (ev: EvaluatedRouteOption): boolean =>
+    priceSourceKind === 'live_trade' &&
+    (sellPriceExalted ?? 0) >= 200 &&
+    ev.basePriceSource === 'fallback' &&
+    ev.entryRarity !== 'normal';
+
+  const pickBestCraftIndex = (evals: EvaluatedRouteOption[]): number => {
+    // Guardrail: never crown an unverified fallback Magic/Semi-Rare base as BEST over a
+    // verified (live/manual) or normal white-base route when the finished sell price is live!
+    const hasReliableCandidate = evals.some((ev) => !isUnverifiedExpensiveBase(ev));
+    let bestIdx = -1;
+    for (let i = 0; i < evals.length; i++) {
+      if (hasReliableCandidate && isUnverifiedExpensiveBase(evals[i])) continue;
+      if (bestIdx === -1 || evals[i].evCostExalted < evals[bestIdx].evCostExalted) {
+        bestIdx = i;
+      }
     }
-  }
+    return bestIdx === -1 ? 0 : bestIdx;
+  };
+
+  // Identify best crafting route (lowest reliable EV cost for the same target finished item)
+  let bestCraftIdx = pickBestCraftIndex(initialCraftEvaluations);
 
   // If user entered a manual base override without specifying selectedRouteId on a multi-route bp,
   // apply that override cleanly to the optimal crafting route and re-evaluate it
@@ -1114,12 +1129,7 @@ export function calculateBlueprintProfit(params: {
   });
 
   // Re-check best crafting route after any manual base override
-  bestCraftIdx = 0;
-  for (let i = 1; i < craftEvaluations.length; i++) {
-    if (craftEvaluations[i].evCostExalted < craftEvaluations[bestCraftIdx].evCostExalted) {
-      bestCraftIdx = i;
-    }
-  }
+  bestCraftIdx = pickBestCraftIndex(craftEvaluations);
   craftEvaluations[bestCraftIdx].isBestCraftingRoute = true;
   const bestCraftingRoute = craftEvaluations[bestCraftIdx];
 
@@ -1203,6 +1213,8 @@ export function calculateBlueprintProfit(params: {
     statusUsed: syncedPriceEntry?.statusUsed,
     syncedTradeSearchUrl: syncedPriceEntry?.tradeSearchUrl,
     baseCostExalted: activeRoute.baseCostExalted,
+    basePriceSource: activeRoute.basePriceSource,
+    hasUnverifiedBaseWarning: isUnverifiedExpensiveBase(activeRoute),
     isManualBaseOverride: activeRoute.basePriceSource === 'manual_override',
     baseConsumedOnStep1Fail: activeRoute.baseConsumedOnStep1Fail,
     usesReforgeRecycling: activeRoute.usesReforgeRecycling,

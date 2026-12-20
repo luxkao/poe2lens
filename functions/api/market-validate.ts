@@ -66,7 +66,7 @@ interface LiveFxRates {
 }
 
 const USER_AGENT = 'PoE2-Console-Companion/1.0 (cloudflare-worker-proxy)';
-const TRADE_CACHE_TTL_SECONDS = 900; // 15 minutes
+const TRADE_CACHE_TTL_SECONDS = 1800; // 30 minutes (protects shared Worker IP against GGG fetch bursts)
 const FX_CACHE_TTL_SECONDS = 600; // 10 minutes
 const UPSTREAM_TIMEOUT_MS = 9000;
 
@@ -602,17 +602,40 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
       const fetchUrl = `https://www.pathofexile.com/api/trade2/fetch/${chunkIds.join(
         ','
       )}?query=${encodeURIComponent(searchData.id)}&realm=poe2`;
-      const fetchRes = await fetch(fetchUrl, {
+      let fetchRes = await fetch(fetchUrl, {
         headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
 
+      // GGG's short /fetch bucket is 12:4:10 on shared Cloudflare egress IPs.
+      // If we get a transient 429 with Retry-After <= 4s (or absent), pause briefly and retry once!
+      if (fetchRes.status === 429 && c === 0) {
+        const retryHdr = Number(fetchRes.headers.get('retry-after') ?? '0');
+        if (!Number.isFinite(retryHdr) || retryHdr <= 4) {
+          const pauseMs =
+            Number.isFinite(retryHdr) && retryHdr > 0
+              ? Math.min(4200, Math.ceil(retryHdr * 1000) + 250)
+              : 1600;
+          await new Promise((r) => setTimeout(r, pauseMs));
+          fetchRes = await fetch(fetchUrl, {
+            headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+            signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          });
+        }
+      }
+
       if (!fetchRes.ok) {
         if (c === 0) {
+          const retryAfterRaw = Number(fetchRes.headers.get('retry-after') ?? '0');
+          const retryAfterSeconds =
+            Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
+              ? Math.ceil(retryAfterRaw)
+              : undefined;
           return jsonResponse(
             {
               available: false,
               reason: fetchRes.status === 429 ? 'ggg_rate_limited' : `fetch_http_${fetchRes.status}`,
+              ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
               league: tradeLeague,
               baseItemEn: base,
               rarity,

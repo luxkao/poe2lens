@@ -168,6 +168,7 @@ export type LiquidityTier = 'low' | 'medium' | 'high';
 export interface MarketValidationSnapshot {
   available: boolean;
   reason?: string;
+  retryAfterSeconds?: number;
   league: string;
   baseItemEn: string;
   rarity: 'normal' | 'magic' | 'rare';
@@ -231,6 +232,8 @@ export interface ProfitBlueprintMetrics {
   statusUsed?: 'securable' | 'available' | 'online';
   syncedTradeSearchUrl?: string;
   baseCostExalted: number;
+  basePriceSource: 'live_trade' | 'manual_override' | 'fallback';
+  hasUnverifiedBaseWarning: boolean;
   isManualBaseOverride: boolean;
   baseConsumedOnStep1Fail: boolean;
   usesReforgeRecycling: boolean;

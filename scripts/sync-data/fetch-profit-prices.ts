@@ -42,7 +42,8 @@ const USER_AGENT =
 
 // GGG Trade 2 IP policy is 5:10, 15:60, 30:300 -> 10.5s spacing guarantees <=28 hits/300s (ZERO 429 bans!)
 const MIN_SPACING_MS = Number(process.env.POE2_SYNC_DELAY_MS ?? '10500');
-const MAX_LIVE_QUERIES = Number(process.env.POE2_MAX_LIVE_QUERIES ?? '85');
+const MAX_LIVE_QUERIES = Number(process.env.POE2_MAX_LIVE_QUERIES ?? '50');
+const RARE_FRESH_WINDOW_MS = 90 * 60 * 1000; // Skip re-fetching rare sell if refreshed <90m ago so bases get synced too
 
 // Seed market baselines (in Exalted Orbs) used ONLY when no live Trade 2 snapshot exists yet
 const INITIAL_ESTIMATE_MULTIPLIERS: Record<string, number> = Object.fromEntries(
@@ -532,58 +533,91 @@ async function main() {
     let liveBaseCount = 0;
 
     if (shouldQueryLive) {
-      // Sort stalest / unsynced blueprints first so every run converges to 100% live coverage
-      const stalestFirst = [...blueprints].sort((a, b) => {
+      const nowMs = Date.now();
+      const routePriority: Array<Exclude<CraftRouteKind, 'buy-direct'>> = [
+        'magic-essence',
+        'white-base',
+        'semi-rare-omen',
+      ];
+
+      const missingRouteBaseCount = (bp: ProfitBlueprint): number => {
+        const entry = nextPrices[bp.id];
+        const synced = entry?.routeBasePricesExalted ?? {};
+        let missing = 0;
+        for (const r of bp.routes ?? []) {
+          if (typeof synced[r.kind] !== 'number') missing++;
+        }
+        return missing;
+      };
+
+      // Prioritize:
+      // 1. Blueprints missing live route base prices (prevents live-sell vs fallback-base ROI distortion!)
+      // 2. Blueprints without a live rare sell price yet
+      // 3. Oldest updatedAt first so every 2h run cycles smoothly across all 31 blueprints
+      const prioritized = [...blueprints].sort((a, b) => {
         const pa = nextPrices[a.id];
         const pb = nextPrices[b.id];
+        const aMissingBases = missingRouteBaseCount(a) > 0 ? 0 : 1;
+        const bMissingBases = missingRouteBaseCount(b) > 0 ? 0 : 1;
+        if (aMissingBases !== bMissingBases) return aMissingBases - bMissingBases;
+        if (aMissingBases === 0 && bMissingBases === 0) {
+          // Highest-value blueprints first so missing magic/semi-rare bases never skew top ROI cards
+          const sellDiff = (pb?.sellPriceExalted ?? 0) - (pa?.sellPriceExalted ?? 0);
+          if (sellDiff !== 0) return sellDiff;
+        }
         const aLive = pa && pa.sampleSize > 0 ? 1 : 0;
         const bLive = pb && pb.sampleSize > 0 ? 1 : 0;
         if (aLive !== bLive) return aLive - bLive;
         return (pa?.updatedAt ?? '').localeCompare(pb?.updatedAt ?? '');
       });
 
-      // PASS 1: Sync Finished Rare sell price + liquidity for stalest blueprints first
-      for (const bp of stalestFirst) {
+      // Interleaved full-blueprint sync: update finished Rare sell AND all route bases together
+      // so every blueprint has matched live sell + live base prices.
+      for (const bp of prioritized) {
         if (driver.abortFurtherLive || driver.queriesSent >= MAX_LIVE_QUERIES) break;
-        const rareSnap = await fetchMarketPoint({
-          leagueName: league.name,
-          baseItemEn: bp.baseItemEn,
-          rarity: 'rare',
-          minIlvl: bp.rareTradeFilter?.minIlvl ?? bp.minIlvl,
-          filterSpec: bp.rareTradeFilter,
-          divineRate,
-          chaosRate,
-          driver,
-        });
-        if (rareSnap && (rareSnap.conservativeSellExalted !== null || rareSnap.medianExalted !== null)) {
-          liveRareCount++;
-          const prev = nextPrices[bp.id];
-          nextPrices[bp.id] = {
-            ...prev,
-            blueprintId: bp.id,
-            sellPriceExalted: rareSnap.conservativeSellExalted ?? rareSnap.medianExalted,
-            medianSellExalted: rareSnap.medianExalted,
-            lowestSellExalted: rareSnap.lowestListingExalted,
-            liquidity: rareSnap.liquidity,
-            uniqueSellerCount: rareSnap.uniqueSellerCount,
-            medianListingAgeHours: rareSnap.medianListingAgeHours ?? null,
-            statusUsed: rareSnap.statusUsed,
-            tradeSearchUrl: rareSnap.tradeSearchUrl,
-            sampleSize: rareSnap.uniqueSellerCount ?? rareSnap.listingCount,
-            updatedAt: nowIso,
-            source: 'PoE 2 Trade 2 (Instant Buyout)',
-          };
-        }
-      }
 
-      // PASS 2: Sync Magic Base, then White Base, then Semi-Rare Base (deduped across blueprints!)
-      const routePriority: Array<Exclude<CraftRouteKind, 'buy-direct'>> = [
-        'magic-essence',
-        'white-base',
-        'semi-rare-omen',
-      ];
-      for (const routeKind of routePriority) {
-        for (const bp of blueprints) {
+        const prev = nextPrices[bp.id];
+        const prevAgeMs =
+          prev?.sampleSize > 0 && prev.updatedAt ? nowMs - Date.parse(prev.updatedAt) : Infinity;
+
+        // 1. Sync Finished Rare sell price (skip if already refreshed within 90m and we still need route bases)
+        if (prevAgeMs > RARE_FRESH_WINDOW_MS || missingRouteBaseCount(bp) === 0) {
+          const rareSnap = await fetchMarketPoint({
+            leagueName: league.name,
+            baseItemEn: bp.baseItemEn,
+            rarity: 'rare',
+            minIlvl: bp.rareTradeFilter?.minIlvl ?? bp.minIlvl,
+            filterSpec: bp.rareTradeFilter,
+            divineRate,
+            chaosRate,
+            driver,
+          });
+          if (
+            rareSnap &&
+            (rareSnap.conservativeSellExalted !== null || rareSnap.medianExalted !== null)
+          ) {
+            liveRareCount++;
+            const current = nextPrices[bp.id];
+            nextPrices[bp.id] = {
+              ...current,
+              blueprintId: bp.id,
+              sellPriceExalted: rareSnap.conservativeSellExalted ?? rareSnap.medianExalted,
+              medianSellExalted: rareSnap.medianExalted,
+              lowestSellExalted: rareSnap.lowestListingExalted,
+              liquidity: rareSnap.liquidity,
+              uniqueSellerCount: rareSnap.uniqueSellerCount,
+              medianListingAgeHours: rareSnap.medianListingAgeHours ?? null,
+              statusUsed: rareSnap.statusUsed,
+              tradeSearchUrl: rareSnap.tradeSearchUrl,
+              sampleSize: rareSnap.uniqueSellerCount ?? rareSnap.listingCount,
+              updatedAt: nowIso,
+              source: 'PoE 2 Trade 2 (Instant Buyout)',
+            };
+          }
+        }
+
+        // 2. Immediately sync this blueprint's route base prices (Magic, White, Semi-Rare)
+        for (const routeKind of routePriority) {
           if (driver.abortFurtherLive || driver.queriesSent >= MAX_LIVE_QUERIES) break;
           const route = (bp.routes ?? []).find((r) => r.kind === routeKind);
           if (!route) continue;
@@ -608,6 +642,7 @@ async function main() {
             routeBaseCounts[routeKind] = snap.listingCount;
             entry.routeBasePricesExalted = routeBasePrices;
             entry.routeBaseCounts = routeBaseCounts;
+            entry.updatedAt = nowIso;
             if (
               (bp.entryStrategy === 'magic-essence' && routeKind === 'magic-essence') ||
               (bp.entryStrategy !== 'magic-essence' && routeKind === 'white-base')

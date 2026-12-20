@@ -705,4 +705,122 @@ describe('PoE 2 Profit Crafting Financial Calculator (EV / P90 / ROI)', () => {
     expect(inspectedAlt.evCostExalted).toBe(220);
     expect(inspectedAlt.optimalRouteKind).toBe('magic-essence');
   });
+
+  it('prevents unverified fallback Magic bases from fabricating astronomical ROI over verified routes (Massive Mitts guardrail)', () => {
+    const bp: ProfitBlueprint = {
+      id: 'gloves-guardrail-test',
+      patch: '1.0.0',
+      titleEn: 'Magic +2 Melee Gauntlets',
+      titlePt: 'Luvas +2 Melee',
+      tier: 'entry',
+      baseItemEn: 'Massive Mitts',
+      baseItemPt: 'Luvas Maciças',
+      minIlvl: 75,
+      baseCostExaltedFallback: 28,
+      targetModsEn: ['+2 Melee Skills', 'Life', 'Res'],
+      tradeQueryUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
+      steps: [],
+      routes: [
+        {
+          id: 'magic-essence',
+          kind: 'magic-essence',
+          labelEn: 'Magic Base + Essence',
+          labelPt: 'Base Mágica + Essência',
+          entryRarity: 'magic',
+          baseCostExaltedFallback: 28, // Stale fallback (real market is ~2500 Ex!)
+          steps: [
+            {
+              order: 1,
+              action: 'Essence',
+              currencyId: 'curr-exalted-orb',
+              currencyQtyPerTry: 10,
+              consumesBaseOnFail: false,
+              fallbackHitChance: 1.0,
+              instructionPt: 'P1',
+              stopConditionPt: 'S1',
+            },
+          ],
+        },
+        {
+          id: 'white-base',
+          kind: 'white-base',
+          labelEn: 'White Base (3:1 Reforge)',
+          labelPt: 'Base Branca (Reforja 3:1)',
+          entryRarity: 'normal',
+          baseCostExaltedFallback: 2,
+          steps: [
+            {
+              order: 1,
+              action: 'Roll White Base',
+              currencyId: 'curr-exalted-orb',
+              currencyQtyPerTry: 1,
+              consumesBaseOnFail: true,
+              fallbackHitChance: 0.01,
+              instructionPt: 'P1',
+              stopConditionPt: 'S1',
+            },
+          ],
+        },
+      ],
+    };
+
+    // Live sell = 5744 Ex (18.1 Div), but NO synced Magic base price yet -> must NOT crown unverified 28 Ex Magic Base!
+    const unsyncedBases: LeagueProfitPricesDataset = {
+      league: 'Conquerors of Wraeclast',
+      leagueSlug: 'conquerors-of-wraeclast',
+      updatedAt: '2026-12-20T05:00:00.000Z',
+      prices: {
+        'gloves-guardrail-test': {
+          blueprintId: 'gloves-guardrail-test',
+          sellPriceExalted: 5744,
+          medianSellExalted: 6382,
+          sampleSize: 10,
+          updatedAt: '2026-12-20T05:00:00.000Z',
+        },
+      },
+    };
+
+    const guarded = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: null,
+      leagueProfitPrices: unsyncedBases,
+    });
+    expect(guarded.optimalRouteKind).toBe('white-base');
+    expect(guarded.hasUnverifiedBaseWarning).toBe(false);
+
+    // If user manually clicks the unverified Magic Base tab, warning flag is raised
+    const inspectingMagic = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: null,
+      leagueProfitPrices: unsyncedBases,
+      selectedRouteId: 'magic-essence',
+    });
+    expect(inspectingMagic.hasUnverifiedBaseWarning).toBe(true);
+
+    // Once real Magic base price (2500 Ex) IS synced, warning clears and real cost (~2510 Ex) is used
+    const syncedWithBases: LeagueProfitPricesDataset = {
+      ...unsyncedBases,
+      prices: {
+        'gloves-guardrail-test': {
+          ...unsyncedBases.prices['gloves-guardrail-test'],
+          routeBasePricesExalted: {
+            'magic-essence': 2500,
+            'white-base': 1,
+          },
+        },
+      },
+    };
+    const verified = calculateBlueprintProfit({
+      blueprint: bp,
+      economy: mockEconomy,
+      crafting: null,
+      leagueProfitPrices: syncedWithBases,
+      selectedRouteId: 'magic-essence',
+    });
+    expect(verified.hasUnverifiedBaseWarning).toBe(false);
+    expect(verified.baseCostExalted).toBe(2500);
+    expect(verified.evCostExalted).toBe(2510);
+  });
 });

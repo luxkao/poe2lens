@@ -286,6 +286,10 @@ export function ProfitCraftPanel({
       if (sortKey === 'cost') {
         return a.evCostExalted - b.evCostExalted;
       }
+      // Keep verified profitable crafts ranked above unverified fallback-base estimates
+      if (a.hasUnverifiedBaseWarning !== b.hasUnverifiedBaseWarning) {
+        return a.hasUnverifiedBaseWarning ? 1 : -1;
+      }
       if (sortKey === 'roi') {
         const aRoi = a.roiPercent ?? -Infinity;
         const bRoi = b.roiPercent ?? -Infinity;
@@ -421,7 +425,11 @@ export function ProfitCraftPanel({
 
     setIsCheckingMarket(true);
     const bp = selectedMetrics.blueprint;
+    const activeRoute = selectedMetrics.evaluatedRoutes.find(
+      (r) => r.id === selectedMetrics.activeRouteId
+    );
     try {
+      // Focused 1-call Rare sell check (avoids bursting 4 sequential calls against GGG's shared Worker IP!)
       const rareRes = await fetchMarketValidation({
         league: leagueName,
         baseItemEn: bp.baseItemEn,
@@ -436,39 +444,32 @@ export function ProfitCraftPanel({
         setLiveBuyDirectAsk(rareRes.medianExalted);
       }
 
-      // Refresh every crafting route's starting base so the 4-route optimizer re-ranks live!
-      const routesToCheck =
-        bp.routes && bp.routes.length > 0
-          ? bp.routes
-          : bp.entryRarity === 'magic' && bp.magicTradeFilter
-          ? [
-              {
-                id: 'magic-essence',
-                kind: 'magic-essence' as const,
-                entryRarity: 'magic' as const,
-                baseTradeFilter: bp.magicTradeFilter,
-              },
-            ]
-          : [];
-
-      const refreshedBases: Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>> = {};
-      for (const route of routesToCheck) {
-        await new Promise((r) => setTimeout(r, 1100));
+      // Only follow up with 1 spaced call for the active route's base if Rare succeeded AND
+      // that base isn't already live-synced from GitHub Actions
+      if (
+        rareRes.available &&
+        activeRoute &&
+        activeRoute.kind !== 'buy-direct' &&
+        activeRoute.basePriceSource === 'fallback'
+      ) {
+        await new Promise((r) => setTimeout(r, 2400));
         if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
         const rRes = await fetchMarketValidation({
           league: leagueName,
           baseItemEn: bp.baseItemEn,
-          rarity: route.entryRarity,
-          minIlvl: route.baseTradeFilter?.minIlvl ?? bp.minIlvl,
-          filterSpec: route.baseTradeFilter,
+          rarity: activeRoute.entryRarity,
+          minIlvl: activeRoute.baseTradeFilter?.minIlvl ?? bp.minIlvl,
+          filterSpec: activeRoute.baseTradeFilter,
           signal: controller.signal,
         });
         if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
         if (rRes.available && rRes.medianExalted !== null) {
-          refreshedBases[route.kind] = rRes.medianExalted;
-          setLiveRouteBases({ ...refreshedBases });
+          setLiveRouteBases((prev) => ({
+            ...prev,
+            [activeRoute.kind]: rRes.medianExalted,
+          }));
         }
-        if (route.kind === 'magic-essence') {
+        if (activeRoute.kind === 'magic-essence') {
           setMagicBaseValidation(rRes);
         }
       }
@@ -793,6 +794,11 @@ export function ProfitCraftPanel({
                           {m.liquidity} liq
                         </span>
                       )}
+                      {m.hasUnverifiedBaseWarning && (
+                        <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                          Base Est.
+                        </span>
+                      )}
                       {bp.isCustom && (
                         <span className="rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#E5C682]">
                           Custom
@@ -1017,6 +1023,18 @@ export function ProfitCraftPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Unverified Base Cost Guardrail Warning */}
+                {selectedMetrics.hasUnverifiedBaseWarning && (
+                  <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-snug text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>
+                      <strong>Base price is still an estimate (Est.).</strong> Check the real Magic
+                      / Semi-Rare base price on Trade below and tap <strong>Sell / Edit</strong> to
+                      set the real base cost before crafting.
+                    </span>
+                  </div>
+                )}
 
                 {/* Slim Status Row: Cost < Sell + Median P50 + Tap-to-Edit Base & Sell */}
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#23201D] pt-2">
@@ -1761,10 +1779,34 @@ export function ProfitCraftPanel({
                   )}
 
                   {marketValidation && !marketValidation.available && (
-                    <p className="mt-1.5 text-[10px] leading-snug text-[#9E9587]">
-                      Trade API temporarily unavailable ({marketValidation.reason ?? 'rate limit'}).
-                      Tap Rare Price below to verify directly on PoE 2 Trade.
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] leading-snug text-[#9E9587]">
+                      <span className="min-w-0 flex-1">
+                        {marketValidation.reason === 'ggg_rate_limited'
+                          ? `GGG Trade rate limit on shared proxy IP${
+                              marketValidation.retryAfterSeconds
+                                ? ` (retry in ~${marketValidation.retryAfterSeconds}s)`
+                                : ''
+                            }${
+                              marketValidation.listingCount > 0
+                                ? ` · ${marketValidation.listingCount} listings found`
+                                : ''
+                            }.`
+                          : `Trade API temporarily unavailable (${
+                              marketValidation.reason ?? 'network'
+                            }).`}
+                      </span>
+                      {marketValidation.tradeSearchUrl && (
+                        <a
+                          href={marketValidation.tradeSearchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#C8A45D]/45 bg-[#C8A45D]/15 px-2 py-1 font-semibold text-[#F3DFAF]"
+                        >
+                          <ExternalLink className="h-2.5 w-2.5" />
+                          Open Search
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
