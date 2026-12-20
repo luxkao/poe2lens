@@ -6,6 +6,7 @@ import {
   getAvailableModsForClass,
 } from '../crafting/oddsCalculator';
 import {
+  analyzeTitleBarWindow,
   areBoxesEdgeStable,
   areBoxesStable,
   boxIoU,
@@ -109,6 +110,36 @@ describe('Live Lens Tooltip Detector & Stability Engine', () => {
     expect(detected!.rarityHint).toBe('unique');
     expect(detected!.topClipped).toBe(false);
   });
+
+  it('analyzeTitleBarWindow rejects blank walls/screens and detects Unique title text inside the bar', () => {
+    // 1. Blank bright wall & pitch-black screen must NOT trigger auto-scan
+    const blankWall = solidFrame(160, 32, 180);
+    expect(analyzeTitleBarWindow(blankWall, 160, 32).hasText).toBe(false);
+    const darkScreen = solidFrame(160, 32, 6);
+    expect(analyzeTitleBarWindow(darkScreen, 160, 32).hasText).toBe(false);
+
+    // 2. Synthetic copper Unique title bar with high-contrast letter strokes
+    const w = 160;
+    const h = 32;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let p = 0; p < w * h; p++) {
+      rgba[p * 4] = 52;
+      rgba[p * 4 + 1] = 28;
+      rgba[p * 4 + 2] = 16;
+      rgba[p * 4 + 3] = 255;
+    }
+    for (let y = 10; y <= 20; y++) {
+      for (let x = 28; x <= 132; x += 4) {
+        const idx = (y * w + x) * 4;
+        rgba[idx] = 232;
+        rgba[idx + 1] = 132;
+        rgba[idx + 2] = 54;
+      }
+    }
+    const analysis = analyzeTitleBarWindow(rgba, w, h);
+    expect(analysis.hasText).toBe(true);
+    expect(analysis.rarityHint).toBe('unique');
+  });
 });
 
 describe('BilingualFuzzyMatcher (Multi-Language → EN + OCR Noise)', () => {
@@ -179,8 +210,41 @@ describe('BilingualFuzzyMatcher (Multi-Language → EN + OCR Noise)', () => {
         category: 'skill_gem',
         descriptionEn: 'Chaining lightning spell.',
       },
+      {
+        id: 'sg-rime',
+        en: 'Rime',
+        pt: 'Geada',
+        category: 'support_gem',
+        descriptionEn: 'Chill support.',
+      },
+      {
+        id: 'sg-salvo',
+        en: 'Salvo',
+        pt: 'Salvo',
+        category: 'support_gem',
+        descriptionEn: 'Projectile support.',
+      },
+      {
+        id: 'c-scroll-of-wisdom',
+        en: 'Scroll of Wisdom',
+        pt: 'Pergaminho de Sabedoria',
+        category: 'currency',
+        descriptionEn: 'Identifies an item.',
+      },
     ]);
     expect(shortMatcher.matchOcrOutput('ARC', ['ARC'])[0]?.entry.en).toBe('Arc');
+    // Body stopwords & 1-edit noisy fragments ("cada", "sala") must NEVER hallucinate short Support Gems!
+    expect(
+      shortMatcher.matchOcrOutput('POR CADA 20 DE FURIA TOTAL GASTOS', [
+        'POR CADA 20 DE FURIA TOTAL GASTOS',
+      ])
+    ).toHaveLength(0);
+    expect(shortMatcher.matchOcrOutput('STE SALA', ['STE SALA'])).toHaveLength(0);
+    // Title appearing past line 5 (after noisy top-border lines) must STILL match cleanly!
+    const deepLines = ['Ns ho NI', 'ARN ms', 'AE e', 'RCE Bi', 'SS lola', 'PERGAMINHO DE SABEDORIA'];
+    expect(shortMatcher.matchOcrOutput(deepLines.join('\n'), deepLines)[0]?.entry.en).toBe(
+      'Scroll of Wisdom'
+    );
   });
   it('matches noisy TV OCR headers with decorative border junk and Ç->G / J->I confusions', () => {
     const tvEntries: DictionaryEntry[] = [

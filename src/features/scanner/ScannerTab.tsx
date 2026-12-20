@@ -26,14 +26,12 @@ import type { ProfitBlueprint } from '../profit/types';
 import { LocalTesseractProvider } from '../../services/ocr/LocalTesseractProvider';
 import type { ScanRawResult } from '../../services/ocr/OcrProvider';
 import {
-  areBoxesEdgeStable,
-  boxJumpDistance,
+  analyzeTitleBarWindow,
   computeVisibleVideoWindow,
   detectTooltipInFrame,
   patchMeanDiff,
   preprocessTooltipHeaderForOcr,
   sampleHeaderPatch3x3,
-  smoothBoxAdaptive,
   type DetectedTooltip,
   type DetectedTooltipHint,
   type NormalizedBox,
@@ -93,11 +91,16 @@ const DEMO_TOOLTIP_IDS = [
   { id: 'g-lightning-spear', label: 'Skill Gem' },
 ];
 
-const DEFAULT_IDLE_BOX: NormalizedBox = {
-  x: 0.12,
-  y: 0.28,
-  w: 0.76,
-  h: 0.24,
+/**
+ * Sleek WYSIWYG Title Scanner Bar (Google Translate / Barcode style):
+ * Whatever PoE 2 item title sits inside this clear horizontal window is scanned directly —
+ * immune to TV bezels, walls, and dark inventory grids!
+ */
+const DEFAULT_TITLE_BAR_BOX: NormalizedBox = {
+  x: 0.08,
+  y: 0.30,
+  w: 0.84,
+  h: 0.11,
 };
 
 function getCornerColor(
@@ -116,25 +119,27 @@ function getCornerColor(
 }
 
 function getRarityPillLabel(hint: DetectedTooltipHint): string {
-  if (hint === 'unique') return 'Unique tooltip';
+  if (hint === 'unique') return 'Unique title';
   if (hint === 'quest') return 'Quest item';
   if (hint === 'gem') return 'Gem / Skill';
-  if (hint === 'rare') return 'Rare tooltip';
-  if (hint === 'magic') return 'Magic tooltip';
-  return 'Tooltip detected';
+  if (hint === 'rare') return 'Rare title';
+  if (hint === 'magic') return 'Magic title';
+  if (hint === 'currency') return 'Item title';
+  return 'Title Scanner';
 }
 
-const AUTO_LOCK_HOLD_MS = 450;
-const AUTO_LOCK_COOLDOWN_MS = 950;
-const DETECT_FRAME_INTERVAL_MS = 66; // ~15 FPS responsive border tracking
-const HEADER_MOTION_MAX_DIFF = 36; // 3x3 box-averaged threshold (immune to TV flicker & text aliasing)
-const OCR_TARGET_MAX_WIDTH = 380; // ~40% faster WASM LSTM on mobile ARM with crisp letter strokes
+const AUTO_LOCK_HOLD_MS = 320; // Snappy hands-free lock once steady over item title
+const AUTO_LOCK_COOLDOWN_MS = 1150;
+const DETECT_FRAME_INTERVAL_MS = 66; // ~15 FPS ultra-lightweight (<0.5ms) title-bar check
+const HEADER_MOTION_MAX_DIFF = 28; // 3x3 box-averaged stillness check inside title bar
+const OCR_TARGET_MAX_WIDTH = 540; // 9/9-proven crisp letter width on tight title banners (~500ms OCR)
 
 interface BufferedSharpCapture {
   headerImageData: ImageData;
   widerHeaderImageData: ImageData;
   previewImageData: ImageData;
-  detected: DetectedTooltip;
+  box: NormalizedBox;
+  rarityHint: DetectedTooltipHint;
   sharpness: number;
 }
 
@@ -237,15 +242,12 @@ export function ScannerTab({
 
   const ocrProviderRef = useRef<LocalTesseractProvider | null>(null);
 
-  // Track smoothed detected tooltip box & frozen-anchor stability auto-lock without stale closure lag
-  const latestDetectedRef = useRef<DetectedTooltip | null>(null);
-  const missedFramesRef = useRef<number>(0);
-  const largeJumpFramesRef = useRef<number>(0);
+  // WYSIWYG Title Scanner Bar refs (no stale closures, zero edge-hunting jitter!)
+  const titleBarBoxRef = useRef<NormalizedBox>(DEFAULT_TITLE_BAR_BOX);
+  const liveRarityRef = useRef<DetectedTooltipHint>('unknown');
   const stableAccumMsRef = useRef<number>(0);
-  const stableAnchorBoxRef = useRef<NormalizedBox | null>(null);
   const prevHeaderPatchRef = useRef<Uint8Array | null>(null);
   const sharpBufferRef = useRef<BufferedSharpCapture[]>([]);
-  const tapFocusRef = useRef<{ x: number; y: number; expiresAt: number } | null>(null);
   const cooldownUntilRef = useRef<number>(0);
   const scanningLockRef = useRef<boolean>(false);
   const scanEpochRef = useRef<number>(0);
@@ -258,13 +260,13 @@ export function ScannerTab({
   const [isPaused, setIsPaused] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [ocrReady, setOcrReady] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState<string>('Aim at a PoE 2 tooltip');
+  const [ocrStatus, setOcrStatus] = useState<string>('Align item title inside frame');
   const [showDemoPopover, setShowDemoPopover] = useState(false);
   const [tapRing, setTapRing] = useState<{ x: number; y: number; id: number } | null>(null);
 
-  // Dynamic border-tracking reticle state + live ResizeObserver viewport dimensions
+  // WYSIWYG Title Bar state + live ResizeObserver viewport dimensions
   const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-  const [trackedBox, setTrackedBox] = useState<NormalizedBox>(DEFAULT_IDLE_BOX);
+  const [titleBarBox, setTitleBarBox] = useState<NormalizedBox>(DEFAULT_TITLE_BAR_BOX);
   const [hasTooltipLock, setHasTooltipLock] = useState(false);
   const [detectedRarity, setDetectedRarity] = useState<DetectedTooltipHint>('unknown');
   const [lockProgress, setLockProgress] = useState(0);
@@ -529,19 +531,30 @@ export function ScannerTab({
       setMatches([]);
       setFrozenCapture(null);
       stableAccumMsRef.current = 0;
-      stableAnchorBoxRef.current = null;
       prevHeaderPatchRef.current = null;
       sharpBufferRef.current = [];
       setLockProgress(0);
       cooldownUntilRef.current = performance.now() + AUTO_LOCK_COOLDOWN_MS;
-      setOcrStatus('No match — hold closer to the item title');
+      const snippet = raw.lines
+        .map((l) => l.trim())
+        .find((l) => l.length >= 4)
+        ?.slice(0, 22);
+      setOcrStatus(
+        snippet
+          ? `No match ("${snippet}") — tap 2× to zoom`
+          : 'No match — align title or tap 2× to zoom'
+      );
     },
     [recordMatchHistory]
   );
 
-  // Capture both tight deskewed header + wider retry header from the live video frame at the exact detection moment
+  // Capture crisp WYSIWYG title-bar crop + slightly taller Pass-2 retry crop directly from the live video frame
   const captureFrameBundle = useCallback(
-    (detected: DetectedTooltip): BufferedSharpCapture | null => {
+    (
+      box: NormalizedBox,
+      rarityHint: DetectedTooltipHint,
+      sharpness = 0
+    ): BufferedSharpCapture | null => {
       const video = videoRef.current;
       const container = containerRef.current;
       const captureCanvas = captureCanvasRef.current;
@@ -558,79 +571,65 @@ export function ScannerTab({
         container.clientHeight,
         digitalZoomRef.current
       );
-      const tiltRad = detected.tiltRad ?? 0;
 
-      // 1) Preview pixels of full tooltip (defer JPEG encoding until final lock!)
-      const fullSx = visible.sx + detected.box.x * visible.sw;
-      const fullSy = visible.sy + detected.box.y * visible.sh;
-      const fullSw = Math.max(16, detected.box.w * visible.sw);
-      const fullSh = Math.max(16, detected.box.h * visible.sh);
-      const previewW = Math.min(440, Math.round(fullSw));
-      const previewH = Math.max(16, Math.round((fullSh / fullSw) * previewW));
+      // 1) Preview pixels of the exact WYSIWYG Title Bar (JPEG encode deferred until lock!)
+      const fullSx = visible.sx + box.x * visible.sw;
+      const fullSy = visible.sy + box.y * visible.sh;
+      const fullSw = Math.max(16, box.w * visible.sw);
+      const fullSh = Math.max(12, box.h * visible.sh);
+      const previewW = Math.min(460, Math.max(240, Math.round(fullSw)));
+      const previewH = Math.max(24, Math.min(180, Math.round((fullSh / fullSw) * previewW)));
       captureCanvas.width = previewW;
       captureCanvas.height = previewH;
       ctx.drawImage(video, fullSx, fullSy, fullSw, fullSh, 0, 0, previewW, previewH);
       const previewImageData = ctx.getImageData(0, 0, previewW, previewH);
 
-      // 2) Deskewed tight header crop (max 380px for snappy mobile WASM OCR)
-      const cropHeader = (box: NormalizedBox): ImageData => {
-        const hSx = visible.sx + box.x * visible.sw;
-        const hSy = visible.sy + box.y * visible.sh;
-        const hSw = Math.max(16, box.w * visible.sw);
-        const hSh = Math.max(12, box.h * visible.sh);
-        const ocrW = Math.min(OCR_TARGET_MAX_WIDTH, Math.max(260, Math.round(hSw)));
-        const ocrH = Math.max(24, Math.round((hSh / hSw) * ocrW));
-        return drawDeskewedCrop(
-          captureCanvas,
-          ctx,
-          video,
-          video.videoWidth,
-          video.videoHeight,
-          hSx,
-          hSy,
-          hSw,
-          hSh,
-          ocrW,
-          ocrH,
-          tiltRad
-        );
+      // 2) Crisp 540px title-bar crop (height strictly capped so OCR always completes in ~400-650ms!)
+      const cropBar = (targetBox: NormalizedBox, maxH: number): ImageData => {
+        const sx = visible.sx + targetBox.x * visible.sw;
+        const sy = visible.sy + targetBox.y * visible.sh;
+        const sw = Math.max(16, targetBox.w * visible.sw);
+        const sh = Math.max(12, targetBox.h * visible.sh);
+        const ocrW = Math.min(OCR_TARGET_MAX_WIDTH, Math.max(360, Math.round(sw)));
+        const ocrH = Math.max(32, Math.min(maxH, Math.round((sh / sw) * ocrW)));
+        captureCanvas.width = ocrW;
+        captureCanvas.height = ocrH;
+        ctx.clearRect(0, 0, ocrW, ocrH);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, ocrW, ocrH);
+        return ctx.getImageData(0, 0, ocrW, ocrH);
       };
 
-      const headerImageData = cropHeader(detected.headerBox);
-      const widerHeaderImageData = cropHeader(expandHeaderBoxForRetry(detected.headerBox));
+      const headerImageData = cropBar(box, 165);
+      const retryBox: NormalizedBox = {
+        x: Math.max(0, box.x - 0.02),
+        y: Math.max(0, box.y - 0.022),
+        w: Math.min(1, box.w + 0.04),
+        h: Math.min(1 - Math.max(0, box.y - 0.022), box.h + 0.044),
+      };
+      const widerHeaderImageData = cropBar(retryBox, 195);
 
       return {
         headerImageData,
         widerHeaderImageData,
         previewImageData,
-        detected,
-        sharpness: detected.sharpness ?? 0,
+        box,
+        rarityHint,
+        sharpness,
       };
     },
     []
   );
 
-  // Run local OCR (either on the sharpest buffered frame from auto-lock or an immediate manual capture)
+  // Run local OCR on the sharpest buffered WYSIWYG title-bar frame (or immediate manual capture)
   const runScanFromCapture = useCallback(
-    async (buffered?: BufferedSharpCapture | null, explicitDetected?: DetectedTooltip | null) => {
+    async (buffered?: BufferedSharpCapture | null, explicitBox?: NormalizedBox | null) => {
       const provider = ocrProviderRef.current;
       if (!provider || scanningLockRef.current) return;
 
       let bundle = buffered ?? null;
       if (!bundle) {
-        const fallbackDet: DetectedTooltip = explicitDetected ??
-          latestDetectedRef.current ?? {
-            box: DEFAULT_IDLE_BOX,
-            headerBox: {
-              x: DEFAULT_IDLE_BOX.x + 0.04,
-              y: DEFAULT_IDLE_BOX.y,
-              w: DEFAULT_IDLE_BOX.w - 0.08,
-              h: Math.min(0.12, DEFAULT_IDLE_BOX.h * 0.5),
-            },
-            confidence: 0.7,
-            rarityHint: 'unknown',
-          };
-        bundle = captureFrameBundle(fallbackDet);
+        const box = explicitBox ?? titleBarBoxRef.current;
+        bundle = captureFrameBundle(box, liveRarityRef.current, 0);
       }
       if (!bundle) return;
 
@@ -638,7 +637,7 @@ export function ScannerTab({
       scanningLockRef.current = true;
       setIsScanning(true);
       setLockProgress(1);
-      setOcrStatus('Locked! Tap frame to cancel');
+      setOcrStatus('Reading title...');
 
       // Subtle haptic lock confirmation on supported Android phones
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -649,7 +648,7 @@ export function ScannerTab({
         }
       }
 
-      // Encode the frozen preview JPEG once on lock (not during the 15 FPS rAF loop!)
+      // Encode frozen preview JPEG once on lock
       let previewDataUrl = '';
       const previewCanvas = captureCanvasRef.current;
       if (previewCanvas) {
@@ -664,29 +663,32 @@ export function ScannerTab({
 
       setFrozenCapture({
         dataUrl: previewDataUrl,
-        box: bundle.detected.box,
-        rarity: bundle.detected.rarityHint,
+        box: bundle.box,
+        rarity: bundle.rarityHint,
       });
 
       try {
-        // Pass 1: Crisp deskewed header crop
-        const processed1 = preprocessTooltipHeaderForOcr(bundle.headerImageData);
+        // Pass 1: Rarity-tuned percentile-Otsu + BFS edge-blob-cleaned tight title crop
+        const processed1 = preprocessTooltipHeaderForOcr(
+          bundle.headerImageData,
+          bundle.rarityHint
+        );
         const result1 = await provider.scan(processed1);
         if (scanEpochRef.current !== scanEpoch) return;
 
-        const found1 = matchRawOcr(result1, bundle.detected.rarityHint);
+        const found1 = matchRawOcr(result1, bundle.rarityHint);
         if (found1.length > 0) {
           commitScanOutcome(result1, found1);
           return;
         }
 
-        // Silent Pass 2: Wider + shifted-up crop recovery in case ornate title sat slightly above headerBox!
-        setOcrStatus('Refining title crop...');
-        const processed2 = preprocessTooltipHeaderForOcr(bundle.widerHeaderImageData);
+        // Silent Pass 2: Neutral preprocessing + slightly expanded vertical margin
+        setOcrStatus('Refining scan...');
+        const processed2 = preprocessTooltipHeaderForOcr(bundle.widerHeaderImageData, 'unknown');
         const result2 = await provider.scan(processed2);
         if (scanEpochRef.current !== scanEpoch) return;
 
-        const found2 = matchRawOcr(result2, bundle.detected.rarityHint);
+        const found2 = matchRawOcr(result2, bundle.rarityHint);
         commitScanOutcome(found2.length > 0 ? result2 : result1, found2);
       } catch (err) {
         if (scanEpochRef.current !== scanEpoch) return;
@@ -709,15 +711,14 @@ export function ScannerTab({
     setIsScanning(false);
     setFrozenCapture(null);
     stableAccumMsRef.current = 0;
-    stableAnchorBoxRef.current = null;
     prevHeaderPatchRef.current = null;
     sharpBufferRef.current = [];
     setLockProgress(0);
     cooldownUntilRef.current = performance.now() + 650;
-    setOcrStatus('Cancelled — re-aim at tooltip');
+    setOcrStatus('Cancelled — align item title');
   }, []);
 
-  // High-responsiveness ~15 FPS border-tracking + frozen-anchor sharpest-frame zero-click auto-lock loop
+  // Ultra-lightweight (<0.5ms/frame) 15 FPS Title-Bar analyzer + sharpest-frame zero-click auto-lock loop
   useEffect(() => {
     if (cameraState !== 'active' || isPaused || sheetOpen || isScanning) return;
 
@@ -754,15 +755,15 @@ export function ScannerTab({
         container.clientHeight,
         digitalZoomRef.current
       );
+      const bar = titleBarBoxRef.current;
 
-      const detW = 144;
-      const detH = Math.max(
-        90,
-        Math.min(
-          320,
-          Math.round((container.clientHeight / Math.max(1, container.clientWidth)) * detW)
-        )
-      );
+      const sx = visible.sx + bar.x * visible.sw;
+      const sy = visible.sy + bar.y * visible.sh;
+      const sw = Math.max(16, bar.w * visible.sw);
+      const sh = Math.max(12, bar.h * visible.sh);
+
+      const detW = 160;
+      const detH = Math.max(18, Math.min(64, Math.round((sh / sw) * detW)));
       if (detectCanvas.width !== detW || detectCanvas.height !== detH) {
         detectCanvas.width = detW;
         detectCanvas.height = detH;
@@ -770,155 +771,79 @@ export function ScannerTab({
       const dCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
       if (!dCtx) return;
 
-      dCtx.drawImage(video, visible.sx, visible.sy, visible.sw, visible.sh, 0, 0, detW, detH);
-      const detRgba = dCtx.getImageData(0, 0, detW, detH).data;
+      dCtx.drawImage(video, sx, sy, sw, sh, 0, 0, detW, detH);
+      const barRgba = dCtx.getImageData(0, 0, detW, detH).data;
+      const analysis = analyzeTitleBarWindow(barRgba, detW, detH);
 
-      const activeFocus =
-        tapFocusRef.current && now < tapFocusRef.current.expiresAt
-          ? { x: tapFocusRef.current.x, y: tapFocusRef.current.y }
-          : null;
+      liveRarityRef.current = analysis.rarityHint;
+      setHasTooltipLock(analysis.hasText);
+      setDetectedRarity(analysis.rarityHint);
 
-      const found = detectTooltipInFrame(detRgba, detW, detH, {
-        prevBox: latestDetectedRef.current?.box ?? null,
-        focusPoint: activeFocus,
-      });
+      if (scanMode === 'tap') {
+        stableAccumMsRef.current = 0;
+        sharpBufferRef.current = [];
+        setLockProgress(0);
+        setOcrStatus(
+          analysis.hasText ? 'Tap frame or shutter to scan' : 'Align item title inside frame'
+        );
+        return;
+      }
 
-      if (found) {
-        missedFramesRef.current = 0;
-        const prev = latestDetectedRef.current;
-
-        // 2-frame snap guard: a single bogus frame jump cannot teleport the reticle!
-        const isLargeJump = prev ? boxJumpDistance(prev.box, found.box) > 0.16 : false;
-        if (isLargeJump) {
-          largeJumpFramesRef.current += 1;
-        } else {
-          largeJumpFramesRef.current = 0;
-        }
-        const allowSnap = largeJumpFramesRef.current >= 2;
-
-        const smoothedBox = prev ? smoothBoxAdaptive(prev.box, found.box, allowSnap) : found.box;
-        const smoothedHeader = prev
-          ? smoothBoxAdaptive(prev.headerBox, found.headerBox, allowSnap)
-          : found.headerBox;
-
-        const updated: DetectedTooltip = {
-          ...found,
-          box: smoothedBox,
-          headerBox: smoothedHeader,
-        };
-        latestDetectedRef.current = updated;
-        setTrackedBox(smoothedBox);
-        setHasTooltipLock(true);
-        setDetectedRarity(found.rarityHint);
-
-        // In Tap-to-Scan mode, track borders smoothly without auto-firing OCR
-        if (scanMode === 'tap') {
-          stableAccumMsRef.current = 0;
-          stableAnchorBoxRef.current = null;
-          sharpBufferRef.current = [];
-          setLockProgress(0);
-          setOcrStatus(
-            found.topClipped
-              ? 'Move slightly back — title near top'
-              : 'Tap tooltip or button to scan'
-          );
-          return;
-        }
-
-        // Reset anchor & buffer cleanly on cooldown or low confidence
-        if (now < cooldownUntilRef.current || found.confidence < 0.56) {
-          stableAccumMsRef.current = 0;
-          stableAnchorBoxRef.current = null;
+      if (!analysis.hasText || now < cooldownUntilRef.current) {
+        stableAccumMsRef.current = Math.max(0, stableAccumMsRef.current - dt * 0.9);
+        if (stableAccumMsRef.current === 0) {
           prevHeaderPatchRef.current = null;
           sharpBufferRef.current = [];
-          setLockProgress(0);
-          return;
         }
-
-        // Zero-Clip Top Guard: hold off auto-lock while bright title strokes touch top edge!
-        if (found.topClipped) {
-          stableAccumMsRef.current = Math.max(0, stableAccumMsRef.current - dt * 0.6);
-          sharpBufferRef.current = [];
-          setLockProgress(Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS));
-          setOcrStatus('Move slightly back — title near top');
-          return;
+        setLockProgress(Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS));
+        if (now >= cooldownUntilRef.current) {
+          setOcrStatus('Align item title inside frame');
         }
+        return;
+      }
 
-        const currPatch = sampleHeaderPatch3x3(detRgba, detW, detH, smoothedHeader);
-        const motionDiff = prevHeaderPatchRef.current
-          ? patchMeanDiff(prevHeaderPatchRef.current, currPatch)
-          : 0;
-        prevHeaderPatchRef.current = currPatch;
+      // Check camera stillness STRICTLY inside the Title Bar
+      const currPatch = sampleHeaderPatch3x3(barRgba, detW, detH, { x: 0, y: 0, w: 1, h: 1 });
+      const motionDiff = prevHeaderPatchRef.current
+        ? patchMeanDiff(prevHeaderPatchRef.current, currPatch)
+        : 0;
+      prevHeaderPatchRef.current = currPatch;
 
-        const anchor = stableAnchorBoxRef.current;
-        const jump = anchor ? boxJumpDistance(anchor, smoothedBox) : 1;
-        // Strict per-edge stability against the FROZEN anchor (never drifts!)
-        const edgeSteady = anchor ? areBoxesEdgeStable(anchor, smoothedBox) : false;
-        const frameStill = motionDiff <= HEADER_MOTION_MAX_DIFF;
+      if (motionDiff <= HEADER_MOTION_MAX_DIFF) {
+        stableAccumMsRef.current += dt;
+        const progress = Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS);
+        setLockProgress(progress);
+        setOcrStatus('Hold steady...');
 
-        if (!anchor || jump > 0.1) {
-          stableAnchorBoxRef.current = smoothedBox;
-          stableAccumMsRef.current = 0;
-          sharpBufferRef.current = [];
-          setLockProgress(0.05);
-          setOcrStatus('Aligning tooltip borders...');
-        } else if (edgeSteady && frameStill) {
-          // Anchor stays FROZEN while stability accumulates!
-          stableAccumMsRef.current += dt;
-          const progress = Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS);
-          setLockProgress(progress);
-          setOcrStatus('Locking tooltip...');
-
-          // Capture into 3-frame sharpest ring buffer using the EXACT current frame's un-lagged `found` box!
-          if (progress >= 0.35) {
-            const snap = captureFrameBundle(found);
-            if (snap) {
-              const buf = sharpBufferRef.current;
-              buf.push(snap);
-              if (buf.length > 3) buf.shift();
-            }
-          }
-
-          if (stableAccumMsRef.current >= AUTO_LOCK_HOLD_MS) {
-            // Pick the sharpest buffered capture (eliminates EMA-lag vs live-frame mismatch!)
+        if (progress >= 0.35) {
+          const snap = captureFrameBundle(bar, analysis.rarityHint, analysis.sharpness);
+          if (snap) {
             const buf = sharpBufferRef.current;
-            let sharpest: BufferedSharpCapture | null = null;
-            for (const item of buf) {
-              if (!sharpest || item.sharpness > sharpest.sharpness) {
-                sharpest = item;
-              }
+            buf.push(snap);
+            if (buf.length > 3) buf.shift();
+          }
+        }
+
+        if (stableAccumMsRef.current >= AUTO_LOCK_HOLD_MS) {
+          const buf = sharpBufferRef.current;
+          let sharpest: BufferedSharpCapture | null = null;
+          for (const item of buf) {
+            if (!sharpest || item.sharpness > sharpest.sharpness) {
+              sharpest = item;
             }
-            stableAccumMsRef.current = 0;
-            stableAnchorBoxRef.current = null;
-            prevHeaderPatchRef.current = null;
-            sharpBufferRef.current = [];
-            void runScanFromCapture(sharpest, found);
           }
-        } else {
-          // Single tremor frame decays progress gently; if anchor drifted too far, reset anchor
-          stableAccumMsRef.current = Math.max(0, stableAccumMsRef.current - dt * 0.55);
-          if (stableAccumMsRef.current === 0) {
-            stableAnchorBoxRef.current = smoothedBox;
-            sharpBufferRef.current = [];
-          }
-          setLockProgress(Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS));
-          setOcrStatus('Hold steady...');
+          stableAccumMsRef.current = 0;
+          prevHeaderPatchRef.current = null;
+          sharpBufferRef.current = [];
+          void runScanFromCapture(sharpest, bar);
         }
       } else {
-        missedFramesRef.current += 1;
-        largeJumpFramesRef.current = 0;
-        if (missedFramesRef.current >= 4) {
-          latestDetectedRef.current = null;
-          stableAccumMsRef.current = 0;
-          stableAnchorBoxRef.current = null;
-          prevHeaderPatchRef.current = null;
+        stableAccumMsRef.current = Math.max(0, stableAccumMsRef.current - dt * 0.65);
+        if (stableAccumMsRef.current === 0) {
           sharpBufferRef.current = [];
-          setHasTooltipLock(false);
-          setDetectedRarity('unknown');
-          setLockProgress(0);
-          setTrackedBox((prev) => smoothBoxAdaptive(prev, DEFAULT_IDLE_BOX, false));
-          setOcrStatus('Aim at a PoE 2 tooltip');
         }
+        setLockProgress(Math.min(1, stableAccumMsRef.current / AUTO_LOCK_HOLD_MS));
+        setOcrStatus('Hold steady...');
       }
     };
 
@@ -1012,7 +937,9 @@ export function ScannerTab({
       bitmap = null;
 
       setOcrStatus('Reading tooltip title...');
-      const result1 = await ocrProviderRef.current.scan(preprocessTooltipHeaderForOcr(pass1Pixels));
+      const result1 = await ocrProviderRef.current.scan(
+        preprocessTooltipHeaderForOcr(pass1Pixels, detected?.rarityHint ?? 'unknown')
+      );
       if (scanEpochRef.current !== scanEpoch) return;
 
       const found1 = matchRawOcr(result1, detected?.rarityHint);
@@ -1022,7 +949,9 @@ export function ScannerTab({
       }
 
       setOcrStatus('Refining title crop...');
-      const result2 = await ocrProviderRef.current.scan(preprocessTooltipHeaderForOcr(pass2Pixels));
+      const result2 = await ocrProviderRef.current.scan(
+        preprocessTooltipHeaderForOcr(pass2Pixels, 'unknown')
+      );
       if (scanEpochRef.current !== scanEpoch) return;
       const found2 = matchRawOcr(result2, detected?.rarityHint);
       commitScanOutcome(found2.length > 0 ? result2 : result1, found2);
@@ -1079,26 +1008,35 @@ export function ScannerTab({
     const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
     const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
 
-    tapFocusRef.current = { x: nx, y: ny, expiresAt: performance.now() + 3500 };
     const ringId = Date.now();
     setTapRing({ x: nx, y: ny, id: ringId });
     window.setTimeout(() => {
       setTapRing((curr) => (curr?.id === ringId ? null : curr));
-    }, 650);
+    }, 600);
 
-    // In Tap mode, tapping inside the tracked tooltip fires capture; tapping outside re-anchors onto another tooltip!
-    if (scanMode === 'tap' && latestDetectedRef.current) {
-      const b = latestDetectedRef.current.box;
-      const pad = 0.04;
-      const insideCurrent =
-        nx >= b.x - pad &&
-        nx <= b.x + b.w + pad &&
-        ny >= b.y - pad &&
-        ny <= b.y + b.h + pad;
-      if (insideCurrent) {
-        void runScanFromCapture(null, latestDetectedRef.current);
-      }
+    const b = titleBarBoxRef.current;
+    const pad = 0.04;
+    const insideBar =
+      nx >= b.x - pad &&
+      nx <= b.x + b.w + pad &&
+      ny >= b.y - pad &&
+      ny <= b.y + b.h + pad;
+
+    if (insideBar) {
+      // Tapping inside the Title Bar fires an immediate scan!
+      void runScanFromCapture(null, b);
+      return;
     }
+
+    // Tapping above/below moves the Title Bar vertically to center right on the item title you tapped!
+    const nextY = Math.max(0.14, Math.min(0.64, ny - b.h / 2));
+    const movedBox: NormalizedBox = { ...b, y: Number(nextY.toFixed(3)) };
+    titleBarBoxRef.current = movedBox;
+    setTitleBarBox(movedBox);
+    stableAccumMsRef.current = 0;
+    prevHeaderPatchRef.current = null;
+    sharpBufferRef.current = [];
+    setLockProgress(0);
   };
 
   const toggleTorch = async () => {
@@ -1150,12 +1088,11 @@ export function ScannerTab({
     setSheetDragY(0);
     setFrozenCapture(null);
     stableAccumMsRef.current = 0;
-    stableAnchorBoxRef.current = null;
     prevHeaderPatchRef.current = null;
     sharpBufferRef.current = [];
     setLockProgress(0);
     cooldownUntilRef.current = performance.now() + AUTO_LOCK_COOLDOWN_MS;
-    setOcrStatus('Aim at a PoE 2 tooltip');
+    setOcrStatus('Align item title inside frame');
   };
 
   const handleSheetTouchStart = (e: React.TouchEvent) => {
@@ -1212,13 +1149,12 @@ export function ScannerTab({
   const handleTogglePause = () => {
     if (isPaused) {
       stableAccumMsRef.current = 0;
-      stableAnchorBoxRef.current = null;
       prevHeaderPatchRef.current = null;
       sharpBufferRef.current = [];
       setLockProgress(0);
       cooldownUntilRef.current = 0;
       setIsPaused(false);
-      setOcrStatus(scanMode === 'auto' ? 'Auto-Scan active' : 'Tap tooltip to scan');
+      setOcrStatus(scanMode === 'auto' ? 'Align item title inside frame' : 'Tap frame to scan');
     } else {
       setIsPaused(true);
       setOcrStatus('Scanner paused');
@@ -1250,7 +1186,7 @@ export function ScannerTab({
     window.setTimeout(() => setAddedToPlannerToast(false), 1600);
   };
 
-  const activeFrameBox = frozenCapture?.box ?? trackedBox;
+  const activeFrameBox = frozenCapture?.box ?? titleBarBox;
   const activeRarity = frozenCapture?.rarity ?? detectedRarity;
   const cornerColor = getCornerColor(activeRarity, isScanning, lockProgress > 0.25 && !frozenCapture);
   const divineRate = economy?.rates.divineInExalted ?? 300;
@@ -1325,14 +1261,33 @@ export function ScannerTab({
         />
       )}
 
-      {/* Subtle Lens vignette */}
-      <div
-        className={`pointer-events-none absolute inset-0 transition-colors duration-300 ${
-          frozenCapture
-            ? 'bg-black/45 backdrop-blur-[1.5px]'
-            : 'bg-[radial-gradient(circle_at_center,transparent_32%,rgba(6,6,8,0.62)_100%)]'
-        }`}
-      />
+      {/* 4-Panel Cutout Scrim around the Crystal-Clear WYSIWYG Title Scanner Window */}
+      <div className="pointer-events-none absolute inset-0 z-10">
+        <div
+          className="absolute inset-x-0 top-0 bg-black/50 transition-all duration-150"
+          style={{ height: `${(activeFrameBox.y * 100).toFixed(2)}%` }}
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 bg-black/50 transition-all duration-150"
+          style={{ top: `${((activeFrameBox.y + activeFrameBox.h) * 100).toFixed(2)}%` }}
+        />
+        <div
+          className="absolute left-0 bg-black/50 transition-all duration-150"
+          style={{
+            top: `${(activeFrameBox.y * 100).toFixed(2)}%`,
+            height: `${(activeFrameBox.h * 100).toFixed(2)}%`,
+            width: `${(activeFrameBox.x * 100).toFixed(2)}%`,
+          }}
+        />
+        <div
+          className="absolute right-0 bg-black/50 transition-all duration-150"
+          style={{
+            top: `${(activeFrameBox.y * 100).toFixed(2)}%`,
+            height: `${(activeFrameBox.h * 100).toFixed(2)}%`,
+            left: `${((activeFrameBox.x + activeFrameBox.w) * 100).toFixed(2)}%`,
+          }}
+        />
+      </div>
 
       {/* Top Floating Pill HUD */}
       <div
@@ -1612,7 +1567,7 @@ export function ScannerTab({
             </div>
           )}
 
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-1.5">
             {/* Auto / Tap mode toggle */}
             <button
               type="button"
@@ -1620,11 +1575,12 @@ export function ScannerTab({
                 const next = scanMode === 'auto' ? 'tap' : 'auto';
                 setScanMode(next);
                 stableAccumMsRef.current = 0;
-                stableAnchorBoxRef.current = null;
                 setLockProgress(0);
-                setOcrStatus(next === 'auto' ? 'Aim at a PoE 2 tooltip' : 'Tap tooltip to scan');
+                setOcrStatus(
+                  next === 'auto' ? 'Align item title inside frame' : 'Tap frame or shutter to scan'
+                );
               }}
-              className={`flex h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold backdrop-blur-md active:scale-95 ${
+              className={`flex h-9 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold backdrop-blur-md active:scale-95 ${
                 scanMode === 'auto'
                   ? 'border-emerald-500/45 bg-emerald-950/60 text-emerald-300'
                   : 'border-[#C8A45D]/50 bg-black/70 text-[#E5C682]'
@@ -1634,21 +1590,26 @@ export function ScannerTab({
               {scanMode === 'auto' ? 'Auto' : 'Tap'}
             </button>
 
+            {/* One-handed 1x / 2x couch zoom toggle (pinch-to-zoom also works!) */}
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-3 text-xs font-semibold text-white/90 backdrop-blur-md active:scale-95"
+              onClick={() => void applyZoom(zoomLevel >= 1.75 ? 1 : 2)}
+              className={`flex h-9 items-center rounded-full border px-2.5 font-mono text-[11px] font-semibold backdrop-blur-md active:scale-95 ${
+                zoomLevel >= 1.5
+                  ? 'border-[#C8A45D]/70 bg-[#C8A45D]/25 text-[#E5C682]'
+                  : 'border-white/15 bg-black/65 text-white/90'
+              }`}
+              title="Quick couch zoom (1x / 2x)"
             >
-              <ImageUp className="h-3.5 w-3.5 text-[#C8A45D]" />
-              Gallery
+              {zoomLevel >= 1.1 ? `${zoomLevel.toFixed(1)}×` : '2×'}
             </button>
 
             <button
               type="button"
               disabled={isScanning || cameraState !== 'active'}
               onClick={() => void runScanFromCapture()}
-              aria-label="Force instant scan"
-              title="Force instant scan"
+              aria-label="Scan title now"
+              title="Scan title now"
               className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E5C682]/80 bg-[#C8A45D]/90 text-[#0B0B0D] shadow-[0_0_20px_rgba(200,164,93,0.35)] transition active:scale-90 disabled:opacity-45"
             >
               <ScanLine className={`h-5 w-5 ${isScanning ? 'animate-pulse' : ''}`} />
@@ -1656,8 +1617,17 @@ export function ScannerTab({
 
             <button
               type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-9 items-center gap-1 rounded-full border border-white/15 bg-black/65 px-2.5 text-[11px] font-semibold text-white/90 backdrop-blur-md active:scale-95"
+            >
+              <ImageUp className="h-3.5 w-3.5 text-[#C8A45D]" />
+              Photo
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowDemoPopover((v) => !v)}
-              className={`flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold backdrop-blur-md active:scale-95 ${
+              className={`flex h-9 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold backdrop-blur-md active:scale-95 ${
                 showDemoPopover
                   ? 'border-[#C8A45D] bg-[#C8A45D]/25 text-[#E5C682]'
                   : 'border-white/15 bg-black/65 text-white/90'

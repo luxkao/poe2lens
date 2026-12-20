@@ -24,6 +24,83 @@ const UI_NOISE_LINES = new Set([
   'inspect',
   'jogo pausado',
   'game paused',
+  'equipar',
+  'resgatar do bau',
+  'comparar',
+  'ataque',
+  'attack',
+  'spell',
+  'magia',
+]);
+
+/**
+ * Common tooltip body words / prepositions (PT-BR & EN) that must never match as standalone
+ * 1-word item names when scanning noisy TV frames.
+ */
+const BODY_STOPWORDS = new Set([
+  'cada',
+  'para',
+  'com',
+  'por',
+  'que',
+  'dos',
+  'das',
+  'uma',
+  'nao',
+  'sao',
+  'dano',
+  'fisico',
+  'qualidade',
+  'nivel',
+  'custo',
+  'mana',
+  'ataque',
+  'ataques',
+  'segundo',
+  'chance',
+  'golpe',
+  'critico',
+  'requer',
+  'equipar',
+  'resgatar',
+  'comparar',
+  'tamanho',
+  'pilha',
+  'furia',
+  'total',
+  'gastos',
+  'presenca',
+  'inteligencia',
+  'habilidade',
+  'habilidades',
+  'aumentada',
+  'inimigos',
+  'item',
+  'base',
+  'vida',
+  'energia',
+  'escudo',
+  'raro',
+  'rara',
+  'magico',
+  'unico',
+  'unica',
+  'grande',
+  'explodir',
+  'sala',
+  'area',
+  'damage',
+  'level',
+  'quality',
+  'requires',
+  'physical',
+  'critical',
+  'attack',
+  'attacks',
+  'second',
+  'cost',
+  'stack',
+  'size',
 ]);
 
 export function hasQuestTextMarker(text: string): boolean {
@@ -241,14 +318,21 @@ export class BilingualFuzzyMatcher {
 
     const addCandidate = (text: string, lineRank: number) => {
       const norm = normalizeForOcrMatch(text);
-      if (norm.length < 3 || norm.length > 56 || seen.has(norm) || UI_NOISE_LINES.has(norm)) {
+      if (
+        norm.length < 3 ||
+        norm.length > 56 ||
+        seen.has(norm) ||
+        UI_NOISE_LINES.has(norm) ||
+        BODY_STOPWORDS.has(norm)
+      ) {
         return;
       }
       seen.add(norm);
       candidates.push({ text: norm, lineRank });
     };
 
-    const topLines = lines.slice(0, 5);
+    // Scan up to 12 OCR lines so decorative top-edge artifacts never push the real title line out!
+    const topLines = lines.slice(0, 12);
     topLines.forEach((line, idx) => {
       const norm = normalizeForOcrMatch(line);
       if (!norm || UI_NOISE_LINES.has(norm)) return;
@@ -266,8 +350,8 @@ export class BilingualFuzzyMatcher {
       }
     });
 
-    // Adjacent top line pairs (2-line wrapped titles)
-    for (let i = 0; i < Math.min(topLines.length - 1, 2); i++) {
+    // Adjacent line pairs (2-line wrapped titles)
+    for (let i = 0; i < Math.min(topLines.length - 1, 5); i++) {
       addCandidate(`${topLines[i]} ${topLines[i + 1]}`, i);
     }
 
@@ -284,32 +368,36 @@ export class BilingualFuzzyMatcher {
     for (const { text: candidate, lineRank } of candidates) {
       const candSkel = toOcrSkeleton(candidate);
       const candCompact = toCompact(candSkel);
-      const linePenalty = lineRank * 0.03;
+      const linePenalty = Math.min(0.08, lineRank * 0.014);
 
       // 1) Fast skeleton & bounded-Levenshtein pass across PoE 2 entries (handles Ç->G, J->I, O->G, missing spaces)
-      //    Exact 3-char matches (e.g. "Arc", "Pin") require dist === 0 so they never hallucinate!
+      //    Short targets (<=6 chars, e.g. "Arc", "Pin", "Tear", "Geada", "Salvo") REQUIRE exact match (dist === 0)
+      //    so noisy body fragments ("cada", "sala", "rara") can NEVER hallucinate random gems!
       for (const entry of candidateEntries) {
         const targets = [entry.locCompact, entry.enCompact];
         for (const target of targets) {
           if (target.length < 3) continue;
           const lenDiff = Math.abs(candCompact.length - target.length);
           const maxEdits =
-            target.length <= 3 ? 0 : target.length >= 10 ? 3 : target.length >= 7 ? 2 : 1;
+            target.length <= 6
+              ? 0
+              : target.length <= 9
+              ? 1
+              : Math.min(3, Math.floor(target.length * 0.25));
           if (lenDiff > maxEdits) continue;
 
           const dist = candCompact === target ? 0 : levenshtein(candCompact, target, maxEdits);
           if (dist <= maxEdits) {
             const editRatio = dist / Math.max(target.length, candCompact.length);
-            const shortPenalty = target.length < 7 && dist > 0 ? 0.08 : 0;
-            const score = Math.min(0.36, editRatio * 0.85 + linePenalty + shortPenalty);
-            if (score > 0.34) continue;
+            const score = Math.min(0.32, editRatio * 0.85 + linePenalty);
+            if (score > 0.30) continue;
             const prev = bestById.get(entry.id);
             if (!prev || score < prev.score) {
               bestById.set(entry.id, {
                 entry,
                 localizedName: entry.localizedName,
                 score,
-                confidence: Math.max(66, Math.min(99, Math.round((1 - score) * 100))),
+                confidence: Math.max(70, Math.min(99, Math.round((1 - score) * 100))),
                 matchedText: candidate,
               });
             }
@@ -317,12 +405,12 @@ export class BilingualFuzzyMatcher {
         }
       }
 
-      // 2) Tight Fuse.js fallback on longer phrases (never allowed to hallucinate weak or substring matches!)
-      if (!explicitQuestText && candidate.length >= 6) {
+      // 2) Tight Fuse.js fallback on longer phrases (>= 7 chars, never allowed to hallucinate short or weak hits!)
+      if (!explicitQuestText && candidate.length >= 7) {
         const fuseHits = this.getFuse().search(candidate, { limit: 3 });
         for (const hit of fuseHits) {
           const baseScore = hit.score ?? 0.6;
-          if (baseScore > 0.24) continue;
+          if (baseScore > 0.21) continue;
           // Reject short-word substring hallucinations (e.g. "ataque" matching "ataque-surpresa")
           const bestLenRatio = Math.max(
             Math.min(candCompact.length, hit.item.locCompact.length) /
@@ -330,16 +418,16 @@ export class BilingualFuzzyMatcher {
             Math.min(candCompact.length, hit.item.enCompact.length) /
               Math.max(1, candCompact.length, hit.item.enCompact.length)
           );
-          if (bestLenRatio < 0.72) continue;
-          const score = Math.min(0.34, baseScore + linePenalty + 0.04);
-          if (score > 0.34) continue;
+          if (bestLenRatio < 0.76) continue;
+          const score = Math.min(0.30, baseScore + linePenalty + 0.04);
+          if (score > 0.28) continue;
           const prev = bestById.get(hit.item.id);
           if (!prev || score < prev.score) {
             bestById.set(hit.item.id, {
               entry: hit.item,
               localizedName: hit.item.localizedName,
               score,
-              confidence: Math.max(66, Math.min(96, Math.round((1 - score) * 100))),
+              confidence: Math.max(72, Math.min(96, Math.round((1 - score) * 100))),
               matchedText: candidate,
             });
           }
@@ -422,19 +510,37 @@ export class BilingualFuzzyMatcher {
 
     const uniqueBonus = isUniqueTooltip ? 0.16 : 0.08;
     const questBonus = isQuestHint ? 0.14 : 0;
+    const gemBonus = rarityHint === 'gem' ? 0.04 : 0;
 
-    return Array.from(bestById.values())
+    // Hard Rarity Compatibility Guard:
+    // - A copper Unique banner must NEVER return a weak fuzzy Support/Skill Gem or Notable!
+    // - A green Quest banner must NEVER return a random tradeable Support Gem or Currency!
+    const filteredResults = Array.from(bestById.values()).filter((m) => {
+      if (isUniqueTooltip && m.entry.category !== 'unique' && m.entry.category !== 'base') {
+        return m.score <= 0.05; // Only allow near-exact match if rarity color was misclassified
+      }
+      if (isQuestHint && m.entry.category !== 'quest') {
+        return m.score <= 0.04;
+      }
+      return true;
+    });
+
+    return filteredResults
       .sort((a, b) => {
+        const aIsGem = a.entry.category === 'skill_gem' || a.entry.category === 'support_gem';
+        const bIsGem = b.entry.category === 'skill_gem' || b.entry.category === 'support_gem';
         const aAdj =
           a.score -
           (a.entry.category === 'unique' ? uniqueBonus : 0) -
           (onMatchedBaseUniqueIds.has(a.entry.id) ? 0.14 : 0) -
-          (a.entry.category === 'quest' ? questBonus : 0);
+          (a.entry.category === 'quest' ? questBonus : 0) -
+          (aIsGem ? gemBonus : 0);
         const bAdj =
           b.score -
           (b.entry.category === 'unique' ? uniqueBonus : 0) -
           (onMatchedBaseUniqueIds.has(b.entry.id) ? 0.14 : 0) -
-          (b.entry.category === 'quest' ? questBonus : 0);
+          (b.entry.category === 'quest' ? questBonus : 0) -
+          (bIsGem ? gemBonus : 0);
         if (Math.abs(aAdj - bAdj) > 0.03) return aAdj - bAdj;
         return categoryPriority[a.entry.category] - categoryPriority[b.entry.category];
       })
