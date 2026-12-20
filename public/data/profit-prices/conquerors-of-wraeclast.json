@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2026-12-20T13:17:02.042Z",
+  "updatedAt": "2026-12-20T18:25:58.463Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -476,6 +476,55 @@
       "medianListingAgeHours": 4.19,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA3VQ24rDIBD9l3kui0ka3fYz9rUsxVoLgqkyjmVD8N87BrqkpMEXPbcZzwSJNOUExwlCJBfucIRkTUZ98RbKDmiMlrGffBlhBzfnyeIsr8R58V5cUaOj8S2ToTnO-YevxOAYVX0pjA0umY0kExBzJHt9C7tpn-a0wSEG_MzWZEJ93VrSBO91ZOXSS5hnK3trMSw8Ta8KTMh34g4e2mf7_4e2LFphseNlwP5F74yjrxpyboRoO9l2qlu5G8GjPpr2zV59H5SQYmWSmx5x6KVqZK_Wg0r55fMElYRbBPABAAA"
+    },
+    "auto-two-hand-sword-phys-as": {
+      "blueprintId": "auto-two-hand-sword-phys-as",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-one-hand-sword-phys-as": {
+      "blueprintId": "auto-one-hand-sword-phys-as",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-one-hand-mace-phys-melee": {
+      "blueprintId": "auto-one-hand-mace-phys-melee",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-talisman-phys-shapeshift": {
+      "blueprintId": "auto-talisman-phys-shapeshift",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-buckler-evasion-life-res": {
+      "blueprintId": "auto-buckler-evasion-life-res",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-crest-shield-ar-es-life": {
+      "blueprintId": "auto-crest-shield-ar-es-life",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
+    },
+    "auto-targe-ar-ev-life-res": {
+      "blueprintId": "auto-targe-ar-ev-life-res",
+      "sellPriceExalted": null,
+      "sampleSize": 0,
+      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "source": "Manual override mode (Trade API unavailable)"
     }
   }
 }
