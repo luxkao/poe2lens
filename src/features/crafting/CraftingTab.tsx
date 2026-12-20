@@ -17,6 +17,11 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
+  computeExactJointSlotOdds,
+  solveMarkovCraftingPlan,
+  type SlottedTargetMod,
+} from '../../services/crafting/markovCraftEngine';
+import {
   calculateCraftingOdds,
   getAvailableModsForClass,
   type AvailableModGroup,
@@ -26,11 +31,14 @@ import type {
   CraftingDataset,
   CraftingItemClass,
   GameLanguageCode,
+  LeagueEconomyData,
   ModSlot,
 } from '../../types/poe2';
+import { formatPriceSmart } from '../../utils/formatters';
 
 interface CraftingTabProps {
   crafting: CraftingDataset | null;
+  economy?: LeagueEconomyData | null;
   leagueName: string;
   gameLang: GameLanguageCode;
   localizedNames: Record<string, string>;
@@ -58,6 +66,7 @@ const EMPTY_THREE: [SlottedMod | null, SlottedMod | null, SlottedMod | null] = [
 
 export function CraftingTab({
   crafting,
+  economy = null,
   leagueName,
   gameLang,
   localizedNames,
@@ -65,12 +74,14 @@ export function CraftingTab({
   preselectedBaseId,
   preselectedIlvl,
 }: CraftingTabProps) {
+  const divineRate = economy?.rates.divineInExalted ?? 300;
   // Diegetic Forge state: starts empty until user taps '+' (or arrives from Scanner/Glossary)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [selectedBaseId, setSelectedBaseId] = useState<string | null>(null); // null = Any base of class
   const [rarity, setRarity] = useState<ForgeRarity>('rare');
   const [ilvl, setIlvl] = useState<number>(82);
   const [showIlvlDrawer, setShowIlvlDrawer] = useState(false);
+  const [showMarkovPlan, setShowMarkovPlan] = useState(true);
 
   // 3 Prefix slots + 3 Suffix slots
   const [prefixSlots, setPrefixSlots] =
@@ -196,6 +207,58 @@ export function CraftingTab({
       }),
     [allClassMods, activeSlottedTargetKeys, activeSpecialModifier]
   );
+
+  // Build structured targets for Exact Joint Multi-Mod Odds & Absorbing Markov Chain MDP solver
+  const slottedTargets = useMemo<SlottedTargetMod[]>(() => {
+    const activePrefixes = rarity === 'magic' ? prefixSlots.slice(0, 1) : prefixSlots;
+    const activeSuffixes = rarity === 'magic' ? suffixSlots.slice(0, 1) : suffixSlots;
+    const out: SlottedTargetMod[] = [];
+    for (const s of [...activePrefixes, ...activeSuffixes]) {
+      if (!s) continue;
+      const entry = modById.get(s.groupId);
+      if (!entry) continue;
+      const tierObj =
+        s.tierNum !== null
+          ? entry.availableTiers.find((t) => t.tier === s.tierNum)
+          : null;
+      const targetWeight = tierObj ? tierObj.weight : entry.totalGroupWeight;
+      const minIlvl = tierObj
+        ? tierObj.minIlvl
+        : entry.availableTiers[0]?.minIlvl ?? 1;
+      out.push({
+        groupId: entry.group.id,
+        modGroup: entry.group.modGroup,
+        slot: entry.group.slot,
+        labelEn: entry.group.labelEn,
+        targetWeight,
+        groupWeight: entry.totalGroupWeight,
+        minIlvl,
+        tierNum: s.tierNum,
+      });
+    }
+    return out;
+  }, [rarity, prefixSlots, suffixSlots, modById]);
+
+  const jointOdds = useMemo(
+    () =>
+      computeExactJointSlotOdds({
+        allClassMods,
+        slottedTargets,
+        rarity,
+        specialModifier: activeSpecialModifier,
+      }),
+    [allClassMods, slottedTargets, rarity, activeSpecialModifier]
+  );
+
+  const markovPlan = useMemo(() => {
+    if (!activeClass || slottedTargets.length === 0) return null;
+    return solveMarkovCraftingPlan({
+      itemClassId: activeClass.id,
+      allClassMods,
+      slottedTargets,
+      economy,
+    });
+  }, [activeClass, allClassMods, slottedTargets, economy]);
 
   // Pool totals per slot (used for individual slot roll % badge)
   const slotPoolWeights = useMemo(() => {
@@ -756,25 +819,191 @@ export function CraftingTab({
         </div>
 
         <div className="mt-2 grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Hit Chance</div>
+          <div className="rounded-xl border border-[#C8A45D]/35 bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">
+              {slottedTargets.length > 1
+                ? `All ${slottedTargets.length} Mods`
+                : 'Hit Chance'}
+            </div>
             <div className="mt-0.5 text-base font-bold text-[#E5C682]">
+              {jointOdds.allTogetherProbability > 0
+                ? jointOdds.allTogetherPercent < 0.01
+                  ? `${jointOdds.allTogetherPercent.toFixed(4)}%`
+                  : `${jointOdds.allTogetherPercent}%`
+                : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">
+              {slottedTargets.length > 1 ? 'Avg Raw Rolls' : 'Avg Tries'}
+            </div>
+            <div className="mt-0.5 text-base font-bold text-[#E8E2D5]">
+              {jointOdds.allTogetherAvgTries
+                ? `~${jointOdds.allTogetherAvgTries.toLocaleString()}`
+                : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
+            <div className="text-[10px] text-[#9E9587]">Any 1 Mod</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-[#AA9E82]">
               {odds.probabilityPercent > 0 ? `${odds.probabilityPercent}%` : '—'}
             </div>
           </div>
-          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Avg Tries</div>
-            <div className="mt-0.5 text-base font-bold text-[#E8E2D5]">
-              {odds.averageAttempts ? `~${odds.averageAttempts}` : '—'}
-            </div>
-          </div>
-          <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D]/85 p-2 text-center">
-            <div className="text-[10px] text-[#9E9587]">Weight</div>
-            <div className="mt-0.5 font-mono text-[11px] font-semibold text-[#AA9E82]">
-              {odds.targetWeight}/{odds.totalPoolWeight}
-            </div>
-          </div>
         </div>
+
+        {slottedTargets.length > 1 && (
+          <p className="mt-1.5 text-[10px] leading-snug text-[#8E867A]">
+            Exact joint odds without replacement across{' '}
+            {rarity === 'magic' ? '1P + 1S Magic' : '3P + 3S Rare'} slots. Use the Markov plan
+            below for staged crafting cost with Essences &amp; Omens.
+          </p>
+        )}
+
+        {/* Absorbing Markov Chain + MDP Optimal Crafting Plan (Live League Prices) */}
+        {markovPlan && markovPlan.feasible && (
+          <div className="mt-3 rounded-xl border border-[#C8A45D]/35 bg-[#0C0C10]/95 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMarkovPlan((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#E5C682]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C8A45D]" />
+                  <span>Markov Optimal Plan</span>
+                  {markovPlan.compatibleEssenceName && (
+                    <span className="truncate rounded bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200">
+                      Essence Match
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 text-[10px] text-[#9E9587]">
+                  EV{' '}
+                  <strong className="font-mono text-[#E8E2D5]">
+                    {formatPriceSmart(markovPlan.optimalEvCostExalted, divineRate).primary}
+                  </strong>{' '}
+                  · P90{' '}
+                  <strong className="font-mono text-amber-300">
+                    {formatPriceSmart(markovPlan.p90CostExalted, divineRate).primary}
+                  </strong>
+                  {markovPlan.recoveryAdvice && (
+                    <span> · Brick: {markovPlan.recoveryAdvice.bestLabel}</span>
+                  )}
+                </div>
+              </div>
+              {showMarkovPlan ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[#8E867A]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#8E867A]" />
+              )}
+            </button>
+
+            {showMarkovPlan && (
+              <div className="poe-anim-pop flex flex-col gap-2 border-t border-[#23201C] px-3 py-2.5 text-[11px]">
+                <div className="flex flex-col gap-1.5">
+                  {markovPlan.recommendedSteps.map((st) => (
+                    <div
+                      key={st.order}
+                      className="flex items-start gap-2 rounded-lg border border-[#23201C] bg-[#121217] px-2.5 py-1.5"
+                    >
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#C8A45D]/20 font-mono text-[9px] font-bold text-[#E5C682]">
+                        {st.order}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold text-[#E8E2D5]">
+                            {st.titleEn}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] text-[#C8A45D]">
+                            {formatPriceSmart(st.unitCostExalted, divineRate).primary}/try
+                          </span>
+                        </div>
+                        <div className="text-[10px] leading-snug text-[#9E9587]">
+                          {st.detailEn}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {markovPlan.recoveryAdvice && (
+                  <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-amber-200">
+                      <span>On Bad Mod (Markov MDP): {markovPlan.recoveryAdvice.bestLabel}</span>
+                      {markovPlan.recoveryAdvice.savingsVsRestartExalted > 0 && (
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300">
+                          Saves{' '}
+                          {
+                            formatPriceSmart(
+                              markovPlan.recoveryAdvice.savingsVsRestartExalted,
+                              divineRate
+                            ).primary
+                          }
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[10px] leading-snug text-amber-100/85">
+                      {markovPlan.recoveryAdvice.explanationEn}
+                    </p>
+                    <div className="mt-1.5 grid grid-cols-3 gap-1 text-center font-mono text-[9px]">
+                      <div
+                        className={`rounded border px-1.5 py-1 ${
+                          markovPlan.recoveryAdvice.bestAction === 'restart'
+                            ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                            : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                        }`}
+                      >
+                        <div>Restart</div>
+                        <div className="font-bold">
+                          {
+                            formatPriceSmart(
+                              markovPlan.recoveryAdvice.restartEvExalted,
+                              divineRate
+                            ).primary
+                          }
+                        </div>
+                      </div>
+                      <div
+                        className={`rounded border px-1.5 py-1 ${
+                          markovPlan.recoveryAdvice.bestAction === 'annul'
+                            ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                            : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                        }`}
+                      >
+                        <div>Annul</div>
+                        <div className="font-bold">
+                          {
+                            formatPriceSmart(
+                              markovPlan.recoveryAdvice.annulEvExalted,
+                              divineRate
+                            ).primary
+                          }
+                        </div>
+                      </div>
+                      <div
+                        className={`rounded border px-1.5 py-1 ${
+                          markovPlan.recoveryAdvice.bestAction === 'whittling'
+                            ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                            : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                        }`}
+                      >
+                        <div>Whittling</div>
+                        <div className="font-bold">
+                          {
+                            formatPriceSmart(
+                              markovPlan.recoveryAdvice.whittlingEvExalted,
+                              divineRate
+                            ).primary
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Omen & Greater Essence Strip */}
         <div className="mt-3">

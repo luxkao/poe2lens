@@ -21,10 +21,17 @@ import type {
 import { POE2_ESSENCE_RULES } from '../../src/services/crafting/essenceRules.ts';
 import { resolveDynamicStepProbability } from '../../src/services/profit/profitCalculator.ts';
 import { buildOfficialPoE2TradeUrl } from '../../src/services/trade/tradeUrl.ts';
-import type { CraftingDataset } from '../../src/types/poe2.ts';
+import type { CraftingDataset, MetaData } from '../../src/types/poe2.ts';
+import {
+  fetchPoENinjaMetaState,
+  fetchTrade2StatCatalog,
+  formatPoENinjaDemandTags,
+  generateAutonomousBlueprints,
+} from './autonomous-blueprints.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
 const CRAFTING_PATH = path.join(DATA_DIR, 'crafting-mods.json');
+const META_PATH = path.join(DATA_DIR, 'meta.json');
 const OUTPUT_PATH = path.join(DATA_DIR, 'profit-blueprints.json');
 const MAXROLL_SITEMAP_URL = 'https://maxroll.gg/poe2/sitemap.xml';
 const USER_AGENT =
@@ -2963,6 +2970,15 @@ async function run(): Promise<void> {
   const craftingRaw = await fs.readFile(CRAFTING_PATH, 'utf8');
   const crafting = JSON.parse(craftingRaw) as CraftingDataset;
 
+  let activeLeagueName = 'Conquerors of Wraeclast';
+  try {
+    const meta = JSON.parse(await fs.readFile(META_PATH, 'utf8')) as MetaData;
+    const activeInfo = meta.availableLeagues.find((l) => l.slug === meta.activeLeague);
+    if (activeInfo?.name) activeLeagueName = activeInfo.name;
+  } catch {
+    // Keep default if meta.json absent
+  }
+
   const baseByEn = new Map<
     string,
     { classId: string; baseId: string; pt: string; dropLevel: number; tags: string[] }
@@ -2979,13 +2995,29 @@ async function run(): Promise<void> {
     }
   }
 
-  const maxrollGuides = await fetchMaxrollMetaGuides();
+  const [maxrollGuides, poeNinjaMeta, statCatalog] = await Promise.all([
+    fetchMaxrollMetaGuides(),
+    fetchPoENinjaMetaState(activeLeagueName),
+    fetchTrade2StatCatalog(),
+  ]);
+
+  const metaSourceParts: string[] = [];
+  if (poeNinjaMeta) {
+    metaSourceParts.push(
+      `poe.ninja (${poeNinjaMeta.totalCharacters.toLocaleString()} ${poeNinjaMeta.leagueName} builds)`
+    );
+  }
+  if (maxrollGuides.length > 0) {
+    metaSourceParts.push(`Maxroll (${maxrollGuides.length} guides)`);
+  }
   const metaSource =
-    maxrollGuides.length > 0
-      ? `Maxroll PoE 2 Meta (${maxrollGuides.length} guides)`
-      : 'PoE 2 Patch 1.0 Meta';
+    metaSourceParts.length > 0
+      ? metaSourceParts.join(' · ')
+      : `PoE 2 Patch ${crafting.patch} Meta`;
 
   const output: ProfitBlueprint[] = [];
+  const existingIds = new Set<string>();
+  const existingClasses = new Set<string>();
 
   for (const seed of BLUEPRINT_SEEDS) {
     if (MERGED_DUPLICATE_SEED_IDS.has(seed.id)) continue;
@@ -3024,6 +3056,16 @@ async function run(): Promise<void> {
       }
     }
 
+    const maxrollMatched = matchMaxrollBuilds(maxrollGuides, seed.metaKeywords, seed.fallbackBuilds);
+    const ninjaMatched = formatPoENinjaDemandTags(poeNinjaMeta, [
+      ...seed.metaKeywords,
+      ...seed.fallbackBuilds,
+    ]);
+    const combinedMetaBuilds = Array.from(new Set([...ninjaMatched, ...maxrollMatched])).slice(
+      0,
+      3
+    );
+
     const bp: ProfitBlueprint = {
       id: seed.id,
       patch: crafting.patch,
@@ -3038,7 +3080,7 @@ async function run(): Promise<void> {
       ...(filters.semiRareTradeFilter ? { semiRareTradeFilter: filters.semiRareTradeFilter } : {}),
       rareTradeFilter: filters.rareTradeFilter,
       routes,
-      metaBuilds: matchMaxrollBuilds(maxrollGuides, seed.metaKeywords, seed.fallbackBuilds),
+      metaBuilds: combinedMetaBuilds,
       metaSource,
       itemClassId: resolvedBase.classId,
       baseId: resolvedBase.baseId,
@@ -3048,7 +3090,7 @@ async function run(): Promise<void> {
       baseCostExaltedFallback: seed.baseCostExaltedFallback,
       targetModsEn: seed.targetModsEn,
       tradeQueryUrl: buildOfficialPoE2TradeUrl({
-        leagueName: 'Conquerors of Wraeclast',
+        leagueName: activeLeagueName,
         itemNameEn: seed.baseItemEn,
         baseTypeEn: seed.baseItemEn,
         rarity: 'rare',
@@ -3073,11 +3115,27 @@ async function run(): Promise<void> {
     }
 
     output.push(bp);
+    existingIds.add(bp.id);
+    existingClasses.add(resolvedBase.classId);
+  }
+
+  // Zero-LLM Autonomous Blueprint Generation: automatically expand to high-demand uncovered PoE 2 classes
+  const autonomousBlueprints = generateAutonomousBlueprints({
+    crafting,
+    existingIds,
+    existingClasses,
+    poeNinjaMeta,
+    statCatalog,
+    activeLeagueName,
+  });
+
+  for (const autoBp of autonomousBlueprints) {
+    output.push(autoBp);
   }
 
   await fs.writeFile(OUTPUT_PATH, JSON.stringify(output), 'utf8');
   console.log(
-    `[sync-meta-blueprints] Wrote ${output.length} validated multi-route Patch ${crafting.patch} blueprints to public/data/profit-blueprints.json.`
+    `[sync-meta-blueprints] Wrote ${output.length} validated multi-route Patch ${crafting.patch} blueprints (${autonomousBlueprints.length} auto-generated zero-LLM) to public/data/profit-blueprints.json.`
   );
 }
 

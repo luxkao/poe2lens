@@ -618,6 +618,7 @@ export function App() {
               {activeTab === 'crafting' && (
                 <CraftingTab
                   crafting={crafting}
+                  economy={economy}
                   leagueName={activeLeagueName}
                   gameLang={gameLang}
                   localizedNames={localizedNames}

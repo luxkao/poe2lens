@@ -21,6 +21,11 @@ import {
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
+import {
+  solveMarkovCraftingPlan,
+  type SlottedTargetMod,
+} from '../../services/crafting/markovCraftEngine';
+import { getAvailableModsForClass } from '../../services/crafting/oddsCalculator';
 import { fetchMarketValidation } from '../../services/profit/marketValidation';
 import { calculateBlueprintProfit } from '../../services/profit/profitCalculator';
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
@@ -339,6 +344,68 @@ export function ProfitCraftPanel({
     priceOverrides,
     baseOverrides,
   ]);
+
+  // On-demand Markov MDP Recovery Advisor (runs ONLY for the single open drawer blueprint, <1.5ms!)
+  const selectedMarkovRecovery = useMemo(() => {
+    if (!selectedMetrics || !crafting) return null;
+    const bp = selectedMetrics.blueprint;
+    const cls = crafting.itemClasses.find((c) => c.id === bp.itemClassId);
+    if (!cls) return null;
+    const baseObj = cls.bases.find(
+      (b) => b.id === bp.baseId || b.en.toLowerCase() === bp.baseItemEn.toLowerCase()
+    );
+    const allMods = getAvailableModsForClass(
+      crafting.modGroups,
+      cls.id,
+      bp.minIlvl,
+      undefined,
+      baseObj?.tags
+    );
+
+    const targetGroupNames = new Set<string>();
+    if (bp.boughtMagicModGroup) targetGroupNames.add(bp.boughtMagicModGroup.toLowerCase());
+    for (const sm of selectedMetrics.stepMetrics) {
+      if (sm.step.targetModGroup) targetGroupNames.add(sm.step.targetModGroup.toLowerCase());
+    }
+    for (const r of bp.routes ?? []) {
+      if (r.boughtMagicModGroup) targetGroupNames.add(r.boughtMagicModGroup.toLowerCase());
+      for (const s of r.steps) {
+        if (s.targetModGroup) targetGroupNames.add(s.targetModGroup.toLowerCase());
+      }
+    }
+
+    const targets: SlottedTargetMod[] = [];
+    let pCount = 0;
+    let sCount = 0;
+    for (const mg of targetGroupNames) {
+      const match = allMods.find((m) => m.group.modGroup.toLowerCase() === mg);
+      if (!match) continue;
+      if (match.group.slot === 'prefix' && pCount >= 2) continue;
+      if (match.group.slot === 'suffix' && sCount >= 2) continue;
+      if (match.group.slot === 'prefix') pCount++;
+      else sCount++;
+      targets.push({
+        groupId: match.group.id,
+        modGroup: match.group.modGroup,
+        slot: match.group.slot,
+        labelEn: match.group.labelEn,
+        targetWeight: match.availableTiers[0]?.weight ?? match.totalGroupWeight,
+        groupWeight: match.totalGroupWeight,
+        minIlvl: match.availableTiers[0]?.minIlvl ?? bp.minIlvl,
+        tierNum: 1,
+      });
+    }
+    if (targets.length === 0) return null;
+
+    const plan = solveMarkovCraftingPlan({
+      itemClassId: cls.id,
+      allClassMods: allMods,
+      slottedTargets: targets,
+      economy,
+      baseCostExalted: Math.max(1, selectedMetrics.baseCostExalted),
+    });
+    return plan.recoveryAdvice;
+  }, [selectedMetrics, crafting, economy]);
 
   const syncSellInputFromEx = (ex: number | null) => {
     if (ex !== null && Number.isFinite(ex)) {
@@ -1537,6 +1604,53 @@ export function ProfitCraftPanel({
                           </div>
                         ))}
                       </div>
+
+                      {selectedMarkovRecovery && (
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-amber-200">
+                            <span>
+                              Markov Recovery Policy: {selectedMarkovRecovery.bestLabel}
+                            </span>
+                            {selectedMarkovRecovery.savingsVsRestartExalted > 0 && (
+                              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300">
+                                −{formatCompactPrice(selectedMarkovRecovery.savingsVsRestartExalted, divineRate)} EV
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[9.5px] leading-snug text-amber-100/85">
+                            {selectedMarkovRecovery.explanationEn}
+                          </p>
+                          <div className="mt-1.5 grid grid-cols-3 gap-1 text-center font-mono text-[9px]">
+                            <div
+                              className={`rounded border px-1 py-0.5 ${
+                                selectedMarkovRecovery.bestAction === 'restart'
+                                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                                  : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                              }`}
+                            >
+                              Restart {formatCompactPrice(selectedMarkovRecovery.restartEvExalted, divineRate)}
+                            </div>
+                            <div
+                              className={`rounded border px-1 py-0.5 ${
+                                selectedMarkovRecovery.bestAction === 'annul'
+                                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                                  : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                              }`}
+                            >
+                              Annul {formatCompactPrice(selectedMarkovRecovery.annulEvExalted, divineRate)}
+                            </div>
+                            <div
+                              className={`rounded border px-1 py-0.5 ${
+                                selectedMarkovRecovery.bestAction === 'whittling'
+                                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                                  : 'border-[#26231F] bg-[#0B0B0D]/80 text-[#9E9587]'
+                              }`}
+                            >
+                              Whittling {formatCompactPrice(selectedMarkovRecovery.whittlingEvExalted, divineRate)}
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       <p className="text-[#8E867A]">
                         Patch {selectedMetrics.blueprint.patch} RePoE pools.{' '}
