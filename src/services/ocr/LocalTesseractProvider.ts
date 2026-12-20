@@ -16,6 +16,8 @@ export class LocalTesseractProvider implements OcrProvider {
   private workerPromise: Promise<Worker> | null = null;
   private activeGameLang: GameLanguageCode;
   private onProgress?: (status: string, progress: number) => void;
+  private inFlightScan: Promise<unknown> | null = null;
+  private langEpoch = 0;
 
   constructor(
     gameLang: GameLanguageCode = 'pt-BR',
@@ -33,8 +35,15 @@ export class LocalTesseractProvider implements OcrProvider {
 
   public async setLanguage(gameLang: GameLanguageCode): Promise<void> {
     if (this.activeGameLang === gameLang) return;
+    const epoch = ++this.langEpoch;
     this.activeGameLang = gameLang;
+    // Wait for any in-flight scan to finish before terminating the worker
+    if (this.inFlightScan) {
+      await this.inFlightScan.catch(() => undefined);
+    }
+    if (this.langEpoch !== epoch) return;
     await this.terminate();
+    if (this.langEpoch !== epoch) return;
     this.preload();
   }
 
@@ -46,11 +55,8 @@ export class LocalTesseractProvider implements OcrProvider {
   private async getWorker(): Promise<Worker> {
     if (!this.workerPromise) {
       const lang = this.getTesseractLang();
-      this.workerPromise = (async () => {
+      const pending = (async () => {
         const { createWorker, PSM } = await import('tesseract.js');
-        // Use Tesseract 4.0.0_fast quantized LSTM models (3-4x faster on mobile ARM WASM,
-        // ~3x smaller download) + disable double-pass auto-inversion since our preprocessor
-        // ALWAYS produces black ink on pure white paper!
         const worker = await createWorker(lang, 1, {
           langPath: 'https://tessdata.projectnaptha.com/4.0.0_fast',
           logger: (msg) => {
@@ -65,6 +71,15 @@ export class LocalTesseractProvider implements OcrProvider {
         });
         return worker;
       })();
+
+      // Compare against the EXACT cached promise reference returned by .catch() so failures ALWAYS clear!
+      const cached: Promise<Worker> = pending.catch((err) => {
+        if (this.workerPromise === cached) {
+          this.workerPromise = null;
+        }
+        throw err;
+      });
+      this.workerPromise = cached;
     }
     return this.workerPromise;
   }
@@ -87,34 +102,47 @@ export class LocalTesseractProvider implements OcrProvider {
   }
 
   public async scan(imageData: ImageData | Blob): Promise<ScanRawResult> {
-    const startedAt = performance.now();
-    const worker = await this.getWorker();
-    const inputBlob =
-      imageData instanceof Blob ? imageData : await this.imageDataToBlob(imageData);
+    const run = (async (): Promise<ScanRawResult> => {
+      const startedAt = performance.now();
+      const worker = await this.getWorker();
+      const inputBlob =
+        imageData instanceof Blob ? imageData : await this.imageDataToBlob(imageData);
 
-    const { data } = await worker.recognize(inputBlob);
-    const rawText = (data.text ?? '').trim();
-    const lines = rawText
-      .split(/\r?\n/)
-      .map((line) => line.replace(/[|[\]{}_~`•·=+<>\\]+/g, ' ').replace(/\s+/g, ' ').trim())
-      .filter((line) => line.length >= 2);
+      const { data } = await worker.recognize(inputBlob);
+      const rawText = (data.text ?? '').trim();
+      const lines = rawText
+        .split(/\r?\n/)
+        .map((line) => line.replace(/[|[\]{}_~`•·=+<>\\]+/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter((line) => line.length >= 2);
 
-    return {
-      text: rawText,
-      lines,
-      confidence: typeof data.confidence === 'number' ? data.confidence : 0,
-      durationMs: Math.round(performance.now() - startedAt),
-      provider: this.name,
-    };
+      return {
+        text: rawText,
+        lines,
+        confidence: typeof data.confidence === 'number' ? data.confidence : 0,
+        durationMs: Math.round(performance.now() - startedAt),
+        provider: this.name,
+      };
+    })();
+
+    this.inFlightScan = run;
+    try {
+      return await run;
+    } finally {
+      if (this.inFlightScan === run) {
+        this.inFlightScan = null;
+      }
+    }
   }
 
   public async terminate(): Promise<void> {
-    if (!this.workerPromise) return;
+    const p = this.workerPromise;
+    this.workerPromise = null;
+    if (!p) return;
     try {
-      const worker = await this.workerPromise;
+      const worker = await p;
       await worker.terminate();
-    } finally {
-      this.workerPromise = null;
+    } catch {
+      // Ignore termination errors from already-failed initialization promises
     }
   }
 }

@@ -60,9 +60,10 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /\/data\/(meta|dictionary-pt-en|crafting-mods|profit-blueprints)\.json$/i,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'poe2-gamedata-cache',
+              networkTimeoutSeconds: 4,
               expiration: {
                 maxEntries: 10,
                 maxAgeSeconds: 60 * 60 * 24 * 14,
@@ -74,9 +75,10 @@ export default defineConfig({
           },
           {
             urlPattern: /\/data\/locales\/.*\.json$/i,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'poe2-locales-cache',
+              networkTimeoutSeconds: 4,
               expiration: {
                 maxEntries: 12,
                 maxAgeSeconds: 60 * 60 * 24 * 14,
@@ -108,6 +110,20 @@ export default defineConfig({
               cacheName: 'poe2-official-icons-cache',
               expiration: {
                 maxEntries: 400,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/(cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com)\/.*(tesseract|traineddata|\.wasm|\.js\.gz).*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'poe2-ocr-assets-cache',
+              expiration: {
+                maxEntries: 24,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {

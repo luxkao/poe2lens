@@ -216,6 +216,21 @@ function buildStructuredPoE2Economy(
     makeItem('essence-abrasion', 'essence-abrasion', 'Essence of Abrasion', 'Essência da Abrasão', 'currency', 32, 3.1, 3700),
     makeItem('essence-sorcery', 'essence-sorcery', 'Essence of Sorcery', 'Essência da Feitiçaria', 'currency', 7, 0.9, 3400),
 
+    // PoE 2 Patch 1.0.0 Liquid Emotions (Delirium Instilling / Anointing)
+    makeItem('liquid-ire', 'liquid-ire', 'Diluted Liquid Ire', 'Ira Líquida Diluída', 'currency', 0.25, 0.4, 24000),
+    makeItem('liquid-guilt', 'liquid-guilt', 'Diluted Liquid Guilt', 'Culpa Líquida Diluída', 'currency', 0.35, 0.5, 22000),
+    makeItem('liquid-greed', 'liquid-greed', 'Diluted Liquid Greed', 'Ganância Líquida Diluída', 'currency', 0.6, 1.1, 18500),
+    makeItem('liquid-paranoia', 'liquid-paranoia', 'Liquid Paranoia', 'Paranoia Líquida', 'currency', 2.4, 2.2, 12400),
+    makeItem('liquid-envy', 'liquid-envy', 'Liquid Envy', 'Inveja Líquida', 'currency', 1.8, 1.4, 14200),
+    makeItem('liquid-disgust', 'liquid-disgust', 'Liquid Disgust', 'Repulsa Líquida', 'currency', 4.5, 2.8, 8600),
+    makeItem('liquid-despair', 'liquid-despair', 'Liquid Despair', 'Desespero Líquido', 'currency', 11, 3.6, 5400),
+    makeItem('liquid-fear', 'liquid-fear', 'Concentrated Liquid Fear', 'Medo Líquido Concentrado', 'currency', 32, 4.9, 2800),
+    makeItem('liquid-suffering', 'liquid-suffering', 'Concentrated Liquid Suffering', 'Sofrimento Líquido Concentrado', 'currency', 75, 6.4, 1450),
+    makeItem('liquid-isolation', 'liquid-isolation', 'Concentrated Liquid Isolation', 'Isolamento Líquido Concentrado', 'currency', 180, 8.2, 620),
+    makeItem('liquid-contempt', 'liquid-contempt', 'Potent Liquid Contempt', 'Desprezo Líquido Potente', 'currency', 120, 5.1, 890),
+    makeItem('liquid-ferocity', 'liquid-ferocity', 'Potent Liquid Ferocity', 'Ferocidade Líquida Potente', 'currency', 165, 6.7, 740),
+    makeItem('liquid-melancholy', 'liquid-melancholy', 'Potent Liquid Melancholy', 'Melancolia Líquida Potente', 'currency', 240, 7.5, 480),
+
     makeItem('rune-iron', 'rune-iron', 'Iron Rune', 'Runa de Ferro', 'rune', 0.5, 1.2, 52000),
     makeItem('rune-storm', 'rune-storm', 'Storm Rune', 'Runa da Tempestade', 'rune', 0.4, -0.8, 43000),
     makeItem('rune-desert', 'rune-desert', 'Desert Rune', 'Runa do Deserto', 'rune', 0.4, -1.1, 41000),
@@ -266,41 +281,55 @@ async function tryEnrichWithLivePoe2Scout(
 ): Promise<LeagueEconomyData> {
   const encodedLeague = encodeURIComponent(snapshot.league);
 
-  const [currRes, ritualRes, essencesRes, runesRes, uncutRes, accRes, armRes, wepRes, flaskRes] =
-    await Promise.all([
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=currency&page=1&perPage=100`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=ritual&page=1&perPage=100`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=essences&page=1&perPage=100`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=runes&page=1&perPage=100`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=uncutgems&page=1&perPage=100`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=accessory&page=1&perPage=150`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=armour&page=1&perPage=200`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=weapon&page=1&perPage=150`
-      ),
-      tryFetchJson<Poe2ScoutPagedResponse>(
-        `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=flask&page=1&perPage=50`
-      ),
-    ]);
+  const [
+    currRes,
+    ritualRes,
+    essencesRes,
+    deliriumRes,
+    runesRes,
+    uncutRes,
+    accRes,
+    armRes,
+    wepRes,
+    flaskRes,
+  ] = await Promise.all([
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=currency&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=ritual&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=essences&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=delirium&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=runes&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Currencies/ByCategory?category=uncutgems&page=1&perPage=100`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=accessory&page=1&perPage=150`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=armour&page=1&perPage=200`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=weapon&page=1&perPage=150`
+    ),
+    tryFetchJson<Poe2ScoutPagedResponse>(
+      `${POE2SCOUT_API_BASE}/Leagues/${encodedLeague}/Uniques/ByCategory?category=flask&page=1&perPage=50`
+    ),
+  ]);
 
   const allLiveItems = [
     ...(currRes?.Items ?? []),
     ...(ritualRes?.Items ?? []),
     ...(essencesRes?.Items ?? []),
+    ...(deliriumRes?.Items ?? []),
     ...(runesRes?.Items ?? []),
     ...(uncutRes?.Items ?? []),
     ...(accRes?.Items ?? []),

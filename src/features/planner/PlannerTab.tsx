@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Circle,
+  ExternalLink,
   FolderPlus,
   Minus,
   Plus,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
+import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
 import type {
   BuildPlan,
   EconomyItem,
@@ -26,6 +28,7 @@ interface PlannerTabProps {
   plans: BuildPlan[];
   activePlanId: string;
   economy: LeagueEconomyData | null;
+  leagueName: string;
   gameLang: GameLanguageCode;
   localizedNames: Record<string, string>;
   onSelectPlan: (planId: string) => void;
@@ -45,6 +48,7 @@ export function PlannerTab({
   plans,
   activePlanId,
   economy,
+  leagueName,
   gameLang,
   localizedNames,
   onSelectPlan,
@@ -129,14 +133,16 @@ export function PlannerTab({
     const q = dbQuery.trim().toLowerCase();
     const list = q
       ? economy.items.filter((i) => {
-          const loc = (i.dictionaryId ? localizedNames[i.dictionaryId] : undefined) ?? i.pt;
+          const loc =
+            (i.dictionaryId ? localizedNames[i.dictionaryId] : undefined) ??
+            (gameLang === 'pt-BR' ? i.pt : i.en);
           return i.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
         })
       : economy.items.filter(
           (i) => i.category === 'unique' || i.category === 'omen' || i.priceExalted >= 20
         );
     return list.slice(0, 6);
-  }, [economy, dbQuery, localizedNames]);
+  }, [economy, dbQuery, localizedNames, gameLang]);
 
   const handleCreatePlan = () => {
     const trimmed = newPlanName.trim();
@@ -376,15 +382,31 @@ export function PlannerTab({
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onRemoveItem(activePlan.id, item.id)}
-                      aria-label={`Remove ${item.en}`}
-                      className="inline-flex items-center gap-1 text-[11px] text-[#8E867A] hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={buildOfficialPoE2TradeUrl({
+                          leagueName,
+                          itemNameEn: item.en,
+                          baseTypeEn: live?.baseTypeEn,
+                          isUnique: item.category === 'unique',
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/12 px-2 py-1 text-[11px] font-semibold text-[#E5C682] active:scale-95"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Trade
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveItem(activePlan.id, item.id)}
+                        aria-label={`Remove ${item.en}`}
+                        className="inline-flex items-center gap-1 text-[11px] text-[#8E867A] hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -458,12 +480,13 @@ export function PlannerTab({
                         <div className="truncate text-xs font-semibold text-[#E8E2D5]">
                           {item.en}
                         </div>
-                        {gameLang !== 'en' && (
-                          <div className="truncate text-[10px] text-[#8E867A]">
-                            {(item.dictionaryId ? localizedNames[item.dictionaryId] : undefined) ??
-                              item.pt}
-                          </div>
-                        )}
+                        {gameLang !== 'en' && (() => {
+                          const sub =
+                            (item.dictionaryId ? localizedNames[item.dictionaryId] : undefined) ??
+                            (gameLang === 'pt-BR' ? item.pt : undefined);
+                          if (!sub || sub.toLowerCase() === item.en.toLowerCase()) return null;
+                          return <div className="truncate text-[10px] text-[#8E867A]">{sub}</div>;
+                        })()}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

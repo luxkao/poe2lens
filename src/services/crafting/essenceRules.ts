@@ -79,9 +79,33 @@ export const POE2_ESSENCE_RULES: Record<string, PoE2EssenceRule> = {
     allowedClasses: ['wand', 'staff', 'focus', 'ring', 'amulet'],
   },
   'essence-greater-command': {
-    // Guarantees "Allies in your Presence deal (75-89)% increased Damage" prefix on Sceptres.
-    modGroups: ['AlliesInPresenceDamage', 'MinionDamage'],
+    // Guarantees "Allies in your Presence deal #% increased Damage" prefix on Sceptres (exact RePoE group: AllDamage).
+    modGroups: ['AllDamage'],
     allowedClasses: ['sceptre'],
+  },
+  'essence-greater-electricity': {
+    modGroups: ['LightningDamage', 'LightningDamagePercentage', 'LightningResistance'],
+    allowedClasses: [...MARTIAL_WEAPONS, ...ARMOUR_AND_OFFHAND, 'wand', 'staff', 'ring', 'amulet', 'quiver'],
+  },
+  'essence-greater-flames': {
+    modGroups: ['FireDamage', 'FireDamagePercentage', 'FireResistance'],
+    allowedClasses: [...MARTIAL_WEAPONS, ...ARMOUR_AND_OFFHAND, 'wand', 'staff', 'ring', 'amulet', 'quiver'],
+  },
+  'essence-greater-ice': {
+    modGroups: ['ColdDamage', 'ColdDamagePercentage', 'ColdResistance'],
+    allowedClasses: [...MARTIAL_WEAPONS, ...ARMOUR_AND_OFFHAND, 'wand', 'staff', 'ring', 'amulet', 'quiver'],
+  },
+  'essence-greater-ruin': {
+    modGroups: ['ChaosResistance', 'IncreasedChaosDamage'],
+    allowedClasses: [...ARMOUR_AND_OFFHAND, 'wand', 'staff', 'ring', 'amulet', 'belt'],
+  },
+  'essence-greater-battle': {
+    modGroups: ['CriticalStrikeChanceIncrease', 'CriticalStrikeMultiplier'],
+    allowedClasses: [...MARTIAL_WEAPONS, 'gloves', 'helmet', 'quiver', 'amulet'],
+  },
+  'essence-perfect-battle': {
+    modGroups: ['CriticalStrikeChanceIncrease', 'CriticalStrikeMultiplier'],
+    allowedClasses: [...MARTIAL_WEAPONS, 'gloves', 'helmet', 'quiver', 'amulet'],
   },
 };
 

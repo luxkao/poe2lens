@@ -6,6 +6,7 @@ interface BottomNavProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   watchlistCount: number;
+  triggeredAlertCount?: number;
   pendingPlannerCount: number;
 }
 
@@ -25,6 +26,7 @@ export function BottomNav({
   activeTab,
   onSelectTab,
   watchlistCount,
+  triggeredAlertCount = 0,
   pendingPlannerCount,
 }: BottomNavProps) {
   const activeIndex = Math.max(
@@ -74,7 +76,13 @@ export function BottomNav({
               >
                 <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
                 {badge > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C8A45D] px-1 text-[9px] font-bold text-[#0B0B0D]">
+                  <span
+                    className={`absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold text-[#0B0B0D] ${
+                      id === 'market' && triggeredAlertCount > 0
+                        ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                        : 'bg-[#C8A45D]'
+                    }`}
+                  >
                     {badge > 99 ? '99+' : badge}
                   </span>
                 )}

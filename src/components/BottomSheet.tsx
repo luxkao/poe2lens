@@ -71,6 +71,8 @@ export function BottomSheet({
   const dragStartYRef = useRef<number | null>(null);
   const dragStartTimeRef = useRef<number>(0);
   const pointerIdRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Mount/unmount lifecycle with enter/exit animation frames
   useEffect(() => {
@@ -78,15 +80,11 @@ export function BottomSheet({
       setRendered(true);
       setDragY(0);
       setIsDragging(false);
-      let raf2 = 0;
-      const raf1 = window.requestAnimationFrame(() => {
-        raf2 = window.requestAnimationFrame(() => {
-          setVisible(true);
-        });
+      const raf = window.requestAnimationFrame(() => {
+        setVisible(true);
       });
       return () => {
-        window.cancelAnimationFrame(raf1);
-        window.cancelAnimationFrame(raf2);
+        window.cancelAnimationFrame(raf);
       };
     } else if (rendered) {
       setVisible(false);
@@ -99,19 +97,19 @@ export function BottomSheet({
     }
   }, [open, rendered]);
 
-  // Body scroll lock + Escape key while open
+  // Body scroll lock + Escape key while open (depends ONLY on `open` so typing inside inputs never re-locks scroll!)
   useEffect(() => {
     if (!open) return;
     acquireBodyScrollLock();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       releaseBodyScrollLock();
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!rendered) return null;
 
@@ -188,11 +186,6 @@ export function BottomSheet({
         open ? '' : 'pointer-events-none'
       }`}
       onClick={open ? onClose : undefined}
-      onTouchMove={(e) => {
-        if (e.target === e.currentTarget) {
-          e.preventDefault();
-        }
-      }}
     >
       {/* Dedicated GPU-animated backdrop layer (opacity only, no expensive blur animation) */}
       <div

@@ -566,5 +566,49 @@ describe('Universal PoE 2 Dataset Invariants (All Classes, Bases, Mods & Bluepri
     ).length;
     expect(chanceableCount).toBeGreaterThan(250);
     expect(dropOnlyCount).toBeGreaterThan(80);
+
+    // 7. Zero legacy Patch 0.1 "Expert *" bases anywhere in dictionary or crafting-mods
+    const legacyDictBases = dictionary.entries.filter(
+      (e) => e.category === 'base' && /^Expert\s+/i.test(e.en)
+    );
+    expect(legacyDictBases).toEqual([]);
+    const legacyCraftBases = crafting.itemClasses.flatMap((c) =>
+      c.bases.filter((b) => /^Expert\s+/i.test(b.en))
+    );
+    expect(legacyCraftBases).toEqual([]);
+
+    // 8. Exact Patch 1.0.0 Essence spelling + every POE2_ESSENCE_RULES modGroup exists in crafting-mods.json
+    const bodySpecial = crafting.specialModifiers.find((m) => m.id === 'sim-ess-body');
+    expect(bodySpecial?.en).toBe('Greater Essence of the Body');
+
+    const allModGroupsLower = new Set(crafting.modGroups.map((m) => m.modGroup.toLowerCase()));
+    for (const [essId, rule] of Object.entries(POE2_ESSENCE_RULES)) {
+      for (const mg of rule.modGroups) {
+        expect(
+          allModGroupsLower.has(mg.toLowerCase()),
+          `POE2_ESSENCE_RULES["${essId}"] references unknown modGroup "${mg}"!`
+        ).toBe(true);
+      }
+    }
+
+    // 9. Every blueprint route with resetsToStep1OnFail must either be Step 2+ or consume base on fail (no B1 1-step EV undercount)
+    for (const bp of blueprints) {
+      for (const route of bp.routes ?? []) {
+        const s0 = route.steps[0];
+        if (s0?.resetsToStep1OnFail && !s0.consumesBaseOnFail) {
+          throw new Error(
+            `Blueprint "${bp.id}" route "${route.id}" has 1-step resetsToStep1OnFail with consumesBaseOnFail=false!`
+          );
+        }
+      }
+    }
+
+    // 10. Patch 1.0.0 Liquid Emotion instilling recipes + live Liquid Emotion economy prices
+    const notablesWithAnoint = dictionary.entries.filter(
+      (e) => e.category === 'notable' && Array.isArray(e.anointEmotionsEn) && e.anointEmotionsEn.length === 3
+    ).length;
+    expect(notablesWithAnoint).toBeGreaterThan(800);
+    const liquidEcoItems = economy.items.filter((i) => /liquid /i.test(i.en));
+    expect(liquidEcoItems.length).toBeGreaterThanOrEqual(10);
   });
 });

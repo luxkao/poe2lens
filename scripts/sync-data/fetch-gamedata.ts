@@ -519,7 +519,7 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
   },
   {
     id: 'ess-greater-body',
-    en: 'Greater Essence of Body',
+    en: 'Greater Essence of the Body',
     pt: 'Essência Maior do Corpo',
     category: 'currency',
     subCategory: 'essence',
@@ -836,76 +836,6 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     tags: ['wand', 'caster', 'fire'],
   },
   {
-    id: 'base-expert-gothic-quarterstaff',
-    en: 'Expert Gothic Quarterstaff',
-    pt: 'Bordão Gótico Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'quarterstaff',
-    descriptionEn: 'High base Critical Hit Chance Quarterstaff (11.5% base crit).',
-    tags: ['quarterstaff', 'attack', 'crit'],
-  },
-  {
-    id: 'base-expert-long-quarterstaff',
-    en: 'Expert Long Quarterstaff',
-    pt: 'Bordão Longo Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'quarterstaff',
-    descriptionEn: 'Balanced endgame Quarterstaff with extended melee reach.',
-    tags: ['quarterstaff', 'attack'],
-  },
-  {
-    id: 'base-expert-dualstring-bow',
-    en: 'Expert Dualstring Bow',
-    pt: 'Arco de Corda Dupla Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'bow',
-    descriptionEn: 'Implicit: Bow Attacks fire an additional Arrow.',
-    tags: ['bow', 'attack', 'projectile'],
-  },
-  {
-    id: 'base-expert-dyad-crossbow',
-    en: 'Expert Dyad Crossbow',
-    pt: 'Besta Díade Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'crossbow',
-    descriptionEn: 'Implicit: Loads an additional bolt per reload.',
-    tags: ['crossbow', 'attack'],
-  },
-  {
-    id: 'base-expert-hexers-robe',
-    en: "Expert Hexer's Robe",
-    pt: 'Manto do Feiticeiro Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'body_armour',
-    descriptionEn: 'Pure Energy Shield endgame Body Armour for CI / Archmage builds.',
-    tags: ['body_armour', 'energy-shield', 'defence'],
-  },
-  {
-    id: 'base-expert-waxed-jacket',
-    en: 'Expert Waxed Jacket',
-    pt: 'Jaqueta Encerada Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'body_armour',
-    descriptionEn: 'Hybrid Evasion / Energy Shield Body Armour favored by Monks and Rangers.',
-    tags: ['body_armour', 'evasion', 'energy-shield', 'defence'],
-  },
-  {
-    id: 'base-expert-vaal-cuirass',
-    en: 'Expert Vaal Cuirass',
-    pt: 'Couraça Vaal Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'body_armour',
-    descriptionEn: 'Heavy Pure Armour endgame chest piece for Warriors.',
-    tags: ['body_armour', 'armour', 'defence'],
-  },
-  {
     id: 'base-breach-ring',
     en: 'Breach Ring',
     pt: 'Anel da Fenda',
@@ -945,16 +875,6 @@ const CURATED_DICTIONARY: DictionaryEntry[] = [
     descriptionEn: 'Implicit: +(10–15) to Spirit. Essential for extra Spirit buffs.',
     tags: ['amulet', 'spirit'],
   },
-  {
-    id: 'base-expert-plumed-focus',
-    en: 'Expert Plumed Focus',
-    pt: 'Foco Emplumado Especialista',
-    category: 'base',
-    rarity: 'normal',
-    itemClass: 'focus',
-    descriptionEn: 'High Energy Shield caster off-hand with access to +2 Spell Skill Levels.',
-    tags: ['focus', 'caster', 'energy-shield'],
-  },
 ];
 
 const CRAFTING_ITEM_CLASSES: CraftingItemClass[] = [
@@ -993,126 +913,6 @@ const CRAFTING_ITEM_CLASSES: CraftingItemClass[] = [
         implicitPt: 'Concede Habilidade: Morto Volátil',
         requirements: { level: 68, int: 152 },
         tags: ['wand', 'caster', 'fire'],
-      },
-    ],
-  },
-  {
-    id: 'quarterstaff',
-    en: 'Quarterstaff',
-    pt: 'Bordão',
-    slotGroup: 'weapon',
-    bases: [
-      {
-        id: 'base-expert-gothic-quarterstaff',
-        en: 'Expert Gothic Quarterstaff',
-        pt: 'Bordão Gótico Especialista',
-        dropLevel: 77,
-        implicitEn: '11.5% Base Critical Hit Chance',
-        implicitPt: '11,5% de Chance Base de Acerto Crítico',
-        requirements: { level: 77, dex: 108, int: 108 },
-        tags: ['quarterstaff', 'attack'],
-      },
-      {
-        id: 'base-expert-long-quarterstaff',
-        en: 'Expert Long Quarterstaff',
-        pt: 'Bordão Longo Especialista',
-        dropLevel: 72,
-        implicitEn: '10.0% Base Critical Hit Chance • +2 Melee Reach',
-        implicitPt: '10,0% Crítico Base • +2 Alcance Corpo a Corpo',
-        requirements: { level: 72, dex: 99, int: 99 },
-        tags: ['quarterstaff', 'attack'],
-      },
-    ],
-  },
-  {
-    id: 'bow',
-    en: 'Bow',
-    pt: 'Arco',
-    slotGroup: 'weapon',
-    bases: [
-      {
-        id: 'base-expert-dualstring-bow',
-        en: 'Expert Dualstring Bow',
-        pt: 'Arco de Corda Dupla Especialista',
-        dropLevel: 78,
-        implicitEn: 'Bow Attacks fire an additional Arrow',
-        implicitPt: 'Ataques com Arco disparam 1 Flecha adicional',
-        requirements: { level: 78, dex: 212 },
-        tags: ['bow', 'attack'],
-      },
-    ],
-  },
-  {
-    id: 'crossbow',
-    en: 'Crossbow',
-    pt: 'Besta',
-    slotGroup: 'weapon',
-    bases: [
-      {
-        id: 'base-expert-dyad-crossbow',
-        en: 'Expert Dyad Crossbow',
-        pt: 'Besta Díade Especialista',
-        dropLevel: 75,
-        implicitEn: 'Loads an additional bolt',
-        implicitPt: 'Carrega 1 virote adicional',
-        requirements: { level: 75, str: 104, dex: 104 },
-        tags: ['crossbow', 'attack'],
-      },
-    ],
-  },
-  {
-    id: 'body_armour',
-    en: 'Body Armour',
-    pt: 'Armadura Peitoral',
-    slotGroup: 'armour',
-    bases: [
-      {
-        id: 'base-expert-hexers-robe',
-        en: "Expert Hexer's Robe",
-        pt: 'Manto do Feiticeiro Especialista',
-        dropLevel: 75,
-        implicitEn: 'Pure Energy Shield Base (216 Base ES)',
-        implicitPt: 'Base pura de Escudo de Energia (216 ES Base)',
-        requirements: { level: 75, int: 178 },
-        tags: ['body_armour', 'defence'],
-      },
-      {
-        id: 'base-expert-waxed-jacket',
-        en: 'Expert Waxed Jacket',
-        pt: 'Jaqueta Encerada Especialista',
-        dropLevel: 75,
-        implicitEn: 'Hybrid Evasion / Energy Shield Base',
-        implicitPt: 'Base híbrida Evasão / Escudo de Energia',
-        requirements: { level: 75, dex: 94, int: 94 },
-        tags: ['body_armour', 'defence'],
-      },
-      {
-        id: 'base-expert-vaal-cuirass',
-        en: 'Expert Vaal Cuirass',
-        pt: 'Couraça Vaal Especialista',
-        dropLevel: 77,
-        implicitEn: 'Pure Armour Base (532 Base Armour)',
-        implicitPt: 'Base pura de Armadura (532 Armadura Base)',
-        requirements: { level: 77, str: 184 },
-        tags: ['body_armour', 'defence'],
-      },
-    ],
-  },
-  {
-    id: 'focus',
-    en: 'Focus',
-    pt: 'Foco',
-    slotGroup: 'armour',
-    bases: [
-      {
-        id: 'base-expert-plumed-focus',
-        en: 'Expert Plumed Focus',
-        pt: 'Foco Emplumado Especialista',
-        dropLevel: 76,
-        implicitEn: 'High Energy Shield Off-hand (95 Base ES)',
-        implicitPt: 'Mão secundária de alto Escudo de Energia (95 ES Base)',
-        requirements: { level: 76, int: 168 },
-        tags: ['focus', 'caster', 'defence'],
       },
     ],
   },
@@ -1529,7 +1329,7 @@ const CRAFTING_SPECIAL_MODIFIERS: CraftingSpecialModifier[] = [
   {
     id: 'sim-ess-body',
     kind: 'essence',
-    en: 'Greater Essence of Body',
+    en: 'Greater Essence of the Body',
     pt: 'Essência Maior do Corpo',
     descriptionEn: 'Guarantees a Life-tagged modifier from the available pool.',
     effect: { forceTag: 'Life' },
@@ -1578,6 +1378,7 @@ function classifyEe2Item(row: Ee2ItemRow): DictionaryCategory | null {
       ref.includes('mirror of') ||
       /\bcatalyst\b/.test(ref) ||
       ref.includes('distilled') ||
+      ref.includes('liquid ') ||
       ref.startsWith('uncut ') ||
       /\bshard\b/.test(ref) ||
       /\bsplinter\b/.test(ref) ||
@@ -2553,7 +2354,59 @@ async function run(): Promise<void> {
   // Note: Quivers ARE chanceable in PoE 2 — only non-equippable relics/tablets/fragments/waystones cannot be chanced
   NON_CHANCEABLE_UNIQUE_CLASSES.delete('Quiver');
 
+  // 6b) Fetch Patch 1.0.0 PoE 2 Liquid Emotion Instilling recipes from poe2db.tw/us/Liquid_Emotions
+  const anointByLower = new Map<
+    string,
+    { emotions: [string, string, string]; stats: string[] }
+  >();
+  try {
+    const html = await tryFetchText('https://poe2db.tw/us/Liquid_Emotions', 16000);
+    if (html) {
+      const decodeHtml = (s: string): string =>
+        s
+          .replace(/<[^>]+>/g, '')
+          .replace(/&amp;/g, '&')
+          .replace(/&#0?39;|&apos;/g, "'")
+          .replace(/&quot;/g, '"')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const passiveSectionStart = html.indexOf('id="LiquidEmotionsPassives"');
+      const sectionHtml = passiveSectionStart >= 0 ? html.slice(passiveSectionStart) : html;
+      const cards = sectionHtml.split('<div class="col"><div class="d-flex');
+      for (let i = 1; i < cards.length; i++) {
+        const card = cards[i];
+        const nameMatch = card.match(/<a class="PassiveSkills"[^>]*>([^<]+)<\/a>/);
+        if (!nameMatch) continue;
+        const name = decodeHtml(nameMatch[1]);
+        const emotionMatches = Array.from(
+          card.matchAll(/<a class="BlightCraftingItems"[^>]*href="([^"]+)"[^>]*>/g)
+        );
+        if (emotionMatches.length < 3) continue;
+        const emotions = emotionMatches
+          .slice(0, 3)
+          .map((m) => decodeURIComponent(m[1]).replace(/^\/us\//, '').replace(/_/g, ' ').trim()) as [
+          string,
+          string,
+          string,
+        ];
+        const stats = Array.from(
+          card.matchAll(/<div class="implicitMod">([\s\S]*?)<\/div>/g)
+        )
+          .map((m) => decodeHtml(m[1]))
+          .filter(Boolean);
+        anointByLower.set(name.toLowerCase(), { emotions, stats });
+      }
+      console.log(
+        `[sync-gamedata] Parsed ${anointByLower.size} Patch 1.0.0 Liquid Emotion instilling recipes from poe2db.tw.`
+      );
+    }
+  } catch (err) {
+    console.warn(`[sync-gamedata] Liquid Emotion recipe sync skipped: ${(err as Error).message}`);
+  }
+
   let wikiEnrichedCount = 0;
+  let anointEnrichedCount = 0;
   let chanceableUniqueCount = 0;
   let dropOnlyUniqueCount = 0;
 
@@ -2609,6 +2462,17 @@ async function run(): Promise<void> {
         }
         wikiEnrichedCount++;
       }
+      const anoint = anointByLower.get(lower);
+      if (anoint) {
+        e.anointEmotionsEn = anoint.emotions;
+        if ((!e.statsEn || e.statsEn.length === 0) && anoint.stats.length > 0) {
+          e.statsEn = anoint.stats;
+        }
+        if ((GENERIC_DESCS.has(e.descriptionEn) || !e.descriptionEn) && anoint.stats.length > 0) {
+          e.descriptionEn = anoint.stats.slice(0, 2).join(' • ');
+        }
+        anointEnrichedCount++;
+      }
       continue;
     }
 
@@ -2642,7 +2506,7 @@ async function run(): Promise<void> {
   }
 
   console.log(
-    `[sync-gamedata] Applied real PoE 2 descriptions/metadata to ${wikiEnrichedCount} entries (${chanceableUniqueCount} chanceable Uniques, ${dropOnlyUniqueCount} drop-only Uniques).`
+    `[sync-gamedata] Applied real PoE 2 descriptions/metadata to ${wikiEnrichedCount} entries (${chanceableUniqueCount} chanceable Uniques, ${dropOnlyUniqueCount} drop-only Uniques, ${anointEnrichedCount} instilling recipes).`
   );
 
   const entries = Array.from(entriesByKey.values());

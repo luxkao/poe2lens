@@ -18,7 +18,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
@@ -34,7 +34,7 @@ import type {
   GameLanguageCode,
   LeagueEconomyData,
 } from '../../types/poe2';
-import { formatPriceSmart } from '../../utils/formatters';
+import { formatPriceSmart, formatRelativeTimeEn } from '../../utils/formatters';
 import type {
   BudgetRiskMode,
   CraftRouteKind,
@@ -60,6 +60,8 @@ interface ProfitCraftPanelProps {
   leagueName: string;
   patch: string;
   gameLang: GameLanguageCode;
+  initialBlueprintId?: string;
+  initialBlueprintNonce?: number;
   onSetPriceOverride: (blueprintId: string, priceExalted: number | null) => void;
   onSetBaseOverride: (blueprintId: string, baseCostExalted: number | null) => void;
   onSaveCustomBlueprint: (blueprint: ProfitBlueprint) => void;
@@ -158,6 +160,8 @@ export function ProfitCraftPanel({
   leagueName,
   patch,
   gameLang,
+  initialBlueprintId,
+  initialBlueprintNonce = 0,
   onSetPriceOverride,
   onSetBaseOverride,
   onSaveCustomBlueprint,
@@ -184,17 +188,20 @@ export function ProfitCraftPanel({
   const [overrideUnit, setOverrideUnit] = useState<'ex' | 'div'>('ex');
   const [baseOverrideInput, setBaseOverrideInput] = useState('');
   const [baseOverrideUnit, setBaseOverrideUnit] = useState<'ex' | 'div'>('ex');
+  const [baseDirty, setBaseDirty] = useState(false);
   const [showOverrideEditor, setShowOverrideEditor] = useState(false);
   const [showMathDetails, setShowMathDetails] = useState(false);
   const [marketValidation, setMarketValidation] = useState<MarketValidationSnapshot | null>(null);
-  const [magicBaseValidation, setMagicBaseValidation] = useState<MarketValidationSnapshot | null>(
-    null
-  );
+  const [routeBaseValidation, setRouteBaseValidation] = useState<{
+    label: string;
+    snapshot: MarketValidationSnapshot;
+  } | null>(null);
   const [liveRouteBases, setLiveRouteBases] = useState<
     Partial<Record<Exclude<CraftRouteKind, 'buy-direct'>, number | null>>
   >({});
   const [liveBuyDirectAsk, setLiveBuyDirectAsk] = useState<number | null>(null);
   const [isCheckingMarket, setIsCheckingMarket] = useState(false);
+  const lastOpenedNonceRef = useRef<number>(0);
 
   // Custom Blueprint Creator Modal state
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -362,37 +369,53 @@ export function ProfitCraftPanel({
       baseObj?.tags
     );
 
-    const targetGroupNames = new Set<string>();
-    if (bp.boughtMagicModGroup) targetGroupNames.add(bp.boughtMagicModGroup.toLowerCase());
-    for (const sm of selectedMetrics.stepMetrics) {
-      if (sm.step.targetModGroup) targetGroupNames.add(sm.step.targetModGroup.toLowerCase());
+    // Align Markov Recovery targets strictly with the ACTIVE route's steps & targetMaxTier!
+    const targetSpecs = new Map<string, number | null>();
+    const activeRouteSpec = (bp.routes ?? []).find((r) => r.id === selectedMetrics.activeRouteId);
+    if (activeRouteSpec?.boughtMagicModGroup) {
+      targetSpecs.set(activeRouteSpec.boughtMagicModGroup.toLowerCase(), null);
+    } else if (!activeRouteSpec && bp.boughtMagicModGroup) {
+      targetSpecs.set(bp.boughtMagicModGroup.toLowerCase(), null);
     }
-    for (const r of bp.routes ?? []) {
-      if (r.boughtMagicModGroup) targetGroupNames.add(r.boughtMagicModGroup.toLowerCase());
-      for (const s of r.steps) {
-        if (s.targetModGroup) targetGroupNames.add(s.targetModGroup.toLowerCase());
+    for (const sm of selectedMetrics.stepMetrics) {
+      if (sm.step.targetModGroup) {
+        const key = sm.step.targetModGroup.toLowerCase();
+        const maxTier =
+          typeof sm.step.targetMaxTier === 'number' && sm.step.targetMaxTier >= 1
+            ? sm.step.targetMaxTier
+            : null;
+        if (!targetSpecs.has(key)) {
+          targetSpecs.set(key, maxTier);
+        }
       }
     }
 
     const targets: SlottedTargetMod[] = [];
     let pCount = 0;
     let sCount = 0;
-    for (const mg of targetGroupNames) {
+    for (const [mg, maxTier] of targetSpecs.entries()) {
       const match = allMods.find((m) => m.group.modGroup.toLowerCase() === mg);
       if (!match) continue;
       if (match.group.slot === 'prefix' && pCount >= 2) continue;
       if (match.group.slot === 'suffix' && sCount >= 2) continue;
       if (match.group.slot === 'prefix') pCount++;
       else sCount++;
+
+      const eligibleTiers =
+        maxTier !== null
+          ? match.availableTiers.filter((t) => t.tier <= maxTier)
+          : match.availableTiers;
+      const targetWeight =
+        eligibleTiers.reduce((acc, t) => acc + t.weight, 0) || match.totalGroupWeight;
       targets.push({
         groupId: match.group.id,
         modGroup: match.group.modGroup,
         slot: match.group.slot,
         labelEn: match.group.labelEn,
-        targetWeight: match.availableTiers[0]?.weight ?? match.totalGroupWeight,
+        targetWeight,
         groupWeight: match.totalGroupWeight,
-        minIlvl: match.availableTiers[0]?.minIlvl ?? bp.minIlvl,
-        tierNum: 1,
+        minIlvl: eligibleTiers[0]?.minIlvl ?? bp.minIlvl,
+        tierNum: maxTier === 1 ? 1 : null,
       });
     }
     if (targets.length === 0) return null;
@@ -453,12 +476,29 @@ export function ProfitCraftPanel({
     setLiveBuyDirectAsk(null);
     setShowMathDetails(false);
     setMarketValidation(null);
-    setMagicBaseValidation(null);
+    setRouteBaseValidation(null);
+    setBaseDirty(false);
     setIsCheckingMarket(false);
     setShowOverrideEditor(metrics.sellPriceExalted === null);
     syncSellInputFromEx(metrics.sellPriceExalted);
     syncBaseInputFromEx(metrics.baseCostExalted);
   };
+
+  // Auto-open blueprint drawer when jumped from Scanner's Profit Craft Base Banner!
+  useEffect(() => {
+    if (
+      !initialBlueprintId ||
+      initialBlueprintNonce <= 0 ||
+      initialBlueprintNonce === lastOpenedNonceRef.current
+    ) {
+      return;
+    }
+    const found = allMetrics.find((m) => m.blueprint.id === initialBlueprintId);
+    if (found) {
+      lastOpenedNonceRef.current = initialBlueprintNonce;
+      openDetailDrawer(found);
+    }
+  }, [initialBlueprintId, initialBlueprintNonce, allMetrics]);
 
   const applyManualOverride = () => {
     if (!selectedMetrics) return;
@@ -470,15 +510,16 @@ export function ProfitCraftPanel({
       onSetPriceOverride(selectedMetrics.blueprint.id, Number(exVal.toFixed(2)));
     }
 
-    const parsedBase = Number(baseOverrideInput.replace(',', '.'));
-    if (!baseOverrideInput.trim() || !Number.isFinite(parsedBase) || parsedBase < 0) {
-      onSetBaseOverride(selectedMetrics.blueprint.id, null);
-    } else {
-      const baseExVal = baseOverrideUnit === 'div' ? parsedBase * divineRate : parsedBase;
-      const defaultBase = selectedMetrics.blueprint.baseCostExaltedFallback;
-      if (Math.abs(baseExVal - defaultBase) > 0.01 || selectedMetrics.isManualBaseOverride) {
+    // Only write Base override if the user actually modified the Base field (prevents accidental phantom overrides!)
+    if (baseDirty) {
+      const parsedBase = Number(baseOverrideInput.replace(',', '.'));
+      if (!baseOverrideInput.trim() || !Number.isFinite(parsedBase) || parsedBase < 0) {
+        onSetBaseOverride(selectedMetrics.blueprint.id, null);
+      } else {
+        const baseExVal = baseOverrideUnit === 'div' ? parsedBase * divineRate : parsedBase;
         onSetBaseOverride(selectedMetrics.blueprint.id, Number(baseExVal.toFixed(2)));
       }
+      setBaseDirty(false);
     }
   };
 
@@ -496,7 +537,6 @@ export function ProfitCraftPanel({
       (r) => r.id === selectedMetrics.activeRouteId
     );
     try {
-      // Focused 1-call Rare sell check (avoids bursting 4 sequential calls against GGG's shared Worker IP!)
       const rareRes = await fetchMarketValidation({
         league: leagueName,
         baseItemEn: bp.baseItemEn,
@@ -511,8 +551,6 @@ export function ProfitCraftPanel({
         setLiveBuyDirectAsk(rareRes.medianExalted);
       }
 
-      // Only follow up with 1 spaced call for the active route's base if Rare succeeded AND
-      // that base isn't already live-synced from GitHub Actions
       if (
         rareRes.available &&
         activeRoute &&
@@ -536,10 +574,30 @@ export function ProfitCraftPanel({
             [activeRoute.kind]: rRes.medianExalted,
           }));
         }
-        if (activeRoute.kind === 'magic-essence') {
-          setMagicBaseValidation(rRes);
-        }
+        const routeBaseLabel =
+          activeRoute.kind === 'magic-essence'
+            ? 'Magic Base'
+            : activeRoute.kind === 'semi-rare-omen'
+            ? 'Semi-Rare Base'
+            : 'Normal Base';
+        setRouteBaseValidation({ label: routeBaseLabel, snapshot: rRes });
       }
+    } catch {
+      if (controller.signal.aborted || activeDrawerBpIdRef.current !== targetBpId) return;
+      setMarketValidation({
+        available: false,
+        reason: 'network_error',
+        league: leagueName,
+        baseItemEn: bp.baseItemEn,
+        rarity: 'rare',
+        minIlvl: bp.minIlvl,
+        lowestListingExalted: null,
+        medianExalted: null,
+        conservativeSellExalted: null,
+        listingCount: 0,
+        liquidity: 'low',
+        checkedAt: new Date().toISOString(),
+      });
     } finally {
       if (activeDrawerBpIdRef.current === targetBpId) {
         setIsCheckingMarket(false);
@@ -1169,6 +1227,7 @@ export function ProfitCraftPanel({
                           onClick={() => {
                             onSetPriceOverride(selectedMetrics.blueprint.id, null);
                             onSetBaseOverride(selectedMetrics.blueprint.id, null);
+                            setBaseDirty(false);
                             setOverrideInput('');
                             setBaseOverrideInput(
                               String(selectedMetrics.blueprint.baseCostExaltedFallback)
@@ -1200,14 +1259,20 @@ export function ProfitCraftPanel({
                         inputMode="decimal"
                         min="0"
                         value={baseOverrideInput}
-                        onChange={(e) => setBaseOverrideInput(e.target.value)}
+                        onChange={(e) => {
+                          setBaseOverrideInput(e.target.value);
+                          setBaseDirty(true);
+                        }}
                         placeholder="Base cost..."
                         className="h-8 flex-1 rounded-lg border border-[#2A2622] bg-[#141418] px-2.5 text-xs text-[#E8E2D5] focus:border-[#C8A45D] focus:outline-none"
                       />
                       <div className="flex h-8 rounded-lg border border-[#2A2622] bg-[#141418] p-0.5">
                         <button
                           type="button"
-                          onClick={() => setBaseOverrideUnit('ex')}
+                          onClick={() => {
+                            setBaseOverrideUnit('ex');
+                            setBaseDirty(true);
+                          }}
                           className={`rounded px-2 text-[10px] font-bold ${
                             baseOverrideUnit === 'ex'
                               ? 'bg-[#C8A45D] text-[#0B0B0D]'
@@ -1218,7 +1283,10 @@ export function ProfitCraftPanel({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setBaseOverrideUnit('div')}
+                          onClick={() => {
+                            setBaseOverrideUnit('div');
+                            setBaseDirty(true);
+                          }}
                           className={`rounded px-2 text-[10px] font-bold ${
                             baseOverrideUnit === 'div'
                               ? 'bg-[#C8A45D] text-[#0B0B0D]'
@@ -1345,6 +1413,7 @@ export function ProfitCraftPanel({
                           type="button"
                           onClick={() => {
                             setSelectedRouteId(route.id);
+                            setBaseDirty(false);
                             syncBaseInputFromEx(route.baseCostExalted);
                           }}
                           className={`rounded-lg border px-2.5 py-1.5 text-left transition active:scale-[0.98] ${
@@ -1366,7 +1435,11 @@ export function ProfitCraftPanel({
                           </div>
                           <div className="font-mono text-[9px] text-[#8E867A]">
                             Base {formatCompactPrice(route.baseCostExalted, divineRate)}
-                            {route.basePriceSource === 'live_trade' ? ' · Live' : ' · Est'}
+                            {route.basePriceSource === 'live_trade'
+                              ? ' · Live'
+                              : route.basePriceSource === 'manual_override'
+                              ? ' · Manual'
+                              : ' · Est'}
                           </div>
                         </button>
                       );
@@ -1435,10 +1508,15 @@ export function ProfitCraftPanel({
                                 />
                               )}
                               <span>
-                                {sm.currencyBreakdown
-                                  .map((c) => `${c.qtyPerTry}× ${c.nameEn}`)
-                                  .join(' + ')}{' '}
-                                ({formatCompactPrice(sm.costPerTryExalted, divineRate)}/try)
+                                {sm.costPerTryExalted > 0
+                                  ? `${sm.currencyBreakdown
+                                      .filter((c) => c.qtyPerTry > 0)
+                                      .map((c) => `${c.qtyPerTry}× ${c.nameEn}`)
+                                      .join(' + ')} (${formatCompactPrice(
+                                      sm.costPerTryExalted,
+                                      divineRate
+                                    )}/try)`
+                                  : 'Base purchase step (cost counted in Bases)'}
                               </span>
                             </div>
                           </div>
@@ -1673,10 +1751,17 @@ export function ProfitCraftPanel({
                 {/* Live Market Validation (Cloudflare Pages Dynamic Proxy) */}
                 <div className="rounded-xl border border-[#24211D] bg-[#0B0B0D]/80 p-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#D6CFC2]">
-                      <Activity className="h-3.5 w-3.5 text-emerald-400" />
-                      Market Validation
-                    </span>
+                    <div className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#D6CFC2]">
+                        <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                        Market Validation
+                      </span>
+                      {selectedMetrics.priceUpdatedAt && (
+                        <div className="text-[9px] text-[#8E867A]">
+                          Last synced {formatRelativeTimeEn(selectedMetrics.priceUpdatedAt)}
+                        </div>
+                      )}
+                    </div>
                     <button
                       type="button"
                       disabled={isCheckingMarket}
@@ -1844,23 +1929,23 @@ export function ProfitCraftPanel({
                         );
                       })()}
 
-                      {/* Magic Base Live Check (when applicable) */}
-                      {magicBaseValidation && magicBaseValidation.available && (
+                      {/* Active Route Base Live Check (Magic, Normal, or Semi-Rare) */}
+                      {routeBaseValidation && routeBaseValidation.snapshot.available && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[10px] text-sky-100">
                           <span>
-                            <strong>Magic Base:</strong>{' '}
-                            {magicBaseValidation.medianExalted !== null
+                            <strong>{routeBaseValidation.label}:</strong>{' '}
+                            {routeBaseValidation.snapshot.medianExalted !== null
                               ? `${formatCompactPrice(
-                                  magicBaseValidation.medianExalted,
+                                  routeBaseValidation.snapshot.medianExalted,
                                   divineRate
                                 )} median`
                               : 'No listings'}{' '}
-                            ({magicBaseValidation.listingCount} listed)
+                            ({routeBaseValidation.snapshot.listingCount} listed)
                           </span>
                           <div className="flex items-center gap-1.5">
-                            {magicBaseValidation.tradeSearchUrl && (
+                            {routeBaseValidation.snapshot.tradeSearchUrl && (
                               <a
-                                href={magicBaseValidation.tradeSearchUrl}
+                                href={routeBaseValidation.snapshot.tradeSearchUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-0.5 rounded border border-sky-400/35 bg-[#0B0B0D]/60 px-2 py-0.5 text-sky-200"
@@ -1869,16 +1954,15 @@ export function ProfitCraftPanel({
                                 Base
                               </a>
                             )}
-                            {magicBaseValidation.medianExalted !== null && (
+                            {routeBaseValidation.snapshot.medianExalted !== null && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (magicBaseValidation.medianExalted !== null) {
-                                    onSetBaseOverride(
-                                      selectedMetrics.blueprint.id,
-                                      magicBaseValidation.medianExalted
-                                    );
-                                    syncBaseInputFromEx(magicBaseValidation.medianExalted);
+                                  const med = routeBaseValidation.snapshot.medianExalted;
+                                  if (med !== null) {
+                                    onSetBaseOverride(selectedMetrics.blueprint.id, med);
+                                    setBaseDirty(false);
+                                    syncBaseInputFromEx(med);
                                   }
                                 }}
                                 className="rounded border border-sky-400/50 bg-sky-400/20 px-2 py-0.5 font-semibold text-sky-100 active:scale-95"

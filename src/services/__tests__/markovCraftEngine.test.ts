@@ -170,4 +170,169 @@ describe('Absorbing Markov Chain & Exact Multi-Mod Forge Engine (PoE 2)', () => 
     expect(plan.recoveryAdvice).not.toBeNull();
     expect(['restart', 'annul', 'whittling']).toContain(plan.recoveryAdvice!.bestAction);
   });
+
+  it('honors Magic-only Forge mode, gates Greater Essence on T1-only lock, and applies forceTag & doubleRoll', () => {
+    const bootsCls = crafting.itemClasses.find((c) => c.id === 'boots')!;
+    const evBase = bootsCls.bases.find((b) => (b.tags ?? []).includes('dex_armour'))!;
+    const allMods = getAvailableModsForClass(crafting.modGroups, 'boots', 82, undefined, evBase.tags);
+
+    const msMod = allMods.find((m) => m.group.modGroup === 'MovementVelocity')!;
+    const pctEvMod = allMods.find(
+      (m) => m.group.modGroup === 'DefencesPercent' && /evasion/i.test(m.group.labelEn)
+    )!;
+    const lifeMod = allMods.find((m) => m.group.modGroup === 'IncreasedLife')!;
+
+    // 1. Magic-only mode must never suggest Regal, Essence, or Exalted orbs
+    const magicPlan = solveMarkovCraftingPlan({
+      itemClassId: 'boots',
+      allClassMods: allMods,
+      slottedTargets: [
+        {
+          groupId: msMod.group.id,
+          modGroup: msMod.group.modGroup,
+          slot: msMod.group.slot,
+          labelEn: msMod.group.labelEn,
+          targetWeight: msMod.totalGroupWeight,
+          groupWeight: msMod.totalGroupWeight,
+          minIlvl: 1,
+          tierNum: null,
+        },
+      ],
+      economy: mockEconomy,
+      rarity: 'magic',
+    });
+    expect(magicPlan.feasible).toBe(true);
+    expect(magicPlan.recommendedSteps.every((s) => s.actionId === 'transmute-augment')).toBe(true);
+    expect(magicPlan.recoveryAdvice).toBeNull();
+
+    // 2. Greater Essence is gated when the user explicitly locks T1 only
+    const t1OnlyPlan = solveMarkovCraftingPlan({
+      itemClassId: 'boots',
+      allClassMods: allMods,
+      slottedTargets: [
+        {
+          groupId: pctEvMod.group.id,
+          modGroup: pctEvMod.group.modGroup,
+          slot: pctEvMod.group.slot,
+          labelEn: pctEvMod.group.labelEn,
+          targetWeight: pctEvMod.availableTiers[0].weight,
+          groupWeight: pctEvMod.totalGroupWeight,
+          minIlvl: pctEvMod.availableTiers[0].minIlvl,
+          tierNum: 1,
+        },
+      ],
+      economy: mockEconomy,
+    });
+    expect(t1OnlyPlan.compatibleEssenceId).toBeUndefined();
+
+    // 3. forceTag (Life Essence) boosts probability of rolling Life mod in joint odds
+    const lifeTarget: SlottedTargetMod = {
+      groupId: lifeMod.group.id,
+      modGroup: lifeMod.group.modGroup,
+      slot: lifeMod.group.slot,
+      labelEn: lifeMod.group.labelEn,
+      targetWeight: lifeMod.totalGroupWeight,
+      groupWeight: lifeMod.totalGroupWeight,
+      minIlvl: 1,
+      tierNum: null,
+    };
+    const plainLife = computeExactJointSlotOdds({
+      allClassMods: allMods,
+      slottedTargets: [lifeTarget],
+      rarity: 'rare',
+    });
+    const forcedLife = computeExactJointSlotOdds({
+      allClassMods: allMods,
+      slottedTargets: [lifeTarget],
+      rarity: 'rare',
+      specialModifier: {
+        id: 'sim-ess-body',
+        kind: 'essence',
+        en: 'Greater Essence of the Body',
+        pt: 'Essência Maior do Corpo',
+        descriptionEn: 'Guarantees a Life-tagged modifier.',
+        effect: { forceTag: 'Life' },
+      },
+    });
+    expect(forcedLife.allTogetherProbability).toBeGreaterThan(plainLife.allTogetherProbability);
+    expect(forcedLife.anyOneSingleRollPercent).toBeGreaterThan(plainLife.anyOneSingleRollPercent);
+
+    // 4. restrictSlot: 'prefix' with only a Suffix target slotted must return 0%
+    const fireRes = allMods.find((m) => m.group.modGroup === 'FireResistance')!;
+    const suffixOnlyTarget: SlottedTargetMod = {
+      groupId: fireRes.group.id,
+      modGroup: fireRes.group.modGroup,
+      slot: fireRes.group.slot,
+      labelEn: fireRes.group.labelEn,
+      targetWeight: fireRes.totalGroupWeight,
+      groupWeight: fireRes.totalGroupWeight,
+      minIlvl: 1,
+      tierNum: null,
+    };
+    const impossibleSinistral = computeExactJointSlotOdds({
+      allClassMods: allMods,
+      slottedTargets: [suffixOnlyTarget],
+      rarity: 'rare',
+      specialModifier: {
+        id: 'sim-sinistral',
+        kind: 'omen',
+        en: 'Omen of Sinistral Exaltation',
+        pt: 'Presságio da Exaltação Sinistral',
+        descriptionEn: 'Prefixes only',
+        effect: { restrictSlot: 'prefix' },
+      },
+    });
+    expect(impossibleSinistral.anyOneSingleRollPercent).toBe(0);
+    expect(impossibleSinistral.allTogetherProbability).toBe(0);
+  });
+
+  it('converges accurately on 4-mod T1-locked crafts via renewal-eliminated Howard Policy Iteration', () => {
+    const bootsCls = crafting.itemClasses.find((c) => c.id === 'boots')!;
+    const evBase = bootsCls.bases.find((b) => (b.tags ?? []).includes('dex_armour'))!;
+    const allMods = getAvailableModsForClass(crafting.modGroups, 'boots', 82, undefined, evBase.tags);
+
+    const msMod = allMods.find((m) => m.group.modGroup === 'MovementVelocity')!;
+    const pctEvMod = allMods.find(
+      (m) => m.group.modGroup === 'DefencesPercent' && /evasion/i.test(m.group.labelEn)
+    )!;
+    const fireResMod = allMods.find((m) => m.group.modGroup === 'FireResistance')!;
+    const coldResMod = allMods.find((m) => m.group.modGroup === 'ColdResistance')!;
+
+    const makeT1 = (m: (typeof allMods)[number]): SlottedTargetMod => ({
+      groupId: m.group.id,
+      modGroup: m.group.modGroup,
+      slot: m.group.slot,
+      labelEn: m.group.labelEn,
+      targetWeight: m.availableTiers[0].weight,
+      groupWeight: m.totalGroupWeight,
+      minIlvl: m.availableTiers[0].minIlvl,
+      tierNum: 1,
+    });
+
+    const threeTargets = [makeT1(msMod), makeT1(pctEvMod), makeT1(fireResMod)];
+    const fourTargets = [...threeTargets, makeT1(coldResMod)];
+
+    const plan3 = solveMarkovCraftingPlan({
+      itemClassId: 'boots',
+      allClassMods: allMods,
+      slottedTargets: threeTargets,
+      economy: mockEconomy,
+      baseCostExalted: 3,
+    });
+    const plan4 = solveMarkovCraftingPlan({
+      itemClassId: 'boots',
+      allClassMods: allMods,
+      slottedTargets: fourTargets,
+      economy: mockEconomy,
+      baseCostExalted: 3,
+    });
+
+    expect(plan3.feasible).toBe(true);
+    expect(plan4.feasible).toBe(true);
+    expect(plan4.stateCount).toBeGreaterThan(115);
+    // Strict monotonicity: adding a 4th T1 target must dramatically increase EV (no early-iteration truncation!)
+    expect(plan4.optimalEvCostExalted).toBeGreaterThan(plan3.optimalEvCostExalted);
+    expect(plan4.optimalEvCostExalted).toBeGreaterThan(100_000);
+    expect(plan4.expectedClicks).toBeGreaterThan(10_000);
+  });
 });

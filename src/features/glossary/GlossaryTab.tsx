@@ -2,17 +2,20 @@ import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  ClipboardPlus,
   Crown,
   Dices,
+  Droplets,
   ExternalLink,
   Hammer,
   Info,
   Search,
   Sparkles,
+  Star,
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import type { BilingualFuzzyMatcher } from '../../services/search/fuzzyMatcher';
@@ -22,9 +25,11 @@ import {
   type DictionaryCategory,
   type DictionaryDataset,
   type DictionaryEntry,
+  type EconomyCategory,
   type EconomyItem,
   type GameLanguageCode,
   type LeagueEconomyData,
+  type WatchlistItem,
 } from '../../types/poe2';
 import {
   CATEGORY_LABELS_EN,
@@ -40,8 +45,40 @@ interface GlossaryTabProps {
   economy: LeagueEconomyData | null;
   leagueName: string;
   gameLang: GameLanguageCode;
+  watchlist?: WatchlistItem[];
+  initialEntryId?: string;
+  initialEntryNonce?: number;
   onOpenInCrafting: (itemClassId?: string, baseId?: string) => void;
   onJumpToMarketItem: (economyItemId: string) => void;
+  onToggleWatchlist?: (item: EconomyItem) => void;
+  onAddToPlanner?: (item: {
+    economyItemId?: string;
+    en: string;
+    pt: string;
+    category: EconomyCategory | 'custom';
+    iconUrl?: string;
+    notes?: string;
+  }) => void;
+}
+
+const LIQUID_EMOTION_TIERS = [
+  'Diluted Liquid Ire',
+  'Diluted Liquid Guilt',
+  'Diluted Liquid Greed',
+  'Liquid Paranoia',
+  'Liquid Envy',
+  'Liquid Disgust',
+  'Liquid Despair',
+  'Concentrated Liquid Fear',
+  'Concentrated Liquid Suffering',
+  'Concentrated Liquid Isolation',
+  'Potent Liquid Contempt',
+  'Potent Liquid Ferocity',
+  'Potent Liquid Melancholy',
+];
+
+function shortEmotionLabel(fullName: string): string {
+  return fullName.replace(/^(Diluted |Concentrated |Potent )?Liquid /i, '');
 }
 
 const FILTER_CHIPS: Array<{ id: DictionaryCategory | 'all'; label: string }> = [
@@ -62,8 +99,13 @@ export function GlossaryTab({
   economy,
   leagueName,
   gameLang,
+  watchlist = [],
+  initialEntryId,
+  initialEntryNonce = 0,
   onOpenInCrafting,
   onJumpToMarketItem,
+  onToggleWatchlist,
+  onAddToPlanner,
 }: GlossaryTabProps) {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -71,6 +113,30 @@ export function GlossaryTab({
   // Mini navigation stack inside the Item Detail Sheet (e.g. Unique -> Base -> Another Unique)
   const [detailStack, setDetailStack] = useState<DictionaryEntry[]>([]);
   const [detailDir, setDetailDir] = useState<'none' | 'forward' | 'back'>('none');
+  const lastAppliedNonceRef = useRef<number>(0);
+
+  // Reverse Liquid Emotion Instilling / Anoint Calculator modal
+  const [anointModalOpen, setAnointModalOpen] = useState(false);
+  const [ownedEmotions, setOwnedEmotions] = useState<string[]>([]);
+  const [anointSearch, setAnointSearch] = useState('');
+
+  // Open Detail Sheet automatically when deep-linked from Scanner!
+  useEffect(() => {
+    if (
+      !dictionary ||
+      !initialEntryId ||
+      initialEntryNonce <= 0 ||
+      initialEntryNonce === lastAppliedNonceRef.current
+    ) {
+      return;
+    }
+    const found = dictionary.entries.find((e) => e.id === initialEntryId);
+    if (found) {
+      lastAppliedNonceRef.current = initialEntryNonce;
+      setDetailDir('none');
+      setDetailStack([found]);
+    }
+  }, [dictionary, initialEntryId, initialEntryNonce]);
 
   const economyMap = useMemo(() => {
     const map = new Map<string, EconomyItem>();
@@ -129,6 +195,58 @@ export function GlossaryTab({
   const langLabel =
     GAME_LANGUAGES.find((l) => l.code === gameLang)?.shortLabel ?? gameLang;
 
+  const getEmotionPriceInfo = (name: string) => {
+    const econ = economyMap.get(name.toLowerCase());
+    return {
+      name,
+      shortName: shortEmotionLabel(name),
+      priceEx: econ?.priceExalted ?? 0,
+      iconUrl: econ?.iconUrl,
+    };
+  };
+
+  const computeAnointSummary = (emotions?: [string, string, string]) => {
+    if (!emotions || emotions.length < 3) return null;
+    const parts = emotions.map(getEmotionPriceInfo);
+    const totalEx = Number(parts.reduce((s, p) => s + p.priceEx, 0).toFixed(2));
+    return { parts, totalEx };
+  };
+
+  // Reverse Instill / Anoint lookup: find all Notables craftable with selected emotions (or filtered by stat text)
+  const craftableNotables = useMemo(() => {
+    const notables = (dictionary?.entries ?? []).filter(
+      (e) => e.category === 'notable' && Array.isArray(e.anointEmotionsEn) && e.anointEmotionsEn.length === 3
+    );
+    const q = anointSearch.trim().toLowerCase();
+    const ownedSet = new Set(ownedEmotions.map((s) => s.toLowerCase()));
+
+    return notables
+      .filter((n) => {
+        if (ownedSet.size > 0) {
+          // Show Notables whose 3 required emotions are ALL in the user's owned selection
+          const allOwned = n.anointEmotionsEn!.every((em) => ownedSet.has(em.toLowerCase()));
+          if (!allOwned) return false;
+        }
+        if (!q) return true;
+        const loc = (localizedNames[n.id] ?? (gameLang === 'pt-BR' ? n.pt : '')).toLowerCase();
+        return (
+          n.en.toLowerCase().includes(q) ||
+          loc.includes(q) ||
+          n.descriptionEn.toLowerCase().includes(q) ||
+          (n.statsEn?.some((s) => s.toLowerCase().includes(q)) ?? false)
+        );
+      })
+      .map((n) => {
+        const totalEx = (n.anointEmotionsEn ?? []).reduce(
+          (acc, em) => acc + (economyMap.get(em.toLowerCase())?.priceExalted ?? 0),
+          0
+        );
+        return { entry: n, totalEx: Number(totalEx.toFixed(2)) };
+      })
+      .sort((a, b) => a.totalEx - b.totalEx || a.entry.en.localeCompare(b.entry.en))
+      .slice(0, 60);
+  }, [dictionary, ownedEmotions, anointSearch, economyMap, localizedNames, gameLang]);
+
   const getLocalized = (entry: DictionaryEntry): string | null => {
     if (gameLang === 'en') return null;
     const loc =
@@ -172,6 +290,12 @@ export function GlossaryTab({
     activeDetail?.category === 'base'
       ? uniquesByBaseEn.get(activeDetail.en.toLowerCase()) ?? null
       : null;
+  const activeDetailAnoint = activeDetail
+    ? computeAnointSummary(activeDetail.anointEmotionsEn)
+    : null;
+  const activeDetailWatchlisted = activeDetailEcon
+    ? watchlist.some((w) => w.itemId === activeDetailEcon.id)
+    : false;
 
   return (
     <div className="flex flex-col gap-3">
@@ -228,15 +352,25 @@ export function GlossaryTab({
         </div>
       </div>
 
-      {/* Results Count + Active Translation Direction */}
-      <div className="flex items-center justify-between px-1 text-[11px] text-[#9E9587]">
+      {/* Results Count + Reverse Anoint Calculator Trigger + Active Translation Direction */}
+      <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[#9E9587]">
         <span>
           {results.length} {results.length === 1 ? 'result' : 'results'}
         </span>
-        <span className="inline-flex items-center gap-1 text-[#C8A45D]">
-          <ArrowLeftRight className="h-3 w-3" />
-          {gameLang === 'en' ? 'English Index' : `${langLabel} ↔ EN`}
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAnointModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-200 active:scale-95"
+          >
+            <Droplets className="h-3 w-3 text-indigo-300" />
+            Instill / Anoint Calc
+          </button>
+          <span className="inline-flex items-center gap-1 text-[#C8A45D]">
+            <ArrowLeftRight className="h-3 w-3" />
+            {gameLang === 'en' ? 'EN' : `${langLabel} ↔ EN`}
+          </span>
+        </div>
       </div>
 
       {/* Compact Cards with Real Descriptions, Chance Badges & Tap-for-Details */}
@@ -337,6 +471,28 @@ export function GlossaryTab({
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#A8A092]">
                       {entry.descriptionEn}
                     </p>
+
+                    {entry.anointEmotionsEn && entry.anointEmotionsEn.length === 3 && (() => {
+                      const summary = computeAnointSummary(entry.anointEmotionsEn);
+                      if (!summary) return null;
+                      return (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                          {summary.parts.map((p, idx) => (
+                            <span
+                              key={`${p.name}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded bg-indigo-950/50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-200"
+                            >
+                              {p.shortName}
+                            </span>
+                          ))}
+                          {summary.totalEx > 0 && (
+                            <span className="ml-0.5 font-mono text-[10px] font-bold text-[#E5C682]">
+                              ≈ {formatPriceSmart(summary.totalEx, divineRate).primary}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Contextual Shortcuts */}
                     <div
@@ -551,6 +707,47 @@ export function GlossaryTab({
                 </div>
               )}
             </div>
+
+            {/* PASSIVE NOTABLE INSTILLING / ANOINT RECIPE + LIVE COST */}
+            {activeDetailAnoint && (
+              <div className="shrink-0 rounded-xl border border-indigo-400/35 bg-indigo-950/25 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-indigo-300">
+                    <Droplets className="h-3.5 w-3.5" />
+                    Amulet Instilling Recipe (Liquid Emotions)
+                  </span>
+                  {activeDetailAnoint.totalEx > 0 && (
+                    <span className="font-mono text-xs font-bold text-[#E5C682]">
+                      Total: {formatPriceSmart(activeDetailAnoint.totalEx, divineRate).primary}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {activeDetailAnoint.parts.map((part, idx) => (
+                    <div
+                      key={`${part.name}-${idx}`}
+                      className="flex flex-col items-center rounded-lg border border-indigo-400/20 bg-[#0B0B0D]/85 p-2 text-center"
+                    >
+                      {part.iconUrl && (
+                        <img
+                          src={part.iconUrl}
+                          alt={part.name}
+                          className="h-6 w-6 object-contain"
+                        />
+                      )}
+                      <span className="mt-1 truncate text-[10px] font-semibold text-indigo-100">
+                        {part.shortName}
+                      </span>
+                      <span className="font-mono text-[9px] text-[#9E9587]">
+                        {part.priceEx > 0
+                          ? formatPriceSmart(part.priceEx, divineRate).primary
+                          : '—'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* UNIQUE VIEW: Acquisition / Drop Source + Orb of Chance Base Link */}
             {activeDetail.category === 'unique' && (
@@ -771,7 +968,7 @@ export function GlossaryTab({
                   </>
                 ) : (
                   <div className="rounded-xl border border-[#24211D] bg-[#0E0E13] px-3 py-2.5 text-[11px] text-[#8E867A]">
-                    No known Uniques share the <strong className="text-[#CFC7B8]">{activeDetail.en}</strong> base type in Patch 1.0.0.
+                    No known Uniques share the <strong className="text-[#CFC7B8]">{activeDetail.en}</strong> base type in Patch {dictionary?.patch ?? '1.0.0'}.
                   </div>
                 )}
               </div>
@@ -779,6 +976,45 @@ export function GlossaryTab({
 
             {/* Bottom Action Buttons */}
             <div className="flex shrink-0 flex-wrap gap-2 pt-1">
+              {activeDetailEcon && onToggleWatchlist && (
+                <button
+                  type="button"
+                  onClick={() => onToggleWatchlist(activeDetailEcon)}
+                  className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold active:scale-95 ${
+                    activeDetailWatchlisted
+                      ? 'border-[#C8A45D] bg-[#C8A45D]/20 text-[#E5C682]'
+                      : 'border-[#2A2622] bg-[#141418] text-[#E8E2D5]'
+                  }`}
+                >
+                  <Star
+                    className={`h-3.5 w-3.5 ${
+                      activeDetailWatchlisted ? 'fill-[#C8A45D] text-[#C8A45D]' : ''
+                    }`}
+                  />
+                  {activeDetailWatchlisted ? 'Pinned' : 'Watchlist'}
+                </button>
+              )}
+
+              {onAddToPlanner && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAddToPlanner({
+                      economyItemId: activeDetailEcon?.id,
+                      en: activeDetail.en,
+                      pt: activeDetail.pt,
+                      category: activeDetailEcon?.category ?? 'custom',
+                      iconUrl: activeDetailEcon?.iconUrl ?? activeDetail.iconUrl,
+                      notes: 'Added from Glossary',
+                    })
+                  }
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2A2622] bg-[#141418] px-3 text-xs font-semibold text-[#E8E2D5] active:scale-95"
+                >
+                  <ClipboardPlus className="h-3.5 w-3.5 text-[#C8A45D]" />
+                  + Planner
+                </button>
+              )}
+
               {activeDetail.category === 'base' && activeDetail.itemClass && (
                 <button
                   type="button"
@@ -788,7 +1024,7 @@ export function GlossaryTab({
                     closeItemDetail();
                     onOpenInCrafting(clsId, baseId);
                   }}
-                  className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/60 bg-[#C8A45D]/20 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
                 >
                   <Hammer className="h-3.5 w-3.5" />
                   Open in Forge
@@ -804,7 +1040,7 @@ export function GlossaryTab({
                     closeItemDetail();
                     onOpenInCrafting(clsId, baseId);
                   }}
-                  className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/50 bg-[#C8A45D]/15 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#C8A45D]/50 bg-[#C8A45D]/15 px-3 text-xs font-semibold text-[#E5C682] active:scale-95"
                 >
                   <Hammer className="h-3.5 w-3.5" />
                   Base in Forge
@@ -823,7 +1059,7 @@ export function GlossaryTab({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C8A45D] px-3 text-xs font-bold text-[#0B0B0D] active:scale-95"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   PoE 2 Trade
@@ -832,6 +1068,142 @@ export function GlossaryTab({
             </div>
           </div>
         )}
+      </BottomSheet>
+
+      {/* ================================================================= */}
+      {/* REVERSE LIQUID EMOTION INSTILLING / ANOINT CALCULATOR SHEET       */}
+      {/* ================================================================= */}
+      <BottomSheet
+        open={anointModalOpen}
+        onClose={() => setAnointModalOpen(false)}
+        maxHeightClass="max-h-[86dvh]"
+        header={
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Droplets className="h-4 w-4 text-indigo-300" />
+              <div>
+                <h3 className="poe-serif text-base font-bold text-[#E5C682]">
+                  Instill / Anoint Calculator
+                </h3>
+                <p className="text-[11px] text-[#9E9587]">
+                  Select Liquid Emotions you own or search stats to find craftable Notables
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAnointModalOpen(false)}
+              aria-label="Close instill calculator"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2A2622] bg-[#0B0B0D] text-[#9E9587]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+          {/* Selectable Liquid Emotion Chips */}
+          <div className="shrink-0">
+            <div className="mb-1.5 flex items-center justify-between text-[10px] text-[#9E9587]">
+              <span>Filter by Liquid Emotions you own ({ownedEmotions.length || 'Any'})</span>
+              {ownedEmotions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOwnedEmotions([])}
+                  className="text-[#C8A45D] hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {LIQUID_EMOTION_TIERS.map((name) => {
+                const active = ownedEmotions.includes(name);
+                const info = getEmotionPriceInfo(name);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() =>
+                      setOwnedEmotions((prev) =>
+                        prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition active:scale-95 ${
+                      active
+                        ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
+                        : 'border-[#2A2622] bg-[#0E0E13] text-[#A8A092]'
+                    }`}
+                  >
+                    <span>{info.shortName}</span>
+                    {info.priceEx > 0 && (
+                      <span className="font-mono text-[9px] text-[#C8A45D]">
+                        {formatPriceSmart(info.priceEx, divineRate).primary}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Search Notable Name or Stat */}
+          <div className="relative shrink-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C8A45D]" />
+            <input
+              type="text"
+              value={anointSearch}
+              onChange={(e) => setAnointSearch(e.target.value)}
+              placeholder="Search Notable name or stat (e.g. Movement Speed, Crit, Mana)..."
+              className="h-10 w-full rounded-xl border border-[#2A2622] bg-[#0B0B0D] pl-9 pr-3 text-xs text-[#E8E2D5] placeholder:text-[#736B60] focus:border-[#C8A45D] focus:outline-none"
+            />
+          </div>
+
+          {/* Craftable Notables Results */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+            <div className="flex flex-col gap-1.5 pb-2">
+              {craftableNotables.length === 0 ? (
+                <div className="rounded-xl border border-[#2A2622] bg-[#0B0B0D] p-5 text-center text-xs text-[#9E9587]">
+                  {ownedEmotions.length > 0
+                    ? 'No Notables match only those Liquid Emotions. Select 1–2 more emotions or clear the filter.'
+                    : 'No matching Notables found.'}
+                </div>
+              ) : (
+                craftableNotables.map(({ entry, totalEx }) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => {
+                      setAnointModalOpen(false);
+                      openItemDetail(entry);
+                    }}
+                    className="flex flex-col gap-1 rounded-xl border border-[#2A2622] bg-[#111116] p-2.5 text-left transition hover:border-indigo-400/40 active:scale-[0.99]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-bold text-[#E5C682]">{entry.en}</span>
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-indigo-200">
+                        {totalEx > 0 ? formatPriceSmart(totalEx, divineRate).primary : '—'}
+                      </span>
+                    </div>
+                    <p className="line-clamp-2 text-[10px] leading-snug text-[#A8A092]">
+                      {entry.descriptionEn}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {(entry.anointEmotionsEn ?? []).map((em, idx) => (
+                        <span
+                          key={`${em}-${idx}`}
+                          className="rounded bg-indigo-950/60 px-1.5 py-0.5 text-[9px] font-medium text-indigo-200"
+                        >
+                          {shortEmotionLabel(em)}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       </BottomSheet>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   GAME_LANGUAGES,
   type BuildPlan,
   type GameLanguageCode,
+  type ScanHistoryItem,
   type WatchlistItem,
 } from '../../types/poe2';
 
@@ -20,6 +21,7 @@ const KEYS = {
   CUSTOM_PROFIT_BLUEPRINTS: 'poe2c_custom_profit_blueprints',
   PROFIT_PRICE_OVERRIDES: 'poe2c_profit_price_overrides',
   PROFIT_BASE_OVERRIDES: 'poe2c_profit_base_overrides',
+  SCAN_HISTORY: 'poe2c_scan_history',
 } as const;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
@@ -279,5 +281,25 @@ export const localStore = {
     all[leagueSlug] = leagueMap;
     safeWriteJson(KEYS.PROFIT_BASE_OVERRIDES, all);
     return leagueMap;
+  },
+
+  getScanHistory(): ScanHistoryItem[] {
+    return safeReadJson<ScanHistoryItem[]>(KEYS.SCAN_HISTORY, []);
+  },
+
+  addScanHistoryItem(item: ScanHistoryItem): ScanHistoryItem[] {
+    const prev = safeReadJson<ScanHistoryItem[]>(KEYS.SCAN_HISTORY, []);
+    const deduped = prev.filter(
+      (x) =>
+        (item.entryId ? x.entryId !== item.entryId : true) &&
+        x.en.toLowerCase() !== item.en.toLowerCase()
+    );
+    const next = [item, ...deduped].slice(0, 15);
+    safeWriteJson(KEYS.SCAN_HISTORY, next);
+    return next;
+  },
+
+  clearScanHistory(): void {
+    safeWriteJson(KEYS.SCAN_HISTORY, []);
   },
 };

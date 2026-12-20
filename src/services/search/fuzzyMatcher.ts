@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import type { DictionaryCategory, DictionaryEntry } from '../../types/poe2';
+import type { DictionaryCategory, DictionaryEntry, GameLanguageCode } from '../../types/poe2';
 import type { DetectedTooltipHint } from '../ocr/tooltipDetector';
 
 const QUEST_TEXT_MARKERS = [
@@ -122,9 +122,15 @@ export class BilingualFuzzyMatcher {
   private readonly entriesById: Map<string, IndexedDictionaryEntry>;
   private fuse: Fuse<IndexedDictionaryEntry> | null = null;
 
-  constructor(entries: DictionaryEntry[], localizedNames?: Record<string, string>) {
+  constructor(
+    entries: DictionaryEntry[],
+    localizedNames?: Record<string, string>,
+    gameLang?: GameLanguageCode
+  ) {
+    const allowPtFallback = !gameLang || gameLang === 'pt-BR';
     this.entries = entries.map((entry) => {
-      const localizedName = localizedNames?.[entry.id] ?? entry.pt ?? entry.en;
+      const localizedName =
+        localizedNames?.[entry.id] ?? (allowPtFallback ? entry.pt : entry.en) ?? entry.en;
       const locNormalized = normalizeForOcrMatch(localizedName);
       const enNormalized = normalizeForOcrMatch(entry.en);
       const locSkeleton = toOcrSkeleton(locNormalized);
@@ -235,7 +241,7 @@ export class BilingualFuzzyMatcher {
 
     const addCandidate = (text: string, lineRank: number) => {
       const norm = normalizeForOcrMatch(text);
-      if (norm.length < 4 || norm.length > 56 || seen.has(norm) || UI_NOISE_LINES.has(norm)) {
+      if (norm.length < 3 || norm.length > 56 || seen.has(norm) || UI_NOISE_LINES.has(norm)) {
         return;
       }
       seen.add(norm);
@@ -253,7 +259,7 @@ export class BilingualFuzzyMatcher {
       for (let win = Math.min(4, words.length); win >= 1; win--) {
         for (let start = 0; start <= words.length - win; start++) {
           const phrase = words.slice(start, start + win).join(' ');
-          if (phrase.length >= 5) {
+          if (phrase.length >= 3) {
             addCandidate(phrase, idx);
           }
         }
@@ -281,18 +287,20 @@ export class BilingualFuzzyMatcher {
       const linePenalty = lineRank * 0.03;
 
       // 1) Fast skeleton & bounded-Levenshtein pass across PoE 2 entries (handles Ç->G, J->I, O->G, missing spaces)
+      //    Exact 3-char matches (e.g. "Arc", "Pin") require dist === 0 so they never hallucinate!
       for (const entry of candidateEntries) {
         const targets = [entry.locCompact, entry.enCompact];
         for (const target of targets) {
-          if (target.length < 4) continue;
+          if (target.length < 3) continue;
           const lenDiff = Math.abs(candCompact.length - target.length);
-          const maxEdits = target.length >= 10 ? 3 : target.length >= 7 ? 2 : 1;
+          const maxEdits =
+            target.length <= 3 ? 0 : target.length >= 10 ? 3 : target.length >= 7 ? 2 : 1;
           if (lenDiff > maxEdits) continue;
 
           const dist = candCompact === target ? 0 : levenshtein(candCompact, target, maxEdits);
           if (dist <= maxEdits) {
             const editRatio = dist / Math.max(target.length, candCompact.length);
-            const shortPenalty = target.length < 7 ? 0.08 : 0;
+            const shortPenalty = target.length < 7 && dist > 0 ? 0.08 : 0;
             const score = Math.min(0.36, editRatio * 0.85 + linePenalty + shortPenalty);
             if (score > 0.34) continue;
             const prev = bestById.get(entry.id);

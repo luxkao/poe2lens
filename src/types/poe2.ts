@@ -57,6 +57,8 @@ export interface DictionaryEntry {
   /** For Base Items: drop level & fixed implicit */
   dropLevel?: number;
   implicitEn?: string;
+  /** For Passive Notables: exact 3 PoE 2 Liquid Emotions required to instill onto an amulet */
+  anointEmotionsEn?: [string, string, string];
   itemClass?: string;
   baseTypeEn?: string;
   iconUrl?: string;
@@ -223,7 +225,21 @@ export interface WatchlistItem {
   category: EconomyCategory;
   iconUrl?: string;
   targetPriceExalted?: number;
+  /** 'below' triggers when price <= target (buy alert, default); 'above' triggers when price >= target (sell alert) */
+  targetDirection?: 'below' | 'above';
   addedAt: string;
+}
+
+export interface ScanHistoryItem {
+  id: string;
+  entryId?: string;
+  en: string;
+  pt: string;
+  category: DictionaryCategory;
+  rarity?: ItemRarity;
+  iconUrl?: string;
+  priceExalted?: number;
+  scannedAt: string;
 }
 
 export interface PlannerItem {

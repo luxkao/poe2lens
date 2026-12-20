@@ -499,6 +499,12 @@ function buildParameterizedRoutes(params: {
       : spec.finisherOmenId === 'omen-sinistral-exaltation'
       ? 'Presságio da Exaltação Sinistral'
       : 'Presságio da Exaltação Maior';
+  const omenNameEn =
+    spec.finisherOmenId === 'omen-dextral-exaltation'
+      ? 'Omen of Dextral Exaltation'
+      : spec.finisherOmenId === 'omen-sinistral-exaltation'
+      ? 'Omen of Sinistral Exaltation'
+      : 'Omen of Greater Exaltation';
 
   const routes: BlueprintAlternativeRoute[] = [];
 
@@ -518,9 +524,12 @@ function buildParameterizedRoutes(params: {
         currencyQtyPerTry: 1,
         consumesBaseOnFail: false,
         fallbackHitChance: 1.0,
+        instructionEn: `Buy a Magic ${base.en} (ilvl ${spec.minIlvl}+) with ${spec.primaryShortEn}, then apply ${ess.nameEn} to upgrade to Rare.`,
         instructionPt: `Compre ${baseLabelPt} Mágico ilvl ${spec.minIlvl}+ já com ${spec.primaryShortPt} e aplique ${ess.namePt} (${ess.grantedSummaryPt}).`,
+        stopConditionEn: 'Deterministic Step 1 (100%): guarantees both anchor mods with zero wasted bases.',
         stopConditionPt: 'Passo 1 determinístico (100%): garante 2 mods principais sem queimar bases.',
         salvageKind: 'keep-as-is',
+        salvageNoteEn: 'No base is destroyed on this step.',
         salvageNotePt: 'Nenhuma base perdida nesta etapa.',
       },
       {
@@ -538,9 +547,12 @@ function buildParameterizedRoutes(params: {
           : {}),
         rollsPerTry: 2,
         fallbackHitChance: 0.32,
+        instructionEn: `Apply ${omenNameEn} + Exalted Orb targeting ${spec.finisherShortEn} and fill open affix slots.`,
         instructionPt: `Use ${omenNamePt} + Exalted Orb buscando ${spec.finisherShortPt} e complete os slots livres.`,
+        stopConditionEn: `Stop once you land 3–4 strong mods (${spec.primaryShortEn} + ${spec.finisherShortEn}).`,
         stopConditionPt: `Pare assim que fechar 3–4 mods úteis (${spec.primaryShortPt} + ${spec.finisherShortPt}).`,
         salvageKind: 'liquidate-market',
+        salvageNoteEn: 'If the slam lands mediocre mods, resell the Rare on Trade to recover ~35% of capital.',
         salvageNotePt: 'Se o slam final vier mediano, revenda o raro no mercado para recuperar ~35% do capital.',
       },
     ];
@@ -574,9 +586,12 @@ function buildParameterizedRoutes(params: {
         : {}),
       ...(spec.primaryMaxTier ? { targetMaxTier: spec.primaryMaxTier } : {}),
       fallbackHitChance: 0.05,
+      instructionEn: `Roll Normal ${base.en} bases (ilvl ${spec.minIlvl}+) with Transmutation + Augmentation targeting ${spec.primaryShortEn}.`,
       instructionPt: `Role bases brancas de ${baseLabelPt} ilvl ${spec.minIlvl}+ com Transmutation + Augmentation buscando ${spec.primaryShortPt}.`,
+      stopConditionEn: `If ${spec.primaryShortEn} misses, stash the Magic base for 3-to-1 Reforging Bench recycling.`,
       stopConditionPt: `Se não bater ${spec.primaryShortPt}, separe a base para reciclar 3-para-1 na Bancada de Reforja.`,
       salvageKind: 'reforge-3to1',
+      salvageNoteEn: 'Recycle 3 failed bases on the Reforging Bench to recover 33% of base cost.',
       salvageNotePt: 'Recicle 3 bases falhadas na Reforging Bench para reduzir 33% do gasto com bases.',
     },
     ...(essenceValid && ess
@@ -599,16 +614,19 @@ function buildParameterizedRoutes(params: {
               : {}),
             rollsPerTry: 2,
             fallbackHitChance: 0.32,
+            instructionEn: `Upgrade to Rare with ${ess.nameEn} and finish with ${omenNameEn} + Exalted Orbs.`,
             instructionPt: `Aplique ${ess.namePt} para subir para Raro garantindo ${ess.grantedSummaryPt} e finalize com ${omenNamePt} + Exalted.`,
+            stopConditionEn: `Stop as soon as you hit ${spec.primaryShortEn} + ${spec.finisherShortEn}.`,
             stopConditionPt: `Pare ao fechar ${spec.primaryShortPt} + ${spec.finisherShortPt}.`,
             salvageKind: 'liquidate-market' as const,
+            salvageNoteEn: 'Resell mediocre Rares on Trade to rotate currency.',
             salvageNotePt: 'Revenda resultados medianos no mercado para girar capital.',
           },
         ]
       : [
           {
             order: 2,
-            action: `Regal + ${omenNamePt}`,
+            action: `Regal + ${omenNameEn}`,
             currencyId: 'curr-regal-orb',
             currencyQtyPerTry: 1,
             extraCurrencies: [
@@ -621,9 +639,12 @@ function buildParameterizedRoutes(params: {
             targetModGroup: spec.finisherModGroup,
             rollsPerTry: 2,
             fallbackHitChance: 0.3,
+            instructionEn: `Upgrade with Regal Orb and finish with ${omenNameEn} + Exalted Orbs targeting ${spec.finisherShortEn}.`,
             instructionPt: `Suba para Raro com Regal Orb e complete com ${omenNamePt} + Exalted buscando ${spec.finisherShortPt}.`,
+            stopConditionEn: 'Stop if the Regal hits a usable mod and slams close 3+ strong mods.',
             stopConditionPt: 'Pare se o Regal vier útil e o slam fechar 3+ mods fortes.',
             salvageKind: 'liquidate-market' as const,
+            salvageNoteEn: 'Resell mediocre Rares or disenchant bricked bases into Regal Shards.',
             salvageNotePt: 'Revenda raros medianos ou desencante bases brickadas em Regal Shards.',
           },
         ]),
@@ -640,7 +661,7 @@ function buildParameterizedRoutes(params: {
     steps: whiteSteps,
   });
 
-  // Route 3: Semi-Rare + Omen Finisher
+  // Route 3: Semi-Rare + Omen Finisher (2-step so Step 2 reset properly cascades semi-rare base cost!)
   routes.push({
     id: 'semi-rare-omen',
     kind: 'semi-rare-omen',
@@ -652,7 +673,22 @@ function buildParameterizedRoutes(params: {
     steps: [
       {
         order: 1,
-        action: `Semi-Rare Finish (${omenNamePt} + Exalt)`,
+        action: `Buy Semi-Rare (${spec.primaryShortEn} + Open Slot)`,
+        currencyId: 'curr-exalted-orb',
+        currencyQtyPerTry: 0,
+        consumesBaseOnFail: false,
+        fallbackHitChance: 1.0,
+        instructionEn: `Buy a Rare ${base.en} (ilvl ${spec.minIlvl}+) that already has ${spec.primaryShortEn} and an open affix slot.`,
+        instructionPt: `Compre ${baseLabelPt} Raro ilvl ${spec.minIlvl}+ já com ${spec.primaryShortPt} e pelo menos 1 slot de afixo livre.`,
+        stopConditionEn: 'Confirm the target prefix/suffix side has an open slot before slamming.',
+        stopConditionPt: 'Confirme que o lado alvo (prefixo/sufixo) tem slot aberto antes de aplicar o Omen.',
+        salvageKind: 'keep-as-is',
+        salvageNoteEn: 'Entry purchase step — base cost is cascaded automatically if Step 2 bricks.',
+        salvageNotePt: 'Compra da base semi-pronta — o custo entra automaticamente na cascata se o Passo 2 falhar.',
+      },
+      {
+        order: 2,
+        action: `Semi-Rare Finish (${omenNameEn} + Exalt)`,
         currencyId: spec.finisherOmenId,
         currencyQtyPerTry: 1,
         extraCurrencies: [{ currencyId: 'curr-exalted-orb', qtyPerTry: 1 }],
@@ -665,9 +701,12 @@ function buildParameterizedRoutes(params: {
           : {}),
         rollsPerTry: 2,
         fallbackHitChance: 0.35,
-        instructionPt: `Compre ${baseLabelPt} Raro ilvl ${spec.minIlvl}+ já com ${spec.primaryShortPt} e slot aberto, e finalize com ${omenNamePt} + Exalted buscando ${spec.finisherShortPt}.`,
+        instructionEn: `Finish the Rare ${base.en} with ${omenNameEn} + Exalted Orb targeting ${spec.finisherShortEn}.`,
+        instructionPt: `Finalize o ${baseLabelPt} Raro com ${omenNamePt} + Exalted Orb buscando ${spec.finisherShortPt}.`,
+        stopConditionEn: 'If the slam misses, stop burning Omens — relist the semi-finished Rare.',
         stopConditionPt: 'Se errar o slam, não queime mais Omens — revenda o raro semi-pronto.',
         salvageKind: 'liquidate-market',
+        salvageNoteEn: 'Semi-finished Rares typically recover ~45% of their cost on Trade.',
         salvageNotePt: 'Raros semi-prontos retêm ~45% do valor de revenda no mercado.',
       },
     ],

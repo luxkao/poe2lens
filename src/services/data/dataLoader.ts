@@ -26,6 +26,8 @@ interface FetchOptions<T> {
   staleWhileRevalidate?: boolean;
   /** Optional callback invoked if background revalidation retrieves fresh data. */
   onBackgroundUpdate?: (fresh: T) => void;
+  /** Optional callback invoked if background revalidation fails (e.g. offline mode). */
+  onBackgroundError?: (err: unknown) => void;
 }
 
 async function fetchJsonWithOfflineFallback<T>(
@@ -33,7 +35,12 @@ async function fetchJsonWithOfflineFallback<T>(
   cacheKey: string,
   options: FetchOptions<T> = {}
 ): Promise<{ data: T; fromCache: boolean }> {
-  const { forceRefresh = false, staleWhileRevalidate = false, onBackgroundUpdate } = options;
+  const {
+    forceRefresh = false,
+    staleWhileRevalidate = false,
+    onBackgroundUpdate,
+    onBackgroundError,
+  } = options;
   const url = buildDataUrl(relativePath);
 
   const fetchNetwork = async (bypassHttpCache: boolean): Promise<T> => {
@@ -55,8 +62,8 @@ async function fetchJsonWithOfflineFallback<T>(
         .then((fresh) => {
           onBackgroundUpdate?.(fresh);
         })
-        .catch(() => {
-          // Offline or transient network error — keep cached data silently
+        .catch((err) => {
+          onBackgroundError?.(err);
         });
       return { data: cached, fromCache: false };
     }

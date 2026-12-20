@@ -294,15 +294,14 @@ function summarizeMarketSnapshot(
   const nowMs = Date.now();
 
   for (const l of raw.listings) {
+    const converted = toExalted(l.amount, l.currency, fx.divineRate, fx.chaosRate);
+    if (converted === null) continue;
     const acctKey = l.account ? l.account.toLowerCase() : null;
     if (acctKey) {
       if (uniqueAccounts.has(acctKey)) continue;
       uniqueAccounts.add(acctKey);
     }
-    const converted = toExalted(l.amount, l.currency, fx.divineRate, fx.chaosRate);
-    if (converted !== null) {
-      pricesEx.push(converted);
-    }
+    pricesEx.push(converted);
     if (l.indexed) {
       const ts = Date.parse(l.indexed);
       if (Number.isFinite(ts) && ts <= nowMs) {
@@ -593,13 +592,10 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
       return jsonResponse(summarizeMarketSnapshot(emptyRaw, fx, false), origin, 200, true);
     }
 
-    // Fetch up to 20 listings (chunks of 10 per GGG Trade 2 fetch limit)
-    const chunks = [allIds.slice(0, 10), ...(allIds.length > 10 ? [allIds.slice(10, 20)] : [])];
+    // Fetch up to 10 collapsed unique-seller listings in a single GGG Trade 2 fetch call
     const listings: RawListingRecord[] = [];
-
-    for (let c = 0; c < chunks.length; c++) {
-      const chunkIds = chunks[c];
-      const fetchUrl = `https://www.pathofexile.com/api/trade2/fetch/${chunkIds.join(
+    {
+      const fetchUrl = `https://www.pathofexile.com/api/trade2/fetch/${allIds.join(
         ','
       )}?query=${encodeURIComponent(searchData.id)}&realm=poe2`;
       let fetchRes = await fetch(fetchUrl, {
@@ -609,7 +605,7 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
 
       // GGG's short /fetch bucket is 12:4:10 on shared Cloudflare egress IPs.
       // If we get a transient 429 with Retry-After <= 4s (or absent), pause briefly and retry once!
-      if (fetchRes.status === 429 && c === 0) {
+      if (fetchRes.status === 429) {
         const retryHdr = Number(fetchRes.headers.get('retry-after') ?? '0');
         if (!Number.isFinite(retryHdr) || retryHdr <= 4) {
           const pauseMs =
@@ -625,35 +621,32 @@ export async function handleMarketValidateRequest(context: CfContext): Promise<R
       }
 
       if (!fetchRes.ok) {
-        if (c === 0) {
-          const retryAfterRaw = Number(fetchRes.headers.get('retry-after') ?? '0');
-          const retryAfterSeconds =
-            Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
-              ? Math.ceil(retryAfterRaw)
-              : undefined;
-          return jsonResponse(
-            {
-              available: false,
-              reason: fetchRes.status === 429 ? 'ggg_rate_limited' : `fetch_http_${fetchRes.status}`,
-              ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
-              league: tradeLeague,
-              baseItemEn: base,
-              rarity,
-              minIlvl,
-              lowestListingExalted: null,
-              medianExalted: null,
-              conservativeSellExalted: null,
-              listingCount: totalCount,
-              liquidity: 'low',
-              tradeSearchUrl,
-              checkedAt,
-            },
-            origin,
-            200,
-            false
-          );
-        }
-        break; // Keep first 10 listings if second chunk hits rate limit
+        const retryAfterRaw = Number(fetchRes.headers.get('retry-after') ?? '0');
+        const retryAfterSeconds =
+          Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
+            ? Math.ceil(retryAfterRaw)
+            : undefined;
+        return jsonResponse(
+          {
+            available: false,
+            reason: fetchRes.status === 429 ? 'ggg_rate_limited' : `fetch_http_${fetchRes.status}`,
+            ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+            league: tradeLeague,
+            baseItemEn: base,
+            rarity,
+            minIlvl,
+            lowestListingExalted: null,
+            medianExalted: null,
+            conservativeSellExalted: null,
+            listingCount: totalCount,
+            liquidity: 'low',
+            tradeSearchUrl,
+            checkedAt,
+          },
+          origin,
+          200,
+          false
+        );
       }
 
       const fetchData = (await fetchRes.json()) as {

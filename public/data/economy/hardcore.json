@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-20T15:36:02.781Z",
+  "updatedAt": "2026-12-20T16:12:23.563Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -934,6 +934,279 @@
         5
       ],
       "volume": 1
+    },
+    {
+      "id": "liquid-ire",
+      "dictionaryId": "liquid-ire",
+      "en": "Diluted Liquid Ire",
+      "pt": "Ira Líquida Diluída",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZElyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/623d6e522b/DilutedDistilledIre.png",
+      "priceExalted": 3,
+      "priceDivine": 0.008,
+      "change7d": 1566.7,
+      "sparkline7d": [
+        0.18,
+        0.18,
+        0.18,
+        0.17,
+        0.18,
+        0.18,
+        0.18
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-guilt",
+      "dictionaryId": "liquid-guilt",
+      "en": "Diluted Liquid Guilt",
+      "pt": "Culpa Líquida Diluída",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEd1aWx0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddbd513a9b/DilutedDistilledGuilt.png",
+      "priceExalted": 0.5,
+      "priceDivine": 0.001,
+      "change7d": 100,
+      "sparkline7d": [
+        0.25,
+        0.26,
+        0.25,
+        0.24,
+        0.24,
+        0.25,
+        0.25
+      ],
+      "volume": 12
+    },
+    {
+      "id": "liquid-greed",
+      "dictionaryId": "liquid-greed",
+      "en": "Diluted Liquid Greed",
+      "pt": "Ganância Líquida Diluída",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEdyZWVkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddec210bbb/DilutedDistilledGreed.png",
+      "priceExalted": 0.25,
+      "priceDivine": 0.001,
+      "change7d": -41.9,
+      "sparkline7d": [
+        0.43,
+        0.44,
+        0.43,
+        0.42,
+        0.42,
+        0.44,
+        0.43
+      ],
+      "volume": 8
+    },
+    {
+      "id": "liquid-paranoia",
+      "dictionaryId": "liquid-paranoia",
+      "en": "Liquid Paranoia",
+      "pt": "Paranoia Líquida",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkUGFyYW5vaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/279e807e8f/DistilledParanoia.png",
+      "priceExalted": 1,
+      "priceDivine": 0.003,
+      "change7d": -40.8,
+      "sparkline7d": [
+        1.69,
+        1.75,
+        1.72,
+        1.67,
+        1.68,
+        1.76,
+        1.73
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-envy",
+      "dictionaryId": "liquid-envy",
+      "en": "Liquid Envy",
+      "pt": "Inveja Líquida",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRW52eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/abf219916e/DistilledEnvy.png",
+      "priceExalted": 3,
+      "priceDivine": 0.008,
+      "change7d": 134.4,
+      "sparkline7d": [
+        1.28,
+        1.32,
+        1.3,
+        1.26,
+        1.27,
+        1.32,
+        1.3
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-disgust",
+      "dictionaryId": "liquid-disgust",
+      "en": "Liquid Disgust",
+      "pt": "Desgosto Líquido",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGlzZ3VzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f462426de0/DistilledDisgust.png",
+      "priceExalted": 29.8,
+      "priceDivine": 0.083,
+      "change7d": 846,
+      "sparkline7d": [
+        3.15,
+        3.26,
+        3.21,
+        3.11,
+        3.15,
+        3.29,
+        3.24
+      ],
+      "volume": 4
+    },
+    {
+      "id": "liquid-despair",
+      "dictionaryId": "liquid-despair",
+      "en": "Liquid Despair",
+      "pt": "Desespero Líquido",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGVzcGFpciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c676bf7dae/DistilledDespair.png",
+      "priceExalted": 773.3,
+      "priceDivine": 2.16,
+      "change7d": 10075,
+      "sparkline7d": [
+        7.6,
+        7.9,
+        7.8,
+        7.6,
+        7.7,
+        8,
+        7.9
+      ],
+      "volume": 3
+    },
+    {
+      "id": "liquid-fear",
+      "dictionaryId": "liquid-fear",
+      "en": "Concentrated Liquid Fear",
+      "pt": "Medo Líquido Concentrado",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkRmVhciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2c3300fcdf/ConcentratedDistilledFear.png",
+      "priceExalted": 1800,
+      "priceDivine": 5.028,
+      "change7d": 8119.2,
+      "sparkline7d": [
+        21.9,
+        22.8,
+        22.5,
+        21.9,
+        22.2,
+        23.3,
+        23
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-suffering",
+      "dictionaryId": "liquid-suffering",
+      "en": "Concentrated Liquid Suffering",
+      "pt": "Sofrimento Líquido Concentrado",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkU3VmZmVyaW5nIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/10b12c3875/ConcentratedDistilledSuffering.png",
+      "priceExalted": 1222.5,
+      "priceDivine": 3.415,
+      "change7d": 2306.5,
+      "sparkline7d": [
+        50.8,
+        52.9,
+        52.4,
+        51,
+        51.9,
+        54.5,
+        54
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-isolation",
+      "dictionaryId": "liquid-isolation",
+      "en": "Concentrated Liquid Isolation",
+      "pt": "Isolamento Líquido Concentrado",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkSXNvbGF0aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/44ca2d19b9/ConcentratedDistilledIsolation.png",
+      "priceExalted": 17000,
+      "priceDivine": 47.486,
+      "change7d": 14090.3,
+      "sparkline7d": [
+        119.8,
+        125.2,
+        124.4,
+        121.3,
+        123.9,
+        130.5,
+        129.6
+      ],
+      "volume": 1
+    },
+    {
+      "id": "liquid-contempt",
+      "dictionaryId": "liquid-contempt",
+      "en": "Potent Liquid Contempt",
+      "pt": "Desprezo Líquido Potente",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQmVhc3RFbW90aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d126680055/UniqueBeastEmotion.png",
+      "priceExalted": 86.4,
+      "priceDivine": 0.241,
+      "change7d": 5.1,
+      "sparkline7d": [
+        82.2,
+        85.5,
+        84.5,
+        82,
+        83.4,
+        87.4,
+        86.4
+      ],
+      "volume": 890
+    },
+    {
+      "id": "liquid-ferocity",
+      "dictionaryId": "liquid-ferocity",
+      "en": "Potent Liquid Ferocity",
+      "pt": "Ferocidade Líquida Potente",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQ29uc3RydWN0c0Vtb3Rpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c4ddf1e927/UniqueConstructsEmotion.png",
+      "priceExalted": 118.8,
+      "priceDivine": 0.332,
+      "change7d": 6.7,
+      "sparkline7d": [
+        111.3,
+        116.1,
+        115,
+        112,
+        114.1,
+        119.9,
+        118.8
+      ],
+      "volume": 740
+    },
+    {
+      "id": "liquid-melancholy",
+      "dictionaryId": "liquid-melancholy",
+      "en": "Potent Liquid Melancholy",
+      "pt": "Melancolia Líquida Potente",
+      "category": "currency",
+      "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlSHVtYW5zRW1vdGlvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/68f4574c82/UniqueHumansEmotion.png",
+      "priceExalted": 172.8,
+      "priceDivine": 0.483,
+      "change7d": 7.5,
+      "sparkline7d": [
+        160.7,
+        167.9,
+        166.5,
+        162.3,
+        165.5,
+        174.2,
+        172.8
+      ],
+      "volume": 480
     },
     {
       "id": "rune-iron",

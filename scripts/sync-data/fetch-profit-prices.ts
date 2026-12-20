@@ -246,6 +246,15 @@ async function queryDirectGggTrade2(params: {
       signal: AbortSignal.timeout(12000),
     });
 
+    const fetchCooldownMs = computeRequiredCooldownMs(
+      fetchRes.headers.get('x-rate-limit-ip'),
+      fetchRes.headers.get('x-rate-limit-ip-state'),
+      fetchRes.headers.get('retry-after')
+    );
+    if (fetchCooldownMs > 0) {
+      driver.nextAllowedAtMs = Math.max(driver.nextAllowedAtMs, Date.now() + fetchCooldownMs);
+    }
+
     if (fetchRes.status === 403) return { snapshot: null, blocked403: true, rateLimited: false };
     if (fetchRes.status === 429) return { snapshot: null, blocked403: false, rateLimited: true };
     if (!fetchRes.ok) return { snapshot: null, blocked403: false, rateLimited: false };
@@ -543,9 +552,13 @@ async function main() {
       const missingRouteBaseCount = (bp: ProfitBlueprint): number => {
         const entry = nextPrices[bp.id];
         const synced = entry?.routeBasePricesExalted ?? {};
+        const checkedCounts = entry?.routeBaseCounts ?? {};
         let missing = 0;
         for (const r of bp.routes ?? []) {
-          if (typeof synced[r.kind] !== 'number') missing++;
+          // Treat any route already queried (even if 0 live listings existed) as checked so it doesn't starve other blueprints!
+          const alreadyChecked =
+            typeof synced[r.kind] === 'number' || typeof checkedCounts[r.kind] === 'number';
+          if (!alreadyChecked) missing++;
         }
         return missing;
       };

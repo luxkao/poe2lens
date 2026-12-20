@@ -1,5 +1,6 @@
 import {
   BellRing,
+  Calculator,
   Coins,
   ExternalLink,
   Plus,
@@ -9,7 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import { Sparkline } from '../../components/Sparkline';
 import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
@@ -44,19 +45,27 @@ interface MarketTabProps {
   localizedNames: Record<string, string>;
   watchlist: WatchlistItem[];
   highlightedItemId?: string | null;
+  initialProfitBlueprintId?: string;
+  initialProfitNonce?: number;
   profitBlueprints: ProfitBlueprint[];
   customProfitBlueprints: ProfitBlueprint[];
   profitPrices: LeagueProfitPricesDataset | null;
   profitPriceOverrides: Record<string, number>;
   profitBaseOverrides: Record<string, number>;
   onToggleWatchlist: (item: EconomyItem) => void;
-  onUpdateWatchlistTarget: (itemId: string, targetPriceExalted?: number) => void;
+  onRemoveWatchlistItem: (itemId: string) => void;
+  onUpdateWatchlistTarget: (
+    itemId: string,
+    targetPriceExalted?: number,
+    targetDirection?: 'below' | 'above'
+  ) => void;
   onAddToPlanner: (item: EconomyItem) => void;
   onSetProfitPriceOverride: (blueprintId: string, priceExalted: number | null) => void;
   onSetProfitBaseOverride: (blueprintId: string, baseCostExalted: number | null) => void;
   onSaveCustomBlueprint: (blueprint: ProfitBlueprint) => void;
   onDeleteCustomBlueprint: (blueprintId: string) => void;
   onOpenInCrafting: (itemClassId?: string, baseId?: string, minIlvl?: number) => void;
+  onOpenCurrencyCalc?: () => void;
 }
 
 const MARKET_CATEGORIES: Array<{ id: EconomyCategory | 'all'; label: string }> = [
@@ -84,12 +93,15 @@ export function MarketTab({
   localizedNames,
   watchlist,
   highlightedItemId,
+  initialProfitBlueprintId,
+  initialProfitNonce = 0,
   profitBlueprints,
   customProfitBlueprints,
   profitPrices,
   profitPriceOverrides,
   profitBaseOverrides,
   onToggleWatchlist,
+  onRemoveWatchlistItem,
   onUpdateWatchlistTarget,
   onAddToPlanner,
   onSetProfitPriceOverride,
@@ -97,6 +109,7 @@ export function MarketTab({
   onSaveCustomBlueprint,
   onDeleteCustomBlueprint,
   onOpenInCrafting,
+  onOpenCurrencyCalc,
 }: MarketTabProps) {
   const [subTab, setSubTab] = useState<MarketSubTab>('prices');
   const [profitMounted, setProfitMounted] = useState(false);
@@ -105,6 +118,8 @@ export function MarketTab({
   const deferredFilterText = useDeferredValue(filterText);
   const [editingTargetId, setEditingTargetId] = useState<string | null>(null);
   const [targetDraft, setTargetDraft] = useState('');
+  const [targetDirDraft, setTargetDirDraft] = useState<'below' | 'above'>('below');
+  const lastProfitNonceRef = useRef<number>(0);
 
   useEffect(() => {
     if (subTab === 'profit' && !profitMounted) {
@@ -113,9 +128,23 @@ export function MarketTab({
   }, [subTab, profitMounted]);
 
   useEffect(() => {
-    if (highlightedItemId) {
-      setSubTab('prices');
+    if (initialProfitNonce > 0 && initialProfitNonce !== lastProfitNonceRef.current) {
+      lastProfitNonceRef.current = initialProfitNonce;
+      setProfitMounted(true);
+      setSubTab('profit');
     }
+  }, [initialProfitNonce]);
+
+  useEffect(() => {
+    if (!highlightedItemId) return;
+    setSubTab('prices');
+    setCategory('all');
+    setFilterText('');
+    const raf = window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-market-item-id="${CSS.escape(highlightedItemId)}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [highlightedItemId]);
 
   const itemsById = useMemo(() => {
@@ -152,12 +181,11 @@ export function MarketTab({
       if (category !== 'all' && item.category !== category) return false;
       if (!q) return true;
       const loc =
-        (item.dictionaryId ? localizedNames[item.dictionaryId] : undefined) ?? item.pt;
-      return (
-        item.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q)
-      );
+        (item.dictionaryId ? localizedNames[item.dictionaryId] : undefined) ??
+        (gameLang === 'pt-BR' ? item.pt : item.en);
+      return item.en.toLowerCase().includes(q) || loc.toLowerCase().includes(q);
     });
-  }, [economy, category, deferredFilterText, localizedNames]);
+  }, [economy, category, deferredFilterText, localizedNames, gameLang]);
 
   const watchlistIds = useMemo(() => new Set(watchlist.map((w) => w.itemId)), [watchlist]);
 
@@ -176,9 +204,9 @@ export function MarketTab({
   const commitTarget = (itemId: string) => {
     const parsed = Number(targetDraft.replace(',', '.'));
     if (targetDraft.trim() === '' || Number.isNaN(parsed) || parsed <= 0) {
-      onUpdateWatchlistTarget(itemId, undefined);
+      onUpdateWatchlistTarget(itemId, undefined, targetDirDraft);
     } else {
-      onUpdateWatchlistTarget(itemId, parsed);
+      onUpdateWatchlistTarget(itemId, parsed, targetDirDraft);
     }
     setEditingTargetId(null);
   };
@@ -260,6 +288,8 @@ export function MarketTab({
             leagueName={leagueName}
             patch={patch}
             gameLang={gameLang}
+            initialBlueprintId={initialProfitBlueprintId}
+            initialBlueprintNonce={initialProfitNonce}
             onSetPriceOverride={onSetProfitPriceOverride}
             onSetBaseOverride={onSetProfitBaseOverride}
             onSaveCustomBlueprint={onSaveCustomBlueprint}
@@ -278,9 +308,23 @@ export function MarketTab({
         }
         aria-hidden={subTab !== 'prices'}
       >
-        <div className="flex items-center justify-between text-[11px] text-[#9E9587]">
-          <span className="font-semibold text-[#E5C682]">Exchange Rates • {economy.league}</span>
-          <span>{economy.source}</span>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-[#9E9587]">
+          <span className="truncate font-semibold text-[#E5C682]">
+            Exchange Rates • {economy.league}
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {onOpenCurrencyCalc && (
+              <button
+                type="button"
+                onClick={onOpenCurrencyCalc}
+                className="inline-flex items-center gap-1 rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/15 px-2 py-0.5 text-[10px] font-bold text-[#E5C682] active:scale-95"
+              >
+                <Calculator className="h-3 w-3" />
+                Split
+              </button>
+            )}
+            <span className="hidden sm:inline">{economy.source}</span>
+          </div>
         </div>
 
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -389,10 +433,13 @@ export function MarketTab({
               const live = itemsById.get(watch.itemId);
               const priceEx = live?.priceExalted ?? 0;
               const smart = formatPriceSmart(priceEx, divineRate);
+              const dir = watch.targetDirection ?? 'below';
               const targetReached =
                 typeof watch.targetPriceExalted === 'number' &&
                 priceEx > 0 &&
-                priceEx <= watch.targetPriceExalted;
+                (dir === 'above'
+                  ? priceEx >= watch.targetPriceExalted
+                  : priceEx <= watch.targetPriceExalted);
               const isEditing = editingTargetId === watch.itemId;
               const subtitle = getLocalizedSubtitle(live?.dictionaryId, watch.pt, watch.en);
 
@@ -452,17 +499,41 @@ export function MarketTab({
                     </div>
                   </div>
 
-                  {/* Target Price Bar */}
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#23201D] pt-2">
+                  {/* Target Price Bar + Trade / Planner / Delete */}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#23201D] pt-2">
                     {isEditing ? (
-                      <div className="flex flex-1 items-center gap-1.5">
+                      <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                        <div className="flex h-8 rounded-md border border-[#2A2622] bg-[#0B0B0D] p-0.5 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setTargetDirDraft('below')}
+                            className={`rounded px-1.5 ${
+                              targetDirDraft === 'below'
+                                ? 'bg-emerald-500/25 text-emerald-200'
+                                : 'text-[#8E867A]'
+                            }`}
+                          >
+                            ≤ Buy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTargetDirDraft('above')}
+                            className={`rounded px-1.5 ${
+                              targetDirDraft === 'above'
+                                ? 'bg-amber-500/25 text-amber-200'
+                                : 'text-[#8E867A]'
+                            }`}
+                          >
+                            ≥ Sell
+                          </button>
+                        </div>
                         <input
                           type="number"
                           inputMode="decimal"
                           value={targetDraft}
                           onChange={(e) => setTargetDraft(e.target.value)}
-                          placeholder="Target in Exalted"
-                          className="h-8 w-32 rounded-md border border-[#C8A45D] bg-[#0B0B0D] px-2 text-xs text-[#E8E2D5] focus:outline-none"
+                          placeholder="Exalted"
+                          className="h-8 w-24 rounded-md border border-[#C8A45D] bg-[#0B0B0D] px-2 text-xs text-[#E8E2D5] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -477,6 +548,7 @@ export function MarketTab({
                         type="button"
                         onClick={() => {
                           setEditingTargetId(watch.itemId);
+                          setTargetDirDraft(watch.targetDirection ?? 'below');
                           setTargetDraft(
                             watch.targetPriceExalted ? String(watch.targetPriceExalted) : ''
                           );
@@ -484,21 +556,47 @@ export function MarketTab({
                         className="text-[11px] text-[#C8A45D] underline decoration-dotted underline-offset-2"
                       >
                         {watch.targetPriceExalted
-                          ? `Target price: ≤ ${formatExalted(watch.targetPriceExalted)}`
-                          : '+ Set target price (Ex)'}
+                          ? `${dir === 'above' ? 'Sell alert: ≥' : 'Buy alert: ≤'} ${formatExalted(
+                              watch.targetPriceExalted
+                            )}`
+                          : '+ Set price alert (Ex)'}
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (live) onToggleWatchlist(live);
-                      }}
-                      aria-label={`Remove ${watch.en} from Watchlist`}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#8E867A] hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {live && (
+                        <button
+                          type="button"
+                          onClick={() => onAddToPlanner(live)}
+                          className="inline-flex h-7 items-center gap-0.5 rounded-md border border-[#2A2622] bg-[#141418] px-2 text-[10px] font-semibold text-[#D6CFC2] active:scale-95"
+                        >
+                          <Plus className="h-3 w-3 text-[#C8A45D]" />
+                          Plan
+                        </button>
+                      )}
+                      <a
+                        href={buildOfficialPoE2TradeUrl({
+                          leagueName,
+                          itemNameEn: watch.en,
+                          baseTypeEn: live?.baseTypeEn,
+                          isUnique: watch.category === 'unique',
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-7 items-center gap-0.5 rounded-md border border-[#C8A45D]/40 bg-[#C8A45D]/12 px-2 text-[10px] font-semibold text-[#E5C682] active:scale-95"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Trade
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveWatchlistItem(watch.itemId)}
+                        aria-label={`Remove ${watch.en} from Watchlist`}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-[#8E867A] hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -557,6 +655,7 @@ export function MarketTab({
             return (
               <div
                 key={item.id}
+                data-market-item-id={item.id}
                 className={`poe-card poe-list-item rounded-xl p-3 transition ${
                   isHighlighted ? 'ring-2 ring-[#C8A45D]' : ''
                 }`}

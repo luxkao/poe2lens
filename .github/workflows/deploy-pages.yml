@@ -4,7 +4,10 @@ on:
   push:
     branches: ['main']
   workflow_run:
-    workflows: ['Sync PoE 2 Economy', 'Sync PoE 2 Game Data']
+    workflows:
+      - 'Sync PoE 2 Economy'
+      - 'Sync PoE 2 Game Data'
+      - 'Sync PoE 2 Profit Crafting Prices'
     types: [completed]
   workflow_dispatch:
 

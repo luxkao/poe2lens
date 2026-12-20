@@ -1,8 +1,10 @@
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardPlus,
   Dices,
   ExternalLink,
   Hammer,
@@ -13,7 +15,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { GameItemIcon } from '../../components/GameItemIcon';
 import {
@@ -30,6 +32,7 @@ import { buildOfficialPoE2TradeUrl } from '../../services/trade/tradeUrl';
 import type {
   CraftingDataset,
   CraftingItemClass,
+  EconomyCategory,
   GameLanguageCode,
   LeagueEconomyData,
   ModSlot,
@@ -45,6 +48,16 @@ interface CraftingTabProps {
   preselectedClassId?: string;
   preselectedBaseId?: string;
   preselectedIlvl?: number;
+  prefillNonce?: number;
+  onAddMatsToPlanner?: (item: {
+    economyItemId?: string;
+    en: string;
+    pt: string;
+    category: EconomyCategory | 'custom';
+    iconUrl?: string;
+    quantity?: number;
+    notes?: string;
+  }) => void;
 }
 
 type ForgeRarity = 'magic' | 'rare';
@@ -73,8 +86,12 @@ export function CraftingTab({
   preselectedClassId,
   preselectedBaseId,
   preselectedIlvl,
+  prefillNonce = 0,
+  onAddMatsToPlanner,
 }: CraftingTabProps) {
   const divineRate = economy?.rates.divineInExalted ?? 300;
+  const lastAppliedNonceRef = useRef<number>(0);
+  const [matsAddedToast, setMatsAddedToast] = useState(false);
   // Diegetic Forge state: starts empty until user taps '+' (or arrives from Scanner/Glossary)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [selectedBaseId, setSelectedBaseId] = useState<string | null>(null); // null = Any base of class
@@ -108,15 +125,28 @@ export function CraftingTab({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [expandedModGroupId, setExpandedModGroupId] = useState<string | null>(null);
 
-  // Handle deep-link from Scanner, Glossary, or Profit Craft
+  // Handle one-shot deep-link from Scanner, Glossary, or Profit Craft (normalizing base-* <-> b-* IDs!)
   useEffect(() => {
-    if (!crafting) return;
+    if (!crafting || prefillNonce <= 0 || prefillNonce === lastAppliedNonceRef.current) return;
+    lastAppliedNonceRef.current = prefillNonce;
     if (preselectedClassId) {
       const targetClass = crafting.itemClasses.find((c) => c.id === preselectedClassId);
       if (targetClass) {
         setSelectedClassId(targetClass.id);
         setPickerSlotGroup(targetClass.slotGroup);
-        setSelectedBaseId(preselectedBaseId ?? null);
+        let resolvedBaseId: string | null = null;
+        if (preselectedBaseId) {
+          const stripPrefix = (s: string) => s.replace(/^(base-|b-)/i, '').toLowerCase();
+          const wantedSlug = stripPrefix(preselectedBaseId);
+          const matchedBase = targetClass.bases.find(
+            (b) =>
+              b.id === preselectedBaseId ||
+              stripPrefix(b.id) === wantedSlug ||
+              b.en.toLowerCase().replace(/[^a-z0-9]+/g, '-') === wantedSlug
+          );
+          resolvedBaseId = matchedBase?.id ?? null;
+        }
+        setSelectedBaseId(resolvedBaseId);
         setPrefixSlots(EMPTY_THREE);
         setSuffixSlots(EMPTY_THREE);
         setSpecialModifierId(null);
@@ -125,7 +155,7 @@ export function CraftingTab({
     if (typeof preselectedIlvl === 'number' && preselectedIlvl >= 1) {
       setIlvl(Math.min(84, preselectedIlvl));
     }
-  }, [crafting, preselectedClassId, preselectedBaseId, preselectedIlvl]);
+  }, [crafting, preselectedClassId, preselectedBaseId, preselectedIlvl, prefillNonce]);
 
   const activeClass = useMemo(() => {
     if (!crafting || !selectedClassId) return null;
@@ -175,6 +205,28 @@ export function CraftingTab({
     }
     return map;
   }, [allClassMods]);
+
+  // Reconcile slotted mods when ilvl drops so locked higher tiers cleanly fall back to ANY eligible tier!
+  useEffect(() => {
+    const reconcile = (
+      slots: [SlottedMod | null, SlottedMod | null, SlottedMod | null]
+    ): [SlottedMod | null, SlottedMod | null, SlottedMod | null] => {
+      let changed = false;
+      const next = slots.map((s) => {
+        if (!s || s.tierNum === null) return s;
+        const entry = modById.get(s.groupId);
+        if (!entry) return s;
+        if (!entry.availableTiers.some((t) => t.tier === s.tierNum)) {
+          changed = true;
+          return { ...s, tierNum: null };
+        }
+        return s;
+      }) as [SlottedMod | null, SlottedMod | null, SlottedMod | null];
+      return changed ? next : slots;
+    };
+    setPrefixSlots((prev) => reconcile(prev));
+    setSuffixSlots((prev) => reconcile(prev));
+  }, [modById]);
 
   const activeSpecialModifier = useMemo(() => {
     if (!crafting || !specialModifierId) return null;
@@ -257,8 +309,9 @@ export function CraftingTab({
       allClassMods,
       slottedTargets,
       economy,
+      rarity,
     });
-  }, [activeClass, allClassMods, slottedTargets, economy]);
+  }, [activeClass, allClassMods, slottedTargets, economy, rarity]);
 
   // Pool totals per slot (used for individual slot roll % badge)
   const slotPoolWeights = useMemo(() => {
@@ -292,7 +345,7 @@ export function CraftingTab({
     });
   }, [pickerActiveClass, deferredBaseSearch, gameLang, localizedNames]);
 
-  // Mod Picker filtered list
+  // Mod Picker filtered list (supports bilingual PT-BR search in addition to EN & tags!)
   const pickerModList = useMemo(() => {
     if (!modPickerTarget) return [];
     const q = deferredModSearch.trim().toLowerCase();
@@ -304,6 +357,7 @@ export function CraftingTab({
       if (!q) return true;
       return (
         group.labelEn.toLowerCase().includes(q) ||
+        (group.labelPt ? group.labelPt.toLowerCase().includes(q) : false) ||
         group.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
@@ -344,9 +398,9 @@ export function CraftingTab({
       openItemPicker();
       return;
     }
+    // Single-tap UX: tapping a Magic-locked slot switches to Rare AND opens the picker immediately!
     if (rarity === 'magic' && index > 0) {
       setRarity('rare');
-      return;
     }
     setModSearch('');
     setSelectedTags([]);
@@ -396,9 +450,74 @@ export function CraftingTab({
   const totalBaseCount = crafting.itemClasses.reduce((s, c) => s + c.bases.length, 0);
   const prefixPoolCount = allClassMods.filter((m) => m.group.slot === 'prefix').length;
   const suffixPoolCount = allClassMods.filter((m) => m.group.slot === 'suffix').length;
-  const alreadySlottedGroupIds = new Set(
-    [...prefixSlots, ...suffixSlots].filter(Boolean).map((s) => s!.groupId)
-  );
+
+  // Exclude the currently edited slot AND block duplicate RePoE modGroup across different slots!
+  const otherSlottedGroupIds = new Set<string>();
+  const otherSlottedModGroups = new Set<string>();
+  prefixSlots.forEach((s, idx) => {
+    if (!s) return;
+    if (modPickerTarget?.slot === 'prefix' && modPickerTarget.index === idx) return;
+    otherSlottedGroupIds.add(s.groupId);
+    const mg = modById.get(s.groupId)?.group.modGroup;
+    if (mg) otherSlottedModGroups.add(mg.toLowerCase());
+  });
+  suffixSlots.forEach((s, idx) => {
+    if (!s) return;
+    if (modPickerTarget?.slot === 'suffix' && modPickerTarget.index === idx) return;
+    otherSlottedGroupIds.add(s.groupId);
+    const mg = modById.get(s.groupId)?.group.modGroup;
+    if (mg) otherSlottedModGroups.add(mg.toLowerCase());
+  });
+
+  const handleAddForgeMatsToPlanner = () => {
+    if (!onAddMatsToPlanner || !markovPlan || !activeClass) return;
+    const ecoById = new Map((economy?.items ?? []).map((i) => [i.id, i]));
+    const addedIds = new Set<string>();
+
+    const pushCurrency = (id: string, fallbackName: string, qty: number) => {
+      if (addedIds.has(id)) return;
+      addedIds.add(id);
+      const live = ecoById.get(id);
+      onAddMatsToPlanner({
+        economyItemId: live?.id,
+        en: live?.en ?? fallbackName,
+        pt: live?.pt ?? fallbackName,
+        category: live?.category ?? 'currency',
+        iconUrl: live?.iconUrl,
+        quantity: qty,
+        notes: `Forge plan: ${activeBase?.en ?? activeClass.en} (ilvl ${ilvl}+)`,
+      });
+    };
+
+    for (const step of markovPlan.recommendedSteps) {
+      if (step.actionId.startsWith('essence:')) {
+        const essId = step.actionId.slice('essence:'.length);
+        pushCurrency(essId, markovPlan.compatibleEssenceName ?? 'Greater Essence', 1);
+      } else if (step.actionId === 'regal') {
+        pushCurrency('curr-regal-orb', 'Regal Orb', 2);
+      } else if (step.actionId === 'exalt') {
+        pushCurrency('curr-exalted-orb', 'Exalted Orb', 3);
+      } else if (step.actionId === 'sinistral-exalt') {
+        pushCurrency('omen-sinistral-exaltation', 'Omen of Sinistral Exaltation', 1);
+        pushCurrency('curr-exalted-orb', 'Exalted Orb', 2);
+      } else if (step.actionId === 'dextral-exalt') {
+        pushCurrency('omen-dextral-exaltation', 'Omen of Dextral Exaltation', 1);
+        pushCurrency('curr-exalted-orb', 'Exalted Orb', 2);
+      } else if (step.actionId === 'annul') {
+        pushCurrency('curr-orb-of-annulment', 'Orb of Annulment', 1);
+      } else if (step.actionId === 'whittling') {
+        pushCurrency('omen-whittling', 'Omen of Whittling', 1);
+        pushCurrency('curr-chaos-orb', 'Chaos Orb', 1);
+      }
+    }
+
+    if (addedIds.size === 0) {
+      pushCurrency('curr-exalted-orb', 'Exalted Orb', 2);
+    }
+
+    setMatsAddedToast(true);
+    window.setTimeout(() => setMatsAddedToast(false), 1800);
+  };
 
   // Render a single diegetic Prefix or Suffix slot bar
   const renderModSlotRow = (slot: ModSlot, index: 0 | 1 | 2, slotted: SlottedMod | null) => {
@@ -408,18 +527,18 @@ export function CraftingTab({
       activeSpecialModifier.effect.restrictSlot !== slot;
     const isPrefix = slot === 'prefix';
 
-    // 1) Locked state (Magic items only hold 1 Prefix & 1 Suffix — tap to upgrade to Rare!)
+    // 1) Locked state (Magic items only hold 1 Prefix & 1 Suffix — single tap upgrades to Rare & opens picker!)
     if (isLockedByMagic) {
       return (
         <button
           key={`${slot}-${index}`}
           type="button"
-          onClick={() => setRarity('rare')}
+          onClick={() => openModPicker(slot, index)}
           className="group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-[#2A241E]/80 bg-[#110F0D]/90 px-3 text-center transition hover:border-[#C8A45D]/40 active:scale-[0.99]"
         >
           <Lock className="h-3.5 w-3.5 text-[#756A5C] transition group-hover:text-[#C8A45D]" />
           <span className="poe-serif text-xs tracking-wide text-[#756A5C] transition group-hover:text-[#D6C6A5]">
-            Requires &ldquo;Rare&rdquo; Rarity
+            Tap to Switch to &ldquo;Rare&rdquo; &amp; Slot
           </span>
         </button>
       );
@@ -701,6 +820,8 @@ export function CraftingTab({
                       leagueName,
                       itemNameEn: activeBase.en,
                       baseTypeEn: activeBase.en,
+                      minIlvl: ilvl,
+                      rarity,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -882,7 +1003,7 @@ export function CraftingTab({
                   <strong className="font-mono text-[#E8E2D5]">
                     {formatPriceSmart(markovPlan.optimalEvCostExalted, divineRate).primary}
                   </strong>{' '}
-                  · P90{' '}
+                  · ≈P90{' '}
                   <strong className="font-mono text-amber-300">
                     {formatPriceSmart(markovPlan.p90CostExalted, divineRate).primary}
                   </strong>
@@ -999,6 +1120,30 @@ export function CraftingTab({
                       </div>
                     </div>
                   </div>
+                )}
+
+                {onAddMatsToPlanner && (
+                  <button
+                    type="button"
+                    onClick={handleAddForgeMatsToPlanner}
+                    className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition active:scale-[0.99] ${
+                      matsAddedToast
+                        ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300'
+                        : 'border-[#C8A45D]/45 bg-[#C8A45D]/15 text-[#E5C682]'
+                    }`}
+                  >
+                    {matsAddedToast ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Craft Materials Added to Planner
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardPlus className="h-3.5 w-3.5" />
+                        Add Mats to Planner
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
             )}
@@ -1340,7 +1485,13 @@ export function CraftingTab({
                 ) : (
                   pickerModList.map(({ group, availableTiers, totalGroupWeight }) => {
                     const isExpanded = expandedModGroupId === group.id;
-                    const usedElsewhere = alreadySlottedGroupIds.has(group.id);
+                    const usedElsewhere =
+                      otherSlottedGroupIds.has(group.id) ||
+                      otherSlottedModGroups.has(group.modGroup.toLowerCase());
+                    const showPtSub =
+                      gameLang === 'pt-BR' &&
+                      group.labelPt &&
+                      group.labelPt.toLowerCase() !== group.labelEn.toLowerCase();
                     const denom =
                       modPickerTarget.slot === 'prefix'
                         ? slotPoolWeights.prefix
@@ -1371,6 +1522,11 @@ export function CraftingTab({
                             <div className="text-xs font-semibold leading-snug text-[#E8E2D5]">
                               {group.labelEn}
                             </div>
+                            {showPtSub && (
+                              <div className="truncate text-[10px] text-[#A8A092]">
+                                ↔ {group.labelPt}
+                              </div>
+                            )}
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] leading-tight text-[#9E9587]">
                               <span className="font-mono text-[#E5C682]">~{pct}%</span>
                               <span>•</span>

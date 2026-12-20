@@ -6,13 +6,15 @@ import {
   getAvailableModsForClass,
 } from '../crafting/oddsCalculator';
 import {
-  computeFrameDiff,
-  FrameStabilityTracker,
-} from '../ocr/frameStability';
-import {
+  areBoxesEdgeStable,
   areBoxesStable,
+  boxIoU,
   computeVisibleVideoWindow,
+  detectTooltipInFrame,
+  patchMeanDiff,
+  sampleHeaderPatch3x3,
   smoothBox,
+  smoothBoxAdaptive,
 } from '../ocr/tooltipDetector';
 import {
   BilingualFuzzyMatcher,
@@ -21,9 +23,9 @@ import {
 import { buildOfficialPoE2TradeUrl } from '../trade/tradeUrl';
 import type { CraftingDataset, CraftingModGroup, DictionaryEntry } from '../../types/poe2';
 
-describe('FrameStabilityTracker (Zero-Click Scanner)', () => {
-  const solidFrame = (val: number) => {
-    const arr = new Uint8ClampedArray(64 * 4);
+describe('Live Lens Tooltip Detector & Stability Engine', () => {
+  const solidFrame = (w: number, h: number, val: number) => {
+    const arr = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < arr.length; i += 4) {
       arr[i] = val;
       arr[i + 1] = val;
@@ -33,34 +35,79 @@ describe('FrameStabilityTracker (Zero-Click Scanner)', () => {
     return arr;
   };
 
-  it('computes mean luminance diff accurately', () => {
-    expect(computeFrameDiff(solidFrame(100), solidFrame(100))).toBe(0);
-    expect(computeFrameDiff(solidFrame(100), solidFrame(150))).toBeCloseTo(50, 1);
+  it('computes 3x3 box-averaged header motion patch cleanly', () => {
+    const box = { x: 0.1, y: 0.1, w: 0.8, h: 0.2 };
+    const p1 = sampleHeaderPatch3x3(solidFrame(80, 120, 100), 80, 120, box);
+    const p2 = sampleHeaderPatch3x3(solidFrame(80, 120, 100), 80, 120, box);
+    const p3 = sampleHeaderPatch3x3(solidFrame(80, 120, 145), 80, 120, box);
+    expect(patchMeanDiff(p1, p2)).toBe(0);
+    expect(patchMeanDiff(p1, p3)).toBeCloseTo(45, 0);
   });
 
-  it('triggers scan automatically after >= 350ms of stable frames and waits for movement', () => {
-    const tracker = new FrameStabilityTracker({
-      diffThreshold: 10,
-      rearmMovementThreshold: 18,
-      stableDurationMs: 350,
-      cooldownMs: 1000,
-    });
+  it('holds micro-jitter inside deadzone and enforces strict per-edge frozen-anchor stability', () => {
+    const anchor = { x: 0.15, y: 0.22, w: 0.7, h: 0.35 };
+    const microJitter = { x: 0.154, y: 0.223, w: 0.696, h: 0.352 };
+    const topShifted = { x: 0.15, y: 0.26, w: 0.7, h: 0.35 };
 
-    const f1 = solidFrame(80);
-    expect(tracker.pushFrame(f1, 1000).shouldScan).toBe(false);
-    expect(tracker.pushFrame(solidFrame(82), 1200).state).toBe('stabilizing');
-    expect(tracker.pushFrame(solidFrame(81), 1400).shouldScan).toBe(false);
+    // Deadzone (< 0.009) prevents 1px hunting
+    expect(smoothBoxAdaptive(anchor, microJitter, false)).toEqual(anchor);
+    // Strict per-edge check accepts steady hold and rejects top-edge drift (prevents clipped titles!)
+    expect(areBoxesEdgeStable(anchor, microJitter)).toBe(true);
+    expect(areBoxesEdgeStable(anchor, topShifted)).toBe(false);
+    // Temporal IoU hysteresis score
+    expect(boxIoU(anchor, microJitter)).toBeGreaterThan(0.95);
+    expect(boxIoU(anchor, { x: 0.5, y: 0.5, w: 0.2, h: 0.2 })).toBeLessThan(0.2);
+  });
 
-    const ready = tracker.pushFrame(solidFrame(82), 1600);
-    expect(ready.shouldScan).toBe(true);
-    expect(ready.state).toBe('ready');
+  it('detects a centered PoE 2 Unique tooltip over bright Act 2 sand without false topClipped', () => {
+    const w = 144;
+    const h = 200;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    // Bright Act 2 desert sand background (RGB 170, 150, 115)
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = 170;
+      rgba[i + 1] = 150;
+      rgba[i + 2] = 115;
+      rgba[i + 3] = 255;
+    }
 
-    const waiting = tracker.pushFrame(solidFrame(82), 2500);
-    expect(waiting.shouldScan).toBe(false);
-    expect(waiting.state).toBe('waiting_movement');
+    const setPx = (x: number, y: number, r: number, g: number, b: number) => {
+      const idx = (y * w + x) * 4;
+      rgba[idx] = r;
+      rgba[idx + 1] = g;
+      rgba[idx + 2] = b;
+      rgba[idx + 3] = 255;
+    };
 
-    const moved = tracker.pushFrame(solidFrame(160), 2700);
-    expect(moved.state).toBe('moving');
+    // Draw dark Unique tooltip body (x: 34..110, y: 42..140) with copper ornate header (y: 42..56)
+    const x1 = 34;
+    const x2 = 110;
+    const y1 = 42;
+    const headerEnd = 56;
+    const y2 = 140;
+    for (let y = y1; y <= y2; y++) {
+      for (let x = x1; x <= x2; x++) {
+        const isBorder = x === x1 || x === x2 || y === y1 || y === y2 || y === headerEnd;
+        if (isBorder) {
+          setPx(x, y, 195, 118, 58); // Copper/gold border
+        } else if (y < headerEnd) {
+          setPx(x, y, 92, 46, 22); // Ornate Unique header fill
+        } else {
+          setPx(x, y, 12, 12, 16); // Dark tooltip body
+        }
+      }
+    }
+    // Draw a centered title text line inside the header (y: 47..51)
+    for (let x = 48; x <= 96; x += 3) {
+      for (let y = 47; y <= 51; y++) {
+        setPx(x, y, 224, 128, 62);
+      }
+    }
+
+    const detected = detectTooltipInFrame(rgba, w, h);
+    expect(detected).not.toBeNull();
+    expect(detected!.rarityHint).toBe('unique');
+    expect(detected!.topClipped).toBe(false);
   });
 });
 
@@ -117,8 +164,23 @@ describe('BilingualFuzzyMatcher (Multi-Language → EN + OCR Noise)', () => {
 
     const jaMatcher = new BilingualFuzzyMatcher(sampleEntries, {
       'curr-divine-orb': '神のオーブ',
-    });
+    }, 'ja');
     expect(jaMatcher.matchOcrOutput('神のオーブ', ['神のオーブ'])[0]?.entry.en).toBe('Divine Orb');
+    // Non-PT languages must NOT leak PT-BR fallback names for unmapped entries
+    expect(jaMatcher.getLocalizedName('uniq-ingenuity', '')).toBe('Ingenuity');
+
+    // Exact 3-character skill gems (e.g. "Arc") match accurately without substring hallucinations
+    const shortMatcher = new BilingualFuzzyMatcher([
+      ...sampleEntries,
+      {
+        id: 'g-arc',
+        en: 'Arc',
+        pt: 'Arco Voltaico',
+        category: 'skill_gem',
+        descriptionEn: 'Chaining lightning spell.',
+      },
+    ]);
+    expect(shortMatcher.matchOcrOutput('ARC', ['ARC'])[0]?.entry.en).toBe('Arc');
   });
   it('matches noisy TV OCR headers with decorative border junk and Ç->G / J->I confusions', () => {
     const tvEntries: DictionaryEntry[] = [

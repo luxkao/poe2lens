@@ -289,7 +289,10 @@ function convolveCostPmfs(a: CostProbPoint[], b: CostProbPoint[], maxBins = 80):
       const prob = ap * b[j].prob;
       if (prob <= 1e-10) continue;
       const cost = ac + b[j].cost;
-      const idx = Math.min(gridSize - 1, Math.floor(Math.sqrt(cost - minC) * invSqrtSpan));
+      const idx = Math.min(
+        gridSize - 1,
+        Math.floor(Math.sqrt(Math.max(0, cost - minC)) * invSqrtSpan)
+      );
       binProb[idx] += prob;
       binWeightedCost[idx] += cost * prob;
     }
@@ -395,6 +398,9 @@ export function buildTotalCraftCostPmf(params: {
   const { stepMetrics, baseCostExalted, baseConsumedOnStep1Fail, usesReforgeRecycling } = params;
 
   const firstStep = stepMetrics[0];
+  // Defensive handling: if a 1-step route sets `resetsToStep1OnFail` with `consumesBaseOnFail: false`,
+  // every failure restarts from buying a new base (with salvage credit), identical to a 2-step route!
+  const step0ResetsBase = Boolean(firstStep?.step.resetsToStep1OnFail && !baseConsumedOnStep1Fail);
   const s1UnitBase = baseConsumedOnStep1Fail
     ? baseCostExalted * (usesReforgeRecycling ? 2 / 3 : 1)
     : 0;
@@ -402,15 +408,17 @@ export function buildTotalCraftCostPmf(params: {
     ? baseCostExalted * (usesReforgeRecycling ? 1 / 3 : 0)
     : baseCostExalted;
 
-  let curPmf: CostProbPoint[] = firstStep
-    ? buildGeometricCostPmf(
-        firstStep.hitChance,
-        firstStep.costPerTryExalted + s1UnitBase,
-        s1FixedBase
-      )
-    : [{ cost: baseCostExalted, prob: 1 }];
+  let curPmf: CostProbPoint[] =
+    !firstStep || step0ResetsBase
+      ? [{ cost: baseCostExalted, prob: 1 }]
+      : buildGeometricCostPmf(
+          firstStep.hitChance,
+          firstStep.costPerTryExalted + s1UnitBase,
+          s1FixedBase
+        );
 
-  for (let i = 1; i < stepMetrics.length; i++) {
+  const loopStartIdx = step0ResetsBase ? 0 : 1;
+  for (let i = loopStartIdx; i < stepMetrics.length; i++) {
     const sm = stepMetrics[i];
     if (sm.step.resetsToStep1OnFail) {
       const p = Math.min(1, Math.max(0.001, sm.hitChance));
@@ -859,18 +867,20 @@ function evaluateSingleCraftRoute(params: {
   const usesReforgeRecycling = Boolean(
     baseConsumedOnStep1Fail && firstStep?.step.reforgeThreeToOne
   );
+  const step0ResetsBase = Boolean(firstStep?.step.resetsToStep1OnFail && !baseConsumedOnStep1Fail);
 
   // Exact sequential EV tracking across ALL steps (supports multi-step cascade & salvage credit)
   let evBaseRunning =
     baseConsumedOnStep1Fail && firstStep
       ? baseCostExalted * computeNetBasesNeeded(firstStep.expectedTries, usesReforgeRecycling)
       : baseCostExalted;
-  let evStepsRunning = firstStep ? firstStep.evStepCostExalted : 0;
+  let evStepsRunning = firstStep && !step0ResetsBase ? firstStep.evStepCostExalted : 0;
   let evSalvageCreditRunning = 0;
   let totalCascadeMult = 1;
   let anyCascade = false;
 
-  for (let i = 1; i < stepMetrics.length; i++) {
+  const evLoopStartIdx = step0ResetsBase ? 0 : 1;
+  for (let i = evLoopStartIdx; i < stepMetrics.length; i++) {
     const sm = stepMetrics[i];
     if (sm.step.resetsToStep1OnFail) {
       anyCascade = true;

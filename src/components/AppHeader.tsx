@@ -1,4 +1,4 @@
-import { Download, Globe, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
+import { Calculator, Download, Globe, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
 import {
   GAME_LANGUAGES,
   type GameLanguageCode,
@@ -17,6 +17,7 @@ interface AppHeaderProps {
   isOfflineCache: boolean;
   isRefreshing: boolean;
   onRefresh: () => void;
+  onOpenCurrencyCalc?: () => void;
   canInstallPwa: boolean;
   onInstallPwa: () => void;
 }
@@ -31,6 +32,7 @@ export function AppHeader({
   isOfflineCache,
   isRefreshing,
   onRefresh,
+  onOpenCurrencyCalc,
   canInstallPwa,
   onInstallPwa,
 }: AppHeaderProps) {
@@ -82,6 +84,17 @@ export function AppHeader({
               >
                 <Download className="h-3.5 w-3.5" />
                 Install
+              </button>
+            )}
+            {onOpenCurrencyCalc && (
+              <button
+                type="button"
+                onClick={onOpenCurrencyCalc}
+                aria-label="Open Currency Split Calculator"
+                title="Div / Ex / Chaos Split Calculator"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-[#2A2622] bg-[#141418] text-[#C8A45D] active:scale-95"
+              >
+                <Calculator className="h-3.5 w-3.5" />
               </button>
             )}
             <button
