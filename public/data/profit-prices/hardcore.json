@@ -1,7 +1,7 @@
 {
   "league": "Hardcore",
   "leagueSlug": "hardcore",
-  "updatedAt": "2026-12-20T18:25:58.463Z",
+  "updatedAt": "2026-12-20T23:35:55.706Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -224,49 +224,49 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-one-hand-sword-phys-as": {
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-one-hand-mace-phys-melee": {
       "blueprintId": "auto-one-hand-mace-phys-melee",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-talisman-phys-shapeshift": {
       "blueprintId": "auto-talisman-phys-shapeshift",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-buckler-evasion-life-res": {
       "blueprintId": "auto-buckler-evasion-life-res",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-crest-shield-ar-es-life": {
       "blueprintId": "auto-crest-shield-ar-es-life",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-targe-ar-ev-life-res": {
       "blueprintId": "auto-targe-ar-ev-life-res",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-20T18:25:58.463Z",
+      "updatedAt": "2026-12-20T23:35:55.706Z",
       "source": "Manual override mode (Trade API unavailable)"
     }
   }
