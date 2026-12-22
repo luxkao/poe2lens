@@ -3,12 +3,12 @@
   "league": "Standard",
   "leagueSlug": "standard",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-22T13:33:07.840Z",
+  "updatedAt": "2026-12-22T20:13:58.998Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 21,
-    "divineInChaos": 6.1,
-    "exaltedInChaos": 0.288
+    "divineInChaos": 16.8,
+    "exaltedInChaos": 0.8
   },
   "items": [
     {
@@ -28,9 +28,9 @@
         23.1,
         19.2,
         16,
-        19.4
+        20.5
       ],
-      "volume": 3
+      "volume": 7
     },
     {
       "id": "curr-exalted-orb",
@@ -51,7 +51,7 @@
         1,
         1
       ],
-      "volume": 135
+      "volume": 227
     },
     {
       "id": "curr-chaos-orb",
@@ -60,9 +60,9 @@
       "pt": "Orbe do Caos",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
-      "priceExalted": 3.47,
-      "priceDivine": 0.165,
-      "change7d": 52.9,
+      "priceExalted": 1.25,
+      "priceDivine": 0.06,
+      "change7d": -44.9,
       "sparkline7d": [
         2.27,
         1.8,
@@ -70,9 +70,9 @@
         4.69,
         3.52,
         2.99,
-        1.97
+        2.21
       ],
-      "volume": 1
+      "volume": 7
     },
     {
       "id": "curr-orb-of-annulment",
@@ -81,16 +81,16 @@
       "pt": "Orbe da Anulação",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQW5udWxsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2daba8ccca/AnnullOrb.png",
-      "priceExalted": 10,
-      "priceDivine": 0.476,
-      "change7d": 300,
+      "priceExalted": 25,
+      "priceDivine": 1.19,
+      "change7d": 900,
       "sparkline7d": [
         2.5,
         2.5,
         6,
         30.8,
         10,
-        10
+        12
       ],
       "volume": 1
     },
@@ -111,9 +111,9 @@
         4.69,
         4.31,
         5.6,
-        7.8
+        6.8
       ],
-      "volume": 3
+      "volume": 2
     },
     {
       "id": "curr-vaal-orb",
@@ -122,18 +122,18 @@
       "pt": "Orbe Vaal",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/72bc84396c/CurrencyVaal.png",
-      "priceExalted": 3.9,
-      "priceDivine": 0.186,
-      "change7d": 148.4,
+      "priceExalted": 4,
+      "priceDivine": 0.19,
+      "change7d": 154.8,
       "sparkline7d": [
         1.57,
         1,
         0.5,
         1.04,
         2.09,
-        2.2
+        2.9
       ],
-      "volume": 23
+      "volume": 14
     },
     {
       "id": "curr-regal-orb",
@@ -142,9 +142,9 @@
       "pt": "Orbe Real",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
-      "priceExalted": 0.07,
-      "priceDivine": 0.003,
-      "change7d": -83.7,
+      "priceExalted": 0.25,
+      "priceDivine": 0.012,
+      "change7d": -41.9,
       "sparkline7d": [
         0.43,
         0.64,
@@ -152,9 +152,9 @@
         0.73,
         0.26,
         1.08,
-        0.53
+        0.35
       ],
-      "volume": 17
+      "volume": 6
     },
     {
       "id": "curr-orb-of-alchemy",
@@ -163,9 +163,9 @@
       "pt": "Orbe da Alquimia",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png",
-      "priceExalted": 2,
-      "priceDivine": 0.095,
-      "change7d": 85.2,
+      "priceExalted": 0.67,
+      "priceDivine": 0.032,
+      "change7d": -38,
       "sparkline7d": [
         1.08,
         2,
@@ -173,9 +173,9 @@
         0.37,
         0.34,
         0.75,
-        1.89
+        1.21
       ],
-      "volume": 1
+      "volume": 3
     },
     {
       "id": "curr-artificers-orb",
@@ -194,9 +194,9 @@
         1.61,
         1.89,
         1.82,
-        1.4
+        1.16
       ],
-      "volume": 2
+      "volume": 9
     },
     {
       "id": "curr-greater-jewellers-orb",
@@ -205,9 +205,9 @@
       "pt": "Orbe do Joalheiro Maior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7dd6ee75be/CurrencyRerollSocketNumbers02.png",
-      "priceExalted": 3,
-      "priceDivine": 0.143,
-      "change7d": -41.2,
+      "priceExalted": 5,
+      "priceDivine": 0.238,
+      "change7d": -2,
       "sparkline7d": [
         5.1,
         24.7,
@@ -215,9 +215,9 @@
         9.2,
         11.1,
         8.1,
-        9
+        8.2
       ],
-      "volume": 6
+      "volume": 5
     },
     {
       "id": "curr-perfect-jewellers-orb",
@@ -226,16 +226,16 @@
       "pt": "Orbe do Joalheiro Perfeito",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ac6398e6a0/CurrencyRerollSocketNumbers03.png",
-      "priceExalted": 77.5,
-      "priceDivine": 3.69,
-      "change7d": 287.5,
+      "priceExalted": 22,
+      "priceDivine": 1.048,
+      "change7d": 10,
       "sparkline7d": [
         20,
         20,
         296,
         172.6,
         170,
-        68.8
+        53.2
       ],
       "volume": 1
     },
@@ -246,9 +246,9 @@
       "pt": "Prisma do Lapidário",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f4bace18d7/CurrencyGemQuality.png",
-      "priceExalted": 1,
-      "priceDivine": 0.048,
-      "change7d": -79.4,
+      "priceExalted": 4.4,
+      "priceDivine": 0.21,
+      "change7d": -9.5,
       "sparkline7d": [
         4.86,
         1.87,
@@ -256,9 +256,9 @@
         1.82,
         2.79,
         7,
-        1
+        4.08
       ],
-      "volume": 4
+      "volume": 5
     },
     {
       "id": "curr-mirror-of-kalandra",
@@ -533,13 +533,13 @@
       "pt": "Essência de Feitiçaria Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2FzdGVyRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/14b7e4c8ef/GreaterCasterEssence.png",
-      "priceExalted": 3,
-      "priceDivine": 0.143,
-      "change7d": 50,
+      "priceExalted": 10,
+      "priceDivine": 0.476,
+      "change7d": 400,
       "sparkline7d": [
         2,
         2,
-        2.5
+        4.38
       ],
       "volume": 1
     },
