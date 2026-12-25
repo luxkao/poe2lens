@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2026-12-24T22:57:57.915Z",
+  "updatedAt": "2026-12-25T06:03:47.303Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -103,15 +103,15 @@
     },
     "belt-life-chaos-res-mid": {
       "blueprintId": "belt-life-chaos-res-mid",
-      "sellPriceExalted": 20.69,
+      "sellPriceExalted": 12.16,
       "sampleSize": 10,
-      "updatedAt": "2026-12-22T06:46:17.431Z",
+      "updatedAt": "2026-12-25T06:03:47.303Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 22.99,
-      "lowestSellExalted": 11.49,
+      "medianSellExalted": 13.51,
+      "lowestSellExalted": 10,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 6.87,
+      "medianListingAgeHours": 6.15,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA32QTYrDMAyFr1K0LqVZdBi67Kp3GIagcRQQKHGQ5UAIvvsoKTOk9AcvbL-n98nWDMnQcoLzDHEwjj2cIVHIij9CUPZg00CuXQnHaXchMdhDy2Kka2ix6819c1RUtumO7NIKZRllMTp29bMqxbWOU3hBClE1D0bNHaxFSSutY9Woz92FbIrNq0eGKIKDV26zpnmNenYZjxd-zX-DwL7ZTsAN9sbgiNzEw22rLRpKLdyS144omf5_W1VH575JKSX2rn14zH6cSvn29QtOIN_NtgEAAA",
       "routeBasePricesExalted": {
@@ -119,8 +119,8 @@
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "white-base": 656,
-        "semi-rare-omen": 8573
+        "white-base": 752,
+        "semi-rare-omen": 10000
       },
       "baseCostExalted": 28
     },
@@ -399,26 +399,26 @@
     },
     "gloves-ev-es-magic-as": {
       "blueprintId": "gloves-ev-es-magic-as",
-      "sellPriceExalted": 77.59,
+      "sellPriceExalted": 49.5,
       "sampleSize": 10,
-      "updatedAt": "2026-12-22T06:46:17.431Z",
+      "updatedAt": "2026-12-25T06:03:47.303Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 86.21,
-      "lowestSellExalted": 1,
+      "medianSellExalted": 55,
+      "lowestSellExalted": 13.51,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 19.92,
+      "medianListingAgeHours": 11.39,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA32Q22rDMAyGX2XoupSeWENfYxe7KCO4tgICJQ6yXFZC3r1ydiCh6_CFrV_6flkaIKnTnOA0QOyVYgcnSOizuAsjjCvQW4-mvRUNw8u7uD7BChpiRZm4UlHP4tlTnJDeFuYmTb7EVy6Jlkw9VuNoWkvJP3HyUST3imFh1jhOk1tLIlH-zhZnFReefdJHZhsKF6xKnlBjy4as8Dz87MJ1Yb4BS5A1BvzsmTzpugD1a7Xd73ebw9FKr44z_g673ZnrN2Ntc4jrr6vWqI5rpgYfoGrzPySYyPp2_hE9GPph5w4evyGW7AEAAA",
       "routeBasePricesExalted": {
         "magic-essence": 10,
-        "white-base": 22.99,
-        "semi-rare-omen": 10
+        "white-base": 9.5,
+        "semi-rare-omen": 5
       },
       "routeBaseCounts": {
-        "magic-essence": 205,
-        "white-base": 273,
-        "semi-rare-omen": 787
+        "magic-essence": 300,
+        "white-base": 565,
+        "semi-rare-omen": 1044
       },
       "baseCostExalted": 10
     },
@@ -497,7 +497,7 @@
       "blueprintId": "staff-plus5-spell-endgame",
       "sellPriceExalted": 890,
       "sampleSize": 0,
-      "updatedAt": "2026-12-24T22:57:57.915Z",
+      "updatedAt": "2026-12-25T06:03:47.303Z",
       "source": "Estimated meta baseline (editable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -739,7 +739,7 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-24T22:57:57.915Z",
+      "updatedAt": "2026-12-25T06:03:47.303Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -752,19 +752,19 @@
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-24T22:57:57.915Z",
+      "updatedAt": "2026-12-25T06:03:47.303Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {
-        "magic-essence": 13.16,
+        "magic-essence": 13.51,
         "white-base": 1,
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "magic-essence": 274,
-        "white-base": 946,
-        "semi-rare-omen": 1390
+        "magic-essence": 281,
+        "white-base": 966,
+        "semi-rare-omen": 1413
       },
-      "baseCostExalted": 13.16
+      "baseCostExalted": 13.51
     },
     "auto-one-hand-mace-phys-melee": {
       "blueprintId": "auto-one-hand-mace-phys-melee",
