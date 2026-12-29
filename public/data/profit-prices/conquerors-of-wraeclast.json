@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2026-12-28T19:03:40.046Z",
+  "updatedAt": "2026-12-29T02:59:10.757Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -739,32 +739,15 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-28T19:03:40.046Z",
-      "source": "Manual override mode (Trade API unavailable)",
-      "routeBasePricesExalted": {},
-      "routeBaseCounts": {
-        "magic-essence": 0,
-        "white-base": 0,
-        "semi-rare-omen": 0
-      }
+      "updatedAt": "2026-12-29T02:59:10.757Z",
+      "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-one-hand-sword-phys-as": {
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2026-12-28T19:03:40.046Z",
-      "source": "Manual override mode (Trade API unavailable)",
-      "routeBasePricesExalted": {
-        "magic-essence": 19.23,
-        "white-base": 1,
-        "semi-rare-omen": 1
-      },
-      "routeBaseCounts": {
-        "magic-essence": 384,
-        "white-base": 1166,
-        "semi-rare-omen": 1784
-      },
-      "baseCostExalted": 19.23
+      "updatedAt": "2026-12-29T02:59:10.757Z",
+      "source": "Manual override mode (Trade API unavailable)"
     },
     "auto-one-hand-mace-phys-melee": {
       "blueprintId": "auto-one-hand-mace-phys-melee",
