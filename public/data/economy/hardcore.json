@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-29T00:27:56.252Z",
+  "updatedAt": "2026-12-29T09:08:41.634Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -30,7 +30,7 @@
         361.5,
         358
       ],
-      "volume": 2
+      "volume": 0
     },
     {
       "id": "curr-exalted-orb",
@@ -51,7 +51,7 @@
         1.02,
         1
       ],
-      "volume": 264
+      "volume": 5
     },
     {
       "id": "curr-chaos-orb",
@@ -72,7 +72,7 @@
         26.3,
         25.9
       ],
-      "volume": 4
+      "volume": 0
     },
     {
       "id": "curr-orb-of-annulment",
@@ -123,9 +123,9 @@
       "pt": "Orbe Vaal",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/72bc84396c/CurrencyVaal.png",
-      "priceExalted": 40,
-      "priceDivine": 0.112,
-      "change7d": 2252.9,
+      "priceExalted": 5,
+      "priceDivine": 0.014,
+      "change7d": 194.1,
       "sparkline7d": [
         1.7,
         1.76,
