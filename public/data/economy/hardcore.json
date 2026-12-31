@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2026-12-31T11:57:05.923Z",
+  "updatedAt": "2026-12-31T19:39:49.288Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -20,14 +20,9 @@
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png",
       "priceExalted": 358,
       "priceDivine": 1,
-      "change7d": 6.4,
+      "change7d": 0,
       "sparkline7d": [
-        336.5,
-        350.6,
-        347.2,
-        337.9,
-        344,
-        361.5,
+        358,
         358
       ],
       "volume": 0
@@ -44,14 +39,9 @@
       "change7d": 0,
       "sparkline7d": [
         1,
-        1.03,
-        1.01,
-        0.97,
-        0.98,
-        1.02,
         1
       ],
-      "volume": 5
+      "volume": 4
     },
     {
       "id": "curr-chaos-orb",
@@ -62,15 +52,10 @@
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
       "priceExalted": 36,
       "priceDivine": 0.101,
-      "change7d": 43.4,
+      "change7d": 0,
       "sparkline7d": [
-        25.1,
-        26,
-        25.6,
-        24.8,
-        25.1,
-        26.3,
-        25.9
+        36,
+        36
       ],
       "volume": 0
     },
