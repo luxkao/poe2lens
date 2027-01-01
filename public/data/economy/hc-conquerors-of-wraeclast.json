@@ -3,12 +3,12 @@
   "league": "HC Conquerors of Wraeclast",
   "leagueSlug": "hc-conquerors-of-wraeclast",
   "patch": "1.0.0",
-  "updatedAt": "2027-01-01T09:21:41.943Z",
+  "updatedAt": "2027-01-01T17:56:50.523Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
-    "divineInExalted": 182.8,
-    "divineInChaos": 16.3,
-    "exaltedInChaos": 0.089
+    "divineInExalted": 186.3,
+    "divineInChaos": 16.7,
+    "exaltedInChaos": 0.09
   },
   "items": [
     {
@@ -18,9 +18,9 @@
       "pt": "Orbe Divino",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png",
-      "priceExalted": 182.8,
+      "priceExalted": 186.3,
       "priceDivine": 1,
-      "change7d": 31.5,
+      "change7d": 34,
       "sparkline7d": [
         139,
         145.9,
@@ -28,9 +28,9 @@
         165.6,
         170.5,
         176.1,
-        180.7
+        184.4
       ],
-      "volume": 4166
+      "volume": 7355
     },
     {
       "id": "curr-exalted-orb",
@@ -51,7 +51,7 @@
         1,
         1
       ],
-      "volume": 156003
+      "volume": 293703
     },
     {
       "id": "curr-chaos-orb",
@@ -60,9 +60,9 @@
       "pt": "Orbe do Caos",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
-      "priceExalted": 11.2,
-      "priceDivine": 0.061,
-      "change7d": 77.8,
+      "priceExalted": 11.1,
+      "priceDivine": 0.06,
+      "change7d": 76.2,
       "sparkline7d": [
         6.3,
         6.4,
@@ -70,9 +70,9 @@
         7.9,
         10.8,
         11,
-        10.9
+        11.1
       ],
-      "volume": 11486
+      "volume": 14658
     },
     {
       "id": "curr-orb-of-annulment",
@@ -81,9 +81,9 @@
       "pt": "Orbe da Anulação",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQW5udWxsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2daba8ccca/AnnullOrb.png",
-      "priceExalted": 76.6,
-      "priceDivine": 0.419,
-      "change7d": 57.9,
+      "priceExalted": 84.2,
+      "priceDivine": 0.452,
+      "change7d": 73.6,
       "sparkline7d": [
         48.5,
         50.4,
@@ -91,9 +91,9 @@
         72.8,
         76.7,
         81.1,
-        72.7
+        74.9
       ],
-      "volume": 275
+      "volume": 453
     },
     {
       "id": "curr-orb-of-chance",
@@ -102,9 +102,9 @@
       "pt": "Orbe da Chance",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9VbmlxdWUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/93c6cc8d5b/CurrencyUpgradeToUnique.png",
-      "priceExalted": 12.4,
-      "priceDivine": 0.068,
-      "change7d": 29.2,
+      "priceExalted": 12.9,
+      "priceDivine": 0.069,
+      "change7d": 34.4,
       "sparkline7d": [
         9.6,
         13.3,
@@ -112,9 +112,9 @@
         14.2,
         13.9,
         12.2,
-        12.2
+        12.3
       ],
-      "volume": 74
+      "volume": 154
     },
     {
       "id": "curr-vaal-orb",
@@ -123,9 +123,9 @@
       "pt": "Orbe Vaal",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/72bc84396c/CurrencyVaal.png",
-      "priceExalted": 4.14,
-      "priceDivine": 0.023,
-      "change7d": 14.7,
+      "priceExalted": 4.19,
+      "priceDivine": 0.022,
+      "change7d": 16.1,
       "sparkline7d": [
         3.61,
         4.23,
@@ -133,9 +133,9 @@
         3.55,
         3.28,
         3.67,
-        4.37
+        4.52
       ],
-      "volume": 340
+      "volume": 747
     },
     {
       "id": "curr-regal-orb",
@@ -144,9 +144,9 @@
       "pt": "Orbe Real",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
-      "priceExalted": 0.76,
-      "priceDivine": 0.004,
-      "change7d": 204,
+      "priceExalted": 0.39,
+      "priceDivine": 0.002,
+      "change7d": 56,
       "sparkline7d": [
         0.25,
         0.27,
@@ -154,9 +154,9 @@
         0.26,
         0.25,
         0.36,
-        0.41
+        0.42
       ],
-      "volume": 315
+      "volume": 1112
     },
     {
       "id": "curr-orb-of-alchemy",
@@ -165,9 +165,9 @@
       "pt": "Orbe da Alquimia",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png",
-      "priceExalted": 0.51,
-      "priceDivine": 0.003,
-      "change7d": -16.4,
+      "priceExalted": 0.96,
+      "priceDivine": 0.005,
+      "change7d": 57.4,
       "sparkline7d": [
         0.61,
         0.68,
@@ -175,9 +175,9 @@
         0.71,
         0.73,
         0.79,
-        0.69
+        0.78
       ],
-      "volume": 1375
+      "volume": 908
     },
     {
       "id": "curr-artificers-orb",
@@ -186,9 +186,9 @@
       "pt": "Orbe do Artífice",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRFcXVpcG1lbnRTb2NrZXQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5131fd4774/CurrencyAddEquipmentSocket.png",
-      "priceExalted": 1.94,
-      "priceDivine": 0.011,
-      "change7d": 193.9,
+      "priceExalted": 2.69,
+      "priceDivine": 0.014,
+      "change7d": 307.6,
       "sparkline7d": [
         0.66,
         0.73,
@@ -196,9 +196,9 @@
         0.58,
         0.94,
         1.11,
-        1.6
+        1.53
       ],
-      "volume": 65
+      "volume": 74
     },
     {
       "id": "curr-greater-jewellers-orb",
@@ -207,9 +207,9 @@
       "pt": "Orbe do Joalheiro Maior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7dd6ee75be/CurrencyRerollSocketNumbers02.png",
-      "priceExalted": 3.86,
-      "priceDivine": 0.021,
-      "change7d": -39.7,
+      "priceExalted": 6.4,
+      "priceDivine": 0.034,
+      "change7d": 0,
       "sparkline7d": [
         6.4,
         5.5,
@@ -219,7 +219,7 @@
         5.4,
         5.2
       ],
-      "volume": 266
+      "volume": 176
     },
     {
       "id": "curr-perfect-jewellers-orb",
@@ -228,9 +228,9 @@
       "pt": "Orbe do Joalheiro Perfeito",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ac6398e6a0/CurrencyRerollSocketNumbers03.png",
-      "priceExalted": 172.6,
-      "priceDivine": 0.944,
-      "change7d": -7.9,
+      "priceExalted": 169.1,
+      "priceDivine": 0.908,
+      "change7d": -9.8,
       "sparkline7d": [
         187.4,
         188.1,
@@ -238,9 +238,9 @@
         179.2,
         197.8,
         190,
-        165.9
+        165.8
       ],
-      "volume": 106
+      "volume": 202
     },
     {
       "id": "curr-gemcutters-prism",
@@ -249,9 +249,9 @@
       "pt": "Prisma do Lapidário",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f4bace18d7/CurrencyGemQuality.png",
-      "priceExalted": 7.3,
-      "priceDivine": 0.04,
-      "change7d": 46,
+      "priceExalted": 4.43,
+      "priceDivine": 0.024,
+      "change7d": -11.4,
       "sparkline7d": [
         5,
         5.8,
@@ -259,9 +259,9 @@
         5.7,
         5.2,
         4.66,
-        6.1
+        5.7
       ],
-      "volume": 448
+      "volume": 848
     },
     {
       "id": "curr-mirror-of-kalandra",
@@ -271,7 +271,7 @@
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
       "priceExalted": 189178,
-      "priceDivine": 1034.891,
+      "priceDivine": 1015.448,
       "change7d": 60.2,
       "sparkline7d": [
         118085.6,
@@ -289,9 +289,9 @@
       "pt": "Presságio do Desgaste",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2dea0999d5/VoodooOmens1Dark.png",
-      "priceExalted": 862,
-      "priceDivine": 4.716,
-      "change7d": 128.3,
+      "priceExalted": 850.4,
+      "priceDivine": 4.565,
+      "change7d": 125.3,
       "sparkline7d": [
         377.5,
         457.6,
@@ -299,9 +299,9 @@
         732.4,
         769.6,
         816.9,
-        844.7
+        853.2
       ],
-      "volume": 44
+      "volume": 94
     },
     {
       "id": "omen-sinistral-erasure",
@@ -310,9 +310,9 @@
       "pt": "Presságio da Eliminação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0cfa6959be/VoodooOmens2Dark.png",
-      "priceExalted": 1119.4,
-      "priceDivine": 6.124,
-      "change7d": 136.9,
+      "priceExalted": 1094.8,
+      "priceDivine": 5.877,
+      "change7d": 131.7,
       "sparkline7d": [
         472.6,
         448.9,
@@ -320,7 +320,7 @@
         1065.1,
         1083.9,
         940.9,
-        1032.3
+        1071.2
       ],
       "volume": 16
     },
@@ -331,9 +331,9 @@
       "pt": "Presságio da Eliminação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6e2bb52963/VoodooOmens3Dark.png",
-      "priceExalted": 1187.9,
-      "priceDivine": 6.498,
-      "change7d": 96.9,
+      "priceExalted": 1101.1,
+      "priceDivine": 5.91,
+      "change7d": 82.5,
       "sparkline7d": [
         603.4,
         707.4,
@@ -341,9 +341,9 @@
         844.9,
         1191.4,
         1031.4,
-        1263.4
+        1227.1
       ],
-      "volume": 2
+      "volume": 11
     },
     {
       "id": "omen-sinistral-annulment",
@@ -352,9 +352,9 @@
       "pt": "Presságio da Anulação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b9eaf38592/VoodooOmens2Purple.png",
-      "priceExalted": 895.1,
-      "priceDivine": 4.897,
-      "change7d": 109.9,
+      "priceExalted": 1099.4,
+      "priceDivine": 5.901,
+      "change7d": 157.8,
       "sparkline7d": [
         426.4,
         468.2,
@@ -362,9 +362,9 @@
         914.4,
         975.1,
         1069,
-        1007.1
+        1032.9
       ],
-      "volume": 8
+      "volume": 10
     },
     {
       "id": "omen-dextral-annulment",
@@ -373,9 +373,9 @@
       "pt": "Presságio da Anulação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d901658529/VoodooOmens3Purple.png",
-      "priceExalted": 1462,
-      "priceDivine": 7.998,
-      "change7d": 134.7,
+      "priceExalted": 1273.4,
+      "priceDivine": 6.835,
+      "change7d": 104.5,
       "sparkline7d": [
         622.8,
         732.3,
@@ -383,9 +383,9 @@
         1050.1,
         1219.6,
         1381.2,
-        1452.5
+        1439.7
       ],
-      "volume": 2
+      "volume": 12
     },
     {
       "id": "omen-sinistral-exaltation",
@@ -394,9 +394,9 @@
       "pt": "Presságio da Exaltação Canhota",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6d316b47ee/VoodooOmens2Yellow.png",
-      "priceExalted": 12.7,
-      "priceDivine": 0.069,
-      "change7d": 84.1,
+      "priceExalted": 14.3,
+      "priceDivine": 0.077,
+      "change7d": 107.2,
       "sparkline7d": [
         6.9,
         7.1,
@@ -404,9 +404,9 @@
         5.7,
         6.4,
         6.7,
-        10.1
+        13.5
       ],
-      "volume": 24
+      "volume": 38
     },
     {
       "id": "omen-dextral-exaltation",
@@ -415,9 +415,9 @@
       "pt": "Presságio da Exaltação Destra",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed7cf06fa4/VoodooOmens3Yellow.png",
-      "priceExalted": 7.4,
+      "priceExalted": 7.5,
       "priceDivine": 0.04,
-      "change7d": -31.5,
+      "change7d": -30.6,
       "sparkline7d": [
         10.8,
         18,
@@ -425,9 +425,9 @@
         8.7,
         7.9,
         14.5,
-        10
+        8.9
       ],
-      "volume": 44
+      "volume": 54
     },
     {
       "id": "omen-greater-exaltation",
@@ -436,9 +436,9 @@
       "pt": "Presságio da Exaltação Maior",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/22d9b6478d/VoodooOmens1Yellow.png",
-      "priceExalted": 4.74,
-      "priceDivine": 0.026,
-      "change7d": 2.4,
+      "priceExalted": 6.1,
+      "priceDivine": 0.033,
+      "change7d": 31.7,
       "sparkline7d": [
         4.63,
         7.9,
@@ -446,9 +446,9 @@
         5.8,
         9.2,
         4.93,
-        4
+        4.64
       ],
-      "volume": 194
+      "volume": 147
     },
     {
       "id": "omen-amelioration",
@@ -457,16 +457,16 @@
       "pt": "Presságio da Melhora",
       "category": "omen",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzQmx1ZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b5ee965352/VoodooOmens3Blue.png",
-      "priceExalted": 3,
-      "priceDivine": 0.016,
-      "change7d": 200,
+      "priceExalted": 1,
+      "priceDivine": 0.005,
+      "change7d": 0,
       "sparkline7d": [
         1,
         1.4,
         2.18,
         3,
         3,
-        3
+        2.33
       ],
       "volume": 1
     },
@@ -477,9 +477,9 @@
       "pt": "Essência de Corpo Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTGlmZUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8906b401fe/GreaterLifeEssence.png",
-      "priceExalted": 3.8,
-      "priceDivine": 0.021,
-      "change7d": 108.8,
+      "priceExalted": 1.88,
+      "priceDivine": 0.01,
+      "change7d": 3.3,
       "sparkline7d": [
         1.82,
         2.29,
@@ -487,9 +487,9 @@
         2.59,
         2.33,
         3.18,
-        3.55
+        3.33
       ],
-      "volume": 5
+      "volume": 16
     },
     {
       "id": "essence-greater-haste",
@@ -498,9 +498,9 @@
       "pt": "Essência de Aceleração Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyU3BlZWRFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5a72f95c24/GreaterSpeedEssence.png",
-      "priceExalted": 6,
-      "priceDivine": 0.033,
-      "change7d": -39.4,
+      "priceExalted": 3,
+      "priceDivine": 0.016,
+      "change7d": -69.7,
       "sparkline7d": [
         9.9,
         5.8,
@@ -508,9 +508,9 @@
         4.89,
         7.9,
         6.4,
-        5.2
+        12.7
       ],
-      "volume": 3
+      "volume": 15
     },
     {
       "id": "essence-greater-abrasion",
@@ -519,9 +519,9 @@
       "pt": "Essência de Escoriação Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyUGh5c2ljYWxFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a28c932def/GreaterPhysicalEssence.png",
-      "priceExalted": 19.1,
-      "priceDivine": 0.104,
-      "change7d": 203.2,
+      "priceExalted": 8.6,
+      "priceDivine": 0.046,
+      "change7d": 36.5,
       "sparkline7d": [
         6.3,
         8,
@@ -529,9 +529,9 @@
         9.6,
         11,
         9,
-        9.9
+        9.4
       ],
-      "volume": 17
+      "volume": 36
     },
     {
       "id": "essence-greater-sorcery",
@@ -540,9 +540,9 @@
       "pt": "Essência de Feitiçaria Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2FzdGVyRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/14b7e4c8ef/GreaterCasterEssence.png",
-      "priceExalted": 2.5,
-      "priceDivine": 0.014,
-      "change7d": 44.5,
+      "priceExalted": 1,
+      "priceDivine": 0.005,
+      "change7d": -42.2,
       "sparkline7d": [
         1.73,
         1.35,
@@ -550,9 +550,9 @@
         5.8,
         2.21,
         1.71,
-        1.57
+        2.12
       ],
-      "volume": 2
+      "volume": 1
     },
     {
       "id": "essence-greater-enhancement",
@@ -561,9 +561,9 @@
       "pt": "Essência de Melhoramento Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyRGVmZW5jZXNFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a0ed2df82c/GreaterDefencesEssence.png",
-      "priceExalted": 2.47,
-      "priceDivine": 0.014,
-      "change7d": -25.2,
+      "priceExalted": 5.5,
+      "priceDivine": 0.03,
+      "change7d": 66.7,
       "sparkline7d": [
         3.3,
         2.6,
@@ -571,9 +571,9 @@
         4.93,
         4.14,
         3.83,
-        2.62
+        4.08
       ],
-      "volume": 19
+      "volume": 22
     },
     {
       "id": "essence-greater-electricity",
@@ -582,9 +582,9 @@
       "pt": "Essência de Eletricidade Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTGlnaHRuaW5nRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c6df464bb9/GreaterLightningEssence.png",
-      "priceExalted": 1.5,
-      "priceDivine": 0.008,
-      "change7d": 35.1,
+      "priceExalted": 1.67,
+      "priceDivine": 0.009,
+      "change7d": 50.5,
       "sparkline7d": [
         1.11,
         1.49,
@@ -592,9 +592,9 @@
         1.78,
         4.06,
         1.33,
-        1.88
+        1.77
       ],
-      "volume": 2
+      "volume": 6
     },
     {
       "id": "essence-greater-flames",
@@ -603,9 +603,9 @@
       "pt": "Essência de Chamas Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyRmlyZUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9b8d6e7b4e/GreaterFireEssence.png",
-      "priceExalted": 0.5,
-      "priceDivine": 0.003,
-      "change7d": -20.6,
+      "priceExalted": 1,
+      "priceDivine": 0.005,
+      "change7d": 58.7,
       "sparkline7d": [
         0.63,
         0.91,
@@ -613,9 +613,9 @@
         1,
         1.17,
         1.38,
-        0.5
+        0.88
       ],
-      "volume": 2
+      "volume": 1
     },
     {
       "id": "essence-greater-ice",
@@ -634,7 +634,7 @@
         1.77,
         1.22,
         1.17,
-        0.75
+        0.85
       ],
       "volume": 1
     },
@@ -645,9 +645,9 @@
       "pt": "Essência de Ruína Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2hhb3NFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c71ec7418/GreaterChaosEssence.png",
-      "priceExalted": 13.9,
-      "priceDivine": 0.076,
-      "change7d": 51.1,
+      "priceExalted": 13.8,
+      "priceDivine": 0.074,
+      "change7d": 50,
       "sparkline7d": [
         9.2,
         7.4,
@@ -655,9 +655,9 @@
         15.3,
         17.1,
         13,
-        12.3
+        12.6
       ],
-      "volume": 20
+      "volume": 26
     },
     {
       "id": "essence-greater-battle",
@@ -687,9 +687,9 @@
       "pt": "Essência de Ordem Superior",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQWxseUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/55b6ba3361/GreaterAllyEssence.png",
-      "priceExalted": 4.33,
-      "priceDivine": 0.024,
-      "change7d": 3.6,
+      "priceExalted": 4.63,
+      "priceDivine": 0.025,
+      "change7d": 10.8,
       "sparkline7d": [
         4.18,
         4.07,
@@ -697,9 +697,9 @@
         2.37,
         6.7,
         8,
-        4.04
+        3.88
       ],
-      "volume": 6
+      "volume": 8
     },
     {
       "id": "essence-perfect-battle",
@@ -708,9 +708,9 @@
       "pt": "Essência de Batalha Perfeita",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9BdHRhY2tFc3NlbmNlUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4e86ee5d8d/AttackEssencePerfect.png",
-      "priceExalted": 44.5,
-      "priceDivine": 0.243,
-      "change7d": 24.6,
+      "priceExalted": 40.8,
+      "priceDivine": 0.219,
+      "change7d": 14.3,
       "sparkline7d": [
         35.7,
         34.3,
@@ -718,9 +718,9 @@
         43.7,
         44.7,
         59.5,
-        60.3
+        53.5
       ],
-      "volume": 15
+      "volume": 21
     },
     {
       "id": "essence-perfect-haste",
@@ -729,9 +729,9 @@
       "pt": "Essência de Aceleração Perfeita",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9TcGVlZEVzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/93df0c5b25/SpeedEssencePerfect.png",
-      "priceExalted": 10,
-      "priceDivine": 0.055,
-      "change7d": -45.9,
+      "priceExalted": 12,
+      "priceDivine": 0.064,
+      "change7d": -35.1,
       "sparkline7d": [
         18.5,
         7.9,
@@ -739,7 +739,7 @@
         11.8,
         12.6,
         8.6,
-        9.7
+        9.3
       ],
       "volume": 1
     },
@@ -750,9 +750,9 @@
       "pt": "Essência de Escoriação Perfeita",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9QaHlzaWNhbEVzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9690e5eb39/PhysicalEssencePerfect.png",
-      "priceExalted": 6.8,
-      "priceDivine": 0.037,
-      "change7d": -44.3,
+      "priceExalted": 13.3,
+      "priceDivine": 0.071,
+      "change7d": 9,
       "sparkline7d": [
         12.2,
         8.5,
@@ -760,9 +760,9 @@
         11.3,
         11,
         16.5,
-        6.9
+        8.5
       ],
-      "volume": 4
+      "volume": 3
     },
     {
       "id": "essence-perfect-enhancement",
@@ -771,9 +771,9 @@
       "pt": "Essência de Melhoramento Perfeita",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9EZWZlbmNlc0Vzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/dd5b00f215/DefencesEssencePerfect.png",
-      "priceExalted": 17.8,
-      "priceDivine": 0.097,
-      "change7d": 196.7,
+      "priceExalted": 5,
+      "priceDivine": 0.027,
+      "change7d": -16.7,
       "sparkline7d": [
         6,
         7.9,
@@ -781,9 +781,9 @@
         7.4,
         6.9,
         18.7,
-        13.7
+        11.5
       ],
-      "volume": 11
+      "volume": 4
     },
     {
       "id": "essence-perfect-sorcery",
@@ -792,9 +792,9 @@
       "pt": "Essência de Feitiçaria Perfeita",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9DYXN0ZXJFc3NlbmNlUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5aa3698010/CasterEssencePerfect.png",
-      "priceExalted": 9,
-      "priceDivine": 0.049,
-      "change7d": 173.6,
+      "priceExalted": 8,
+      "priceDivine": 0.043,
+      "change7d": 143.2,
       "sparkline7d": [
         3.29,
         3.82,
@@ -802,9 +802,9 @@
         3.71,
         5.7,
         10.6,
-        9.6
+        8.6
       ],
-      "volume": 1
+      "volume": 3
     },
     {
       "id": "essence-horror",
@@ -813,9 +813,9 @@
       "pt": "Essência de Horror",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSG9ycm9yIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6b3b256279/CorruptedEssenceHorror.png",
-      "priceExalted": 274.1,
-      "priceDivine": 1.499,
-      "change7d": 39.6,
+      "priceExalted": 186.3,
+      "priceDivine": 1,
+      "change7d": -5.1,
       "sparkline7d": [
         196.3,
         199.1,
@@ -823,9 +823,9 @@
         189.9,
         249.2,
         285.8,
-        256.2
+        276.9
       ],
-      "volume": 2
+      "volume": 1
     },
     {
       "id": "essence-breach",
@@ -834,9 +834,9 @@
       "pt": "Essência da Fenda",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9CcmVhY2hFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/60e81fa5eb/BreachEssence.png",
-      "priceExalted": 56.7,
-      "priceDivine": 0.31,
-      "change7d": 39.7,
+      "priceExalted": 64.8,
+      "priceDivine": 0.348,
+      "change7d": 59.6,
       "sparkline7d": [
         40.6,
         53.9,
@@ -844,9 +844,9 @@
         15.8,
         25.6,
         36.9,
-        56.5
+        58.5
       ],
-      "volume": 3
+      "volume": 15
     },
     {
       "id": "essence-body",
@@ -855,9 +855,9 @@
       "pt": "Essência de Corpo",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9MaWZlRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/638d6c4cbe/LifeEssence.png",
-      "priceExalted": 23.5,
-      "priceDivine": 0.129,
-      "change7d": 245.6,
+      "priceExalted": 40.7,
+      "priceDivine": 0.218,
+      "change7d": 498.5,
       "sparkline7d": [
         6.8,
         12.3,
@@ -865,7 +865,7 @@
         15.2,
         20.4,
         19.5,
-        20.6
+        29.2
       ],
       "volume": 2
     },
@@ -877,7 +877,7 @@
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9TcGVlZEVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/affda36f07/SpeedEssence.png",
       "priceExalted": 20,
-      "priceDivine": 0.109,
+      "priceDivine": 0.107,
       "change7d": 70.9,
       "sparkline7d": [
         11.7,
@@ -897,9 +897,9 @@
       "pt": "Essência de Escoriação",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9QaHlzaWNhbEVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e52cd05eeb/PhysicalEssence.png",
-      "priceExalted": 45,
-      "priceDivine": 0.246,
-      "change7d": 80,
+      "priceExalted": 36.3,
+      "priceDivine": 0.195,
+      "change7d": 45.2,
       "sparkline7d": [
         25,
         22,
@@ -907,7 +907,7 @@
         30.8,
         27.9,
         35.2,
-        42.3
+        43.6
       ],
       "volume": 5
     },
@@ -918,9 +918,9 @@
       "pt": "Essência de Feitiçaria",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9DYXN0ZXJFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6bb099115a/CasterEssence.png",
-      "priceExalted": 25,
-      "priceDivine": 0.137,
-      "change7d": 257.1,
+      "priceExalted": 30,
+      "priceDivine": 0.161,
+      "change7d": 328.6,
       "sparkline7d": [
         7,
         7.3,
@@ -928,9 +928,9 @@
         11.3,
         7.1,
         19.5,
-        22.1
+        24.1
       ],
-      "volume": 3
+      "volume": 1
     },
     {
       "id": "liquid-ire",
@@ -939,9 +939,9 @@
       "pt": "Ira Líquida Diluída",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZElyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/623d6e522b/DilutedDistilledIre.png",
-      "priceExalted": 2,
-      "priceDivine": 0.011,
-      "change7d": 29,
+      "priceExalted": 1,
+      "priceDivine": 0.005,
+      "change7d": -35.5,
       "sparkline7d": [
         1.55,
         2.53,
@@ -949,9 +949,9 @@
         2.31,
         1.4,
         2.01,
-        2.73
+        1.93
       ],
-      "volume": 5
+      "volume": 11
     },
     {
       "id": "liquid-guilt",
@@ -960,9 +960,9 @@
       "pt": "Culpa Líquida Diluída",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEd1aWx0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddbd513a9b/DilutedDistilledGuilt.png",
-      "priceExalted": 3.4,
-      "priceDivine": 0.019,
-      "change7d": 48.5,
+      "priceExalted": 3.13,
+      "priceDivine": 0.017,
+      "change7d": 36.7,
       "sparkline7d": [
         2.29,
         3.07,
@@ -970,9 +970,9 @@
         7.5,
         3.57,
         4.39,
-        3.91
+        4.42
       ],
-      "volume": 5
+      "volume": 8
     },
     {
       "id": "liquid-greed",
@@ -981,9 +981,9 @@
       "pt": "Ganância Líquida Diluída",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEdyZWVkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddec210bbb/DilutedDistilledGreed.png",
-      "priceExalted": 8,
-      "priceDivine": 0.044,
-      "change7d": 99.5,
+      "priceExalted": 5.3,
+      "priceDivine": 0.028,
+      "change7d": 32.2,
       "sparkline7d": [
         4.01,
         18.1,
@@ -991,9 +991,9 @@
         6.6,
         5.6,
         11.1,
-        7.9
+        7.3
       ],
-      "volume": 3
+      "volume": 13
     },
     {
       "id": "liquid-paranoia",
@@ -1002,9 +1002,9 @@
       "pt": "Paranoia Líquida",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkUGFyYW5vaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/279e807e8f/DistilledParanoia.png",
-      "priceExalted": 18.8,
-      "priceDivine": 0.103,
-      "change7d": 17.5,
+      "priceExalted": 23.8,
+      "priceDivine": 0.128,
+      "change7d": 48.8,
       "sparkline7d": [
         16,
         15.1,
@@ -1014,7 +1014,7 @@
         15.4,
         19.7
       ],
-      "volume": 6
+      "volume": 16
     },
     {
       "id": "liquid-envy",
@@ -1023,9 +1023,9 @@
       "pt": "Inveja Líquida",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRW52eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/abf219916e/DistilledEnvy.png",
-      "priceExalted": 6,
-      "priceDivine": 0.033,
-      "change7d": 9.1,
+      "priceExalted": 17.2,
+      "priceDivine": 0.092,
+      "change7d": 212.7,
       "sparkline7d": [
         5.5,
         10.9,
@@ -1035,7 +1035,7 @@
         10.2,
         11.3
       ],
-      "volume": 4
+      "volume": 10
     },
     {
       "id": "liquid-disgust",
@@ -1044,9 +1044,9 @@
       "pt": "Desgosto Líquido",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGlzZ3VzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f462426de0/DistilledDisgust.png",
-      "priceExalted": 42.8,
-      "priceDivine": 0.234,
-      "change7d": 102.8,
+      "priceExalted": 29.3,
+      "priceDivine": 0.157,
+      "change7d": 38.9,
       "sparkline7d": [
         21.1,
         31.3,
@@ -1054,9 +1054,9 @@
         33.1,
         22.2,
         30,
-        45.8
+        38.8
       ],
-      "volume": 4
+      "volume": 15
     },
     {
       "id": "liquid-despair",
@@ -1065,9 +1065,9 @@
       "pt": "Desespero Líquido",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGVzcGFpciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c676bf7dae/DistilledDespair.png",
-      "priceExalted": 70.7,
-      "priceDivine": 0.387,
-      "change7d": 28.5,
+      "priceExalted": 79.9,
+      "priceDivine": 0.429,
+      "change7d": 45.3,
       "sparkline7d": [
         55,
         71.4,
@@ -1075,9 +1075,9 @@
         64.9,
         60.5,
         62.9,
-        66.3
+        70
       ],
-      "volume": 10
+      "volume": 9
     },
     {
       "id": "liquid-fear",
@@ -1086,9 +1086,9 @@
       "pt": "Medo Líquido Concentrado",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkRmVhciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2c3300fcdf/ConcentratedDistilledFear.png",
-      "priceExalted": 251.1,
-      "priceDivine": 1.374,
-      "change7d": 23.4,
+      "priceExalted": 326.9,
+      "priceDivine": 1.755,
+      "change7d": 60.6,
       "sparkline7d": [
         203.5,
         225.9,
@@ -1096,9 +1096,9 @@
         211.4,
         213.1,
         235.8,
-        252.7
+        275.5
       ],
-      "volume": 9
+      "volume": 14
     },
     {
       "id": "liquid-suffering",
@@ -1107,9 +1107,9 @@
       "pt": "Sofrimento Líquido Concentrado",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkU3VmZmVyaW5nIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/10b12c3875/ConcentratedDistilledSuffering.png",
-      "priceExalted": 502.6,
-      "priceDivine": 2.749,
-      "change7d": -2.3,
+      "priceExalted": 596.3,
+      "priceDivine": 3.201,
+      "change7d": 16,
       "sparkline7d": [
         514.2,
         677.3,
@@ -1117,9 +1117,9 @@
         605.3,
         629,
         633.9,
-        644.3
+        637.8
       ],
-      "volume": 4
+      "volume": 10
     },
     {
       "id": "liquid-isolation",
@@ -1128,9 +1128,9 @@
       "pt": "Isolamento Líquido Concentrado",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkSXNvbGF0aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/44ca2d19b9/ConcentratedDistilledIsolation.png",
-      "priceExalted": 2083.4,
-      "priceDivine": 11.397,
-      "change7d": 12.2,
+      "priceExalted": 1956.6,
+      "priceDivine": 10.502,
+      "change7d": 5.4,
       "sparkline7d": [
         1857.1,
         2365,
@@ -1138,9 +1138,9 @@
         2211.1,
         2111.9,
         2136.8,
-        2280.4
+        2233
       ],
-      "volume": 5
+      "volume": 10
     },
     {
       "id": "liquid-contempt",
@@ -1149,9 +1149,9 @@
       "pt": "Desprezo Líquido Potente",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQmVhc3RFbW90aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d126680055/UniqueBeastEmotion.png",
-      "priceExalted": 182.8,
-      "priceDivine": 1,
-      "change7d": 89.8,
+      "priceExalted": 188.4,
+      "priceDivine": 1.011,
+      "change7d": 95.6,
       "sparkline7d": [
         96.3,
         99.5,
@@ -1159,9 +1159,9 @@
         57.4,
         58.2,
         101.3,
-        132.8
+        190.4
       ],
-      "volume": 3
+      "volume": 1
     },
     {
       "id": "liquid-ferocity",
@@ -1170,9 +1170,9 @@
       "pt": "Ferocidade Líquida Potente",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQ29uc3RydWN0c0Vtb3Rpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c4ddf1e927/UniqueConstructsEmotion.png",
-      "priceExalted": 1096.5,
-      "priceDivine": 5.998,
-      "change7d": 256,
+      "priceExalted": 279.5,
+      "priceDivine": 1.5,
+      "change7d": -9.3,
       "sparkline7d": [
         308,
         391.9,
@@ -1180,7 +1180,7 @@
         449,
         364.6,
         708.2,
-        1317.4
+        874.9
       ],
       "volume": 2
     },
@@ -1191,9 +1191,9 @@
       "pt": "Melancolia Líquida Potente",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlSHVtYW5zRW1vdGlvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/68f4574c82/UniqueHumansEmotion.png",
-      "priceExalted": 27,
-      "priceDivine": 0.148,
-      "change7d": 11.1,
+      "priceExalted": 37.5,
+      "priceDivine": 0.201,
+      "change7d": 54.3,
       "sparkline7d": [
         24.3,
         23.3,
@@ -1201,9 +1201,9 @@
         25.9,
         25.8,
         28.6,
-        39.3
+        37.4
       ],
-      "volume": 1
+      "volume": 2
     },
     {
       "id": "rune-iron",
@@ -1212,9 +1212,9 @@
       "pt": "Runa de Ferro",
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cfeb426ee0/EnhanceRune.png",
-      "priceExalted": 14.5,
-      "priceDivine": 0.079,
-      "change7d": 16.9,
+      "priceExalted": 15.6,
+      "priceDivine": 0.084,
+      "change7d": 25.8,
       "sparkline7d": [
         12.4,
         12.5,
@@ -1224,7 +1224,7 @@
         12.9,
         13.7
       ],
-      "volume": 4
+      "volume": 7
     },
     {
       "id": "rune-storm",
@@ -1233,9 +1233,9 @@
       "pt": "Runa da Tempestade",
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/98319b3998/LightningRune.png",
-      "priceExalted": 15,
-      "priceDivine": 0.082,
-      "change7d": 270.4,
+      "priceExalted": 14.3,
+      "priceDivine": 0.077,
+      "change7d": 253.1,
       "sparkline7d": [
         4.05,
         10,
@@ -1243,7 +1243,7 @@
         6.2,
         12.3,
         12.2,
-        16.1
+        14
       ],
       "volume": 3
     },
@@ -1254,19 +1254,19 @@
       "pt": "Runa do Deserto",
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRmlyZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/eeabf0e7a0/FireRune.png",
-      "priceExalted": 20,
-      "priceDivine": 0.109,
-      "change7d": 250.9,
+      "priceExalted": 0.29,
+      "priceDivine": 0.002,
+      "change7d": -1.1,
       "sparkline7d": [
-        5.7,
-        4.96,
-        3.8,
-        3.02,
-        4.94,
-        7.6,
-        19.8
+        0.29,
+        0.3,
+        0.3,
+        0.28,
+        0.29,
+        0.3,
+        0.29
       ],
-      "volume": 1
+      "volume": 41000
     },
     {
       "id": "rune-glacial",
@@ -1275,9 +1275,9 @@
       "pt": "Runa Glacial",
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQ29sZFJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/499bfe179a/ColdRune.png",
-      "priceExalted": 10,
-      "priceDivine": 0.055,
-      "change7d": 88.7,
+      "priceExalted": 3,
+      "priceDivine": 0.016,
+      "change7d": -43.4,
       "sparkline7d": [
         5.3,
         6.3,
@@ -1285,9 +1285,9 @@
         8.9,
         4.02,
         3.76,
-        6.4
+        5.8
       ],
-      "volume": 1
+      "volume": 3
     },
     {
       "id": "soulcore-azcapa",
@@ -1297,7 +1297,7 @@
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVdlYWx0aFJhcml0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6a69033a04/GreaterSoulCoreWealthRarity.png",
       "priceExalted": 302.4,
-      "priceDivine": 1.654,
+      "priceDivine": 1.623,
       "change7d": 8.9,
       "sparkline7d": [
         277.7,
@@ -1318,7 +1318,7 @@
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUVsZW1lbnRhbFJlc2lzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b8926e8826/GreaterSoulCoreElementalResist.png",
       "priceExalted": 54.7,
-      "priceDivine": 0.299,
+      "priceDivine": 0.294,
       "change7d": 3.4,
       "sparkline7d": [
         52.9,
@@ -1339,7 +1339,7 @@
       "category": "rune",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZU1hbmEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1437190de2/GreaterSoulCoreMana.png",
       "priceExalted": 41.8,
-      "priceDivine": 0.229,
+      "priceDivine": 0.224,
       "change7d": 6.2,
       "sparkline7d": [
         39.4,
@@ -1359,9 +1359,9 @@
       "pt": "Gema de Habilidade Bruta (Nível 20)",
       "category": "uncut_gem",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/97f0ceba15/UncutSkillGem.png",
-      "priceExalted": 475.2,
-      "priceDivine": 2.6,
-      "change7d": 4.7,
+      "priceExalted": 516.7,
+      "priceDivine": 2.773,
+      "change7d": 13.9,
       "sparkline7d": [
         453.7,
         438.9,
@@ -1369,9 +1369,9 @@
         421.5,
         437.7,
         452.1,
-        524.6
+        511.8
       ],
-      "volume": 5
+      "volume": 29
     },
     {
       "id": "uncut-spirit-20",
@@ -1380,9 +1380,9 @@
       "pt": "Gema Espiritual Bruta (Nível 20)",
       "category": "uncut_gem",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtQnVmZiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ab25e9aa3b/UncutSkillGemBuff.png",
-      "priceExalted": 535.1,
-      "priceDivine": 2.927,
-      "change7d": 56.2,
+      "priceExalted": 512.4,
+      "priceDivine": 2.75,
+      "change7d": 49.6,
       "sparkline7d": [
         342.6,
         419.4,
@@ -1390,7 +1390,7 @@
         296.9,
         454,
         480.8,
-        467
+        487.1
       ],
       "volume": 4
     },
@@ -1402,7 +1402,7 @@
       "category": "unique",
       "baseTypeEn": "Utility Belt",
       "priceExalted": 3456,
-      "priceDivine": 18.906,
+      "priceDivine": 18.551,
       "change7d": 7.2,
       "sparkline7d": [
         3223.9,
@@ -1424,7 +1424,7 @@
       "baseTypeEn": "Silk Robe",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1BpbGdyaW1zSW1hZ2UiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/69db95b9aa/PilgrimsImage.png",
       "priceExalted": 30240,
-      "priceDivine": 165.427,
+      "priceDivine": 162.319,
       "change7d": 15.8,
       "sparkline7d": [
         26114,
@@ -1446,7 +1446,7 @@
       "baseTypeEn": "Stellar Amulet",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0FzdHJhbWVudGlzIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/541d1c98f9/Astramentis.png",
       "priceExalted": 25920,
-      "priceDivine": 141.794,
+      "priceDivine": 139.13,
       "change7d": 9.5,
       "sparkline7d": [
         23671.2,
@@ -1468,7 +1468,7 @@
       "baseTypeEn": "Sapphire Ring",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9EcmVhbUZyYWdtZW50cyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9cec05becb/DreamFragments.png",
       "priceExalted": 10224,
-      "priceDivine": 55.93,
+      "priceDivine": 54.879,
       "change7d": 4.3,
       "sparkline7d": [
         9802.5,
@@ -1490,7 +1490,7 @@
       "baseTypeEn": "Furtive Wraps",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9IYW5kT2ZXaXNkb21BbmRBY3Rpb24iLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/4445974994/HandOfWisdomAndAction.png",
       "priceExalted": 662.4,
-      "priceDivine": 3.624,
+      "priceDivine": 3.556,
       "change7d": -6.4,
       "sparkline7d": [
         707.7,
@@ -1512,7 +1512,7 @@
       "baseTypeEn": "Grand Regalia",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL01vcmlvckludmljdHVzX00iLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/6674aa4ff6/MoriorInvictus_M.png",
       "priceExalted": 2304,
-      "priceDivine": 12.604,
+      "priceDivine": 12.367,
       "change7d": 3.1,
       "sparkline7d": [
         2234.7,
@@ -1534,7 +1534,7 @@
       "baseTypeEn": "Heavy Belt",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvVW5pcXVlcy9IZWFkaHVudGVyIiwidyI6MiwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/24accb4eec/Headhunter.png",
       "priceExalted": 8496,
-      "priceDivine": 46.477,
+      "priceDivine": 45.604,
       "change7d": -3.2,
       "sparkline7d": [
         8776.9,
@@ -1556,7 +1556,7 @@
       "baseTypeEn": "Azure Amulet",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL1RoZUV2ZXJsYXN0aW5nR2F6ZSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6712f57467/TheEverlastingGaze.png",
       "priceExalted": 100.8,
-      "priceDivine": 0.551,
+      "priceDivine": 0.541,
       "change7d": -4.8,
       "sparkline7d": [
         105.9,
@@ -1578,7 +1578,7 @@
       "baseTypeEn": "Gold Circlet",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL1VuaXF1ZXMvQXR6aXJpc0Rpc2RhaW4iLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2af1d71e48/AtzirisDisdain.png",
       "priceExalted": 49,
-      "priceDivine": 0.268,
+      "priceDivine": 0.263,
       "change7d": -2.1,
       "sparkline7d": [
         50.1,
@@ -1600,7 +1600,7 @@
       "baseTypeEn": "Ultimate Mana Flask",
       "iconUrl": "https://web.poecdn.com/gen/image/WzksMTQseyJmIjoiMkRJdGVtcy9GbGFza3MvVW5pcXVlcy9NZWx0aW5nTWFlbHN0cm9tIiwidyI6MSwiaCI6Miwic2NhbGUiOjEsInJlYWxtIjoicG9lMiIsImxldmVsIjoxfV0/3ffec91606/MeltingMaelstrom.png",
       "priceExalted": 1764,
-      "priceDivine": 9.65,
+      "priceDivine": 9.469,
       "change7d": 6.7,
       "sparkline7d": [
         1653.2,
@@ -1622,7 +1622,7 @@
       "baseTypeEn": "Jade Amulet",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0Nob2lyT2ZUaGVTdG9ybSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/59c9c7bfc8/ChoirOfTheStorm.png",
       "priceExalted": 244.8,
-      "priceDivine": 1.339,
+      "priceDivine": 1.314,
       "change7d": -5.5,
       "sparkline7d": [
         259,
@@ -1644,7 +1644,7 @@
       "baseTypeEn": "Long Quarterstaff",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9XYXJTdGF2ZXMvVW5pcXVlcy9QaWxsYXJPZlRoZUNhZ2VkR29kIiwidyI6MiwiaCI6NCwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b79c320a48/PillarOfTheCagedGod.png",
       "priceExalted": 17.3,
-      "priceDivine": 0.095,
+      "priceDivine": 0.093,
       "change7d": -1.2,
       "sparkline7d": [
         17.5,
@@ -1666,7 +1666,7 @@
       "baseTypeEn": "Crude Bow",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL1VuaXF1ZXMvV2lkb3doYWlsIiwidyI6MiwiaCI6NCwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2003f478c3/Widowhail.png",
       "priceExalted": 20.2,
-      "priceDivine": 0.111,
+      "priceDivine": 0.108,
       "change7d": 2.3,
       "sparkline7d": [
         19.7,
@@ -1688,7 +1688,7 @@
       "baseTypeEn": "Sapphire Ring",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9Qb2xjaXJrZWxuIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/dc74bcffd7/Polcirkeln.png",
       "priceExalted": 25.9,
-      "priceDivine": 0.142,
+      "priceDivine": 0.139,
       "change7d": 1.8,
       "sparkline7d": [
         25.4,
@@ -1710,7 +1710,7 @@
       "baseTypeEn": "Tattered Robe",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0dob3N0d3JpdGhlIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b30945f896/Ghostwrithe.png",
       "priceExalted": 10.8,
-      "priceDivine": 0.059,
+      "priceDivine": 0.058,
       "change7d": -3.4,
       "sparkline7d": [
         11.2,
