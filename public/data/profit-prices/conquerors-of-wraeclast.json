@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2027-01-01T16:43:19.419Z",
+  "updatedAt": "2027-01-01T23:40:40.535Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -126,26 +126,26 @@
     },
     "ring-amethyst-chaos-res": {
       "blueprintId": "ring-amethyst-chaos-res",
-      "sellPriceExalted": 1039.5,
+      "sellPriceExalted": 672.12,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T18:53:52.267Z",
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 1155,
-      "lowestSellExalted": 385,
+      "medianSellExalted": 746.8,
+      "lowestSellExalted": 373.4,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 19.08,
+      "medianListingAgeHours": 6.29,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA32Q3WrDMAyFX2X4upQ1a0fau71Cb8cIrqNsAtkOslwWQt69cvZDStfhC8tH-o5kjSaJlZzMYTSxF4zBHEwCl9meCMy0MjL0oNqLB_kYkjwcMbyblemQBHjmSkWzeC9CtowyXJmrNPsinakkPKpab6ZJNY_J3XFykTn3Au2VWWcpzW4emSP_nS3Owra9N6SLRLbXyiUrnGdU2bIhLXwdf3ZhQ7vcgCZQGxv47AkdyroATbWvnrb1c7Xba-3ZUobf325qtf2GtG9u4_rraiSKpYawgxuofvwfAgIPoUQMCXWE4G5NtrtpetNzARZ_pJb3AQAA",
       "routeBasePricesExalted": {
-        "white-base": 4,
-        "semi-rare-omen": 10
+        "white-base": 5,
+        "semi-rare-omen": 2
       },
       "routeBaseCounts": {
-        "white-base": 732,
-        "semi-rare-omen": 10000
+        "white-base": 718,
+        "semi-rare-omen": 21681
       },
-      "baseCostExalted": 4
+      "baseCostExalted": 5
     },
     "boots-magic-35ms-essence-life": {
       "blueprintId": "boots-magic-35ms-essence-life",
@@ -449,23 +449,23 @@
     },
     "ring-breach-attr-res": {
       "blueprintId": "ring-breach-attr-res",
-      "sellPriceExalted": 86625,
-      "sampleSize": 7,
-      "updatedAt": "2026-12-27T18:53:52.267Z",
+      "sellPriceExalted": 2856.51,
+      "sampleSize": 10,
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 96250,
-      "lowestSellExalted": 1925,
-      "liquidity": "medium",
-      "uniqueSellerCount": 7,
-      "medianListingAgeHours": 7.51,
+      "medianSellExalted": 3173.9,
+      "lowestSellExalted": 373.4,
+      "liquidity": "high",
+      "uniqueSellerCount": 10,
+      "medianListingAgeHours": 19.54,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA32QwQrCMAyGX0VyFg-iIB59BK8iI3aZBrJ1pKkgY-9uNlE2UOmh7f_n_9Kmg2RoOcG-g9gaxwb2kChkxYsQ9EuwR0uuHZQw3BZHbq6whIrFSMfU4BeT--SoqGyPGdqlkcpyl8Go2dXduu9dqzmFH6QQVXNrVM5gFUoaaTWrRv3uDmRTLH89MkQRbL1ymjXNY9Szw3y88NS9J4FNOZ2AG-yNwRG5jKvXVlg0lALNlC_ZKHnijpLp8-fN1uF_okqJvXUT6Gv07OsJ0CmMy7wBAAA",
       "routeBasePricesExalted": {
-        "semi-rare-omen": 385
+        "semi-rare-omen": 163.27
       },
       "routeBaseCounts": {
         "white-base": 0,
-        "semi-rare-omen": 325
+        "semi-rare-omen": 488
       }
     },
     "sceptre-minion-spirit-endgame": {
@@ -497,7 +497,7 @@
       "blueprintId": "staff-plus5-spell-endgame",
       "sellPriceExalted": 890,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T16:43:19.419Z",
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "Estimated meta baseline (editable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -508,24 +508,24 @@
     },
     "bow-gemini-phys-endgame": {
       "blueprintId": "bow-gemini-phys-endgame",
-      "sellPriceExalted": 13167,
+      "sellPriceExalted": 10585.89,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T18:53:52.267Z",
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 14630,
-      "lowestSellExalted": 3850,
+      "medianSellExalted": 11762.1,
+      "lowestSellExalted": 3734,
       "liquidity": "medium",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 13.8,
+      "medianListingAgeHours": 27,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA3WQwWrDMAyGX2XoHIaTdOnIcZc9xBjFc1wQOLEry91K8LtPDltJaYMvtqTvw_pniKw5Rehn8IHRT9BDtCaR_nIWcgV8CVZq73bECZ_e_DdUcETHlhaotA-r9-pKmpAvN2YpLVJ0Z1ca4oT-tclZaiNGs2EynigFtsON7KhdXGwjEnl63C1mJj1sfdJ453SQyTXLlP5Qe0oYRjvxBh6GEK-L7HYqL1TJVMof8396xqeJJbizdsle5-u8ilKGUTYA-xMcGuTnIjk0tVLdvmtf7mFJrXrI1I1qWlV3-_YOanP-lPML0NP62fYBAAA",
       "routeBasePricesExalted": {
-        "magic-essence": 1155,
+        "magic-essence": 373.4,
         "white-base": 13.89,
         "semi-rare-omen": 1665
       },
       "routeBaseCounts": {
-        "magic-essence": 133,
+        "magic-essence": 190,
         "white-base": 371,
         "semi-rare-omen": 80
       },
@@ -739,7 +739,7 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T16:43:19.419Z",
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -752,19 +752,19 @@
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T16:43:19.419Z",
+      "updatedAt": "2027-01-01T23:40:40.535Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {
-        "magic-essence": 18.87,
+        "magic-essence": 6.5,
         "white-base": 2,
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "magic-essence": 385,
-        "white-base": 1425,
-        "semi-rare-omen": 2097
+        "magic-essence": 386,
+        "white-base": 1499,
+        "semi-rare-omen": 2128
       },
-      "baseCostExalted": 18.87
+      "baseCostExalted": 6.5
     },
     "auto-one-hand-mace-phys-melee": {
       "blueprintId": "auto-one-hand-mace-phys-melee",
