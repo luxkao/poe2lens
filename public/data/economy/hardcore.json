@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2027-01-01T17:56:50.523Z",
+  "updatedAt": "2027-01-01T23:24:07.314Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -43,7 +43,7 @@
         1,
         1
       ],
-      "volume": 21
+      "volume": 2
     },
     {
       "id": "curr-chaos-orb",
@@ -132,9 +132,9 @@
       "pt": "Orbe Real",
       "category": "currency",
       "iconUrl": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
-      "priceExalted": 0.1,
-      "priceDivine": 0,
-      "change7d": -73.7,
+      "priceExalted": 0.33,
+      "priceDivine": 0.001,
+      "change7d": -13.2,
       "sparkline7d": [
         0.38,
         0.38,
@@ -144,7 +144,7 @@
         0.37,
         0.36
       ],
-      "volume": 10
+      "volume": 6
     },
     {
       "id": "curr-orb-of-alchemy",
