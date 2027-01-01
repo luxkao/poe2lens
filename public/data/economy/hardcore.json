@@ -3,7 +3,7 @@
   "league": "Hardcore",
   "leagueSlug": "hardcore",
   "patch": "1.0.0",
-  "updatedAt": "2027-01-01T01:13:11.918Z",
+  "updatedAt": "2027-01-01T09:21:41.943Z",
   "source": "api.poe2scout.com/poe2 (live)",
   "rates": {
     "divineInExalted": 358,
@@ -23,6 +23,7 @@
       "change7d": 0,
       "sparkline7d": [
         358,
+        358,
         358
       ],
       "volume": 0
@@ -39,9 +40,10 @@
       "change7d": 0,
       "sparkline7d": [
         1,
+        1,
         1
       ],
-      "volume": 8
+      "volume": 21
     },
     {
       "id": "curr-chaos-orb",
@@ -54,6 +56,7 @@
       "priceDivine": 0.101,
       "change7d": 0,
       "sparkline7d": [
+        36,
         36,
         36
       ],
