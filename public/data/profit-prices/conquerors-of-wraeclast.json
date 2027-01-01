@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2027-01-01T06:58:09.304Z",
+  "updatedAt": "2027-01-01T16:43:19.419Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -497,7 +497,7 @@
       "blueprintId": "staff-plus5-spell-endgame",
       "sellPriceExalted": 890,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T06:58:09.304Z",
+      "updatedAt": "2027-01-01T16:43:19.419Z",
       "source": "Estimated meta baseline (editable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -739,7 +739,7 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T06:58:09.304Z",
+      "updatedAt": "2027-01-01T16:43:19.419Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -752,19 +752,19 @@
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T06:58:09.304Z",
+      "updatedAt": "2027-01-01T16:43:19.419Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {
-        "magic-essence": 20,
-        "white-base": 1,
+        "magic-essence": 18.87,
+        "white-base": 2,
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "magic-essence": 380,
-        "white-base": 1420,
-        "semi-rare-omen": 2064
+        "magic-essence": 385,
+        "white-base": 1425,
+        "semi-rare-omen": 2097
       },
-      "baseCostExalted": 20
+      "baseCostExalted": 18.87
     },
     "auto-one-hand-mace-phys-melee": {
       "blueprintId": "auto-one-hand-mace-phys-melee",
@@ -818,26 +818,26 @@
     },
     "auto-buckler-evasion-life-res": {
       "blueprintId": "auto-buckler-evasion-life-res",
-      "sellPriceExalted": 0.9,
+      "sellPriceExalted": 1.08,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T05:48:40.048Z",
+      "updatedAt": "2027-01-01T16:43:19.419Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
-      "medianSellExalted": 1,
+      "medianSellExalted": 1.2,
       "lowestSellExalted": 1,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 58.09,
+      "medianListingAgeHours": 29.42,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA3WQ0WrDMAxFf6XouYxBOxh9HPuLUoLqqCCmxK4sB0Lwv0_JtpLCgh9s3-tzLWmCbGglw2mCmIxjDyfIFIriVQjqHmxM5NonZVLbfZTwJaSwhxuLkS7g_KRZ3VdHRWUbn9JdWoJZBpmNjl19f63VtY5z2EgKUbUko_Yp7IaSl7SOVaP-787JpthuFRmiCCZ_uWZNyy9K98Kpo942cBoebRyWPpyZp-rmefqbH_btemhusNcK_mtp48vP1lg0lEYps_N9ICcGlEKP_ONbrRdf37ZPOVq3AQAA",
       "routeBasePricesExalted": {
         "magic-essence": 1.2,
-        "white-base": 1.2,
+        "white-base": 1.5,
         "semi-rare-omen": 1.2
       },
       "routeBaseCounts": {
-        "magic-essence": 1419,
-        "white-base": 737,
-        "semi-rare-omen": 6390
+        "magic-essence": 1927,
+        "white-base": 955,
+        "semi-rare-omen": 8385
       },
       "baseCostExalted": 1.2
     },
@@ -845,23 +845,23 @@
       "blueprintId": "auto-crest-shield-ar-es-life",
       "sellPriceExalted": 0.9,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T05:48:40.048Z",
+      "updatedAt": "2027-01-01T16:43:19.419Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
       "medianSellExalted": 1,
       "lowestSellExalted": 1,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 64.18,
+      "medianListingAgeHours": 49.15,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA3VQ0UoEMQz8lSPPh6goyD3qJ_gossRuDoPZbS9ND46l_2666rELLn1oO5OZJDNBNrSS4TBBTMZxhANkCkXxQwjqHuySyLFnwfCVjUh2L0rZdq-fTNLDHo4sRjo7tNpu8V88FZXtsmrj0NyB5SyNGNjRp9taHRs4hw2nEFVLMupXZkeUPLsNrBr1f7Y5m2K_NWSIIpi8cqk1Lb9SOhVOA422Iad8XePuvu3hmhavw2_TX5A4rkJzgn1W8K6ljzc_V2fRUDrPmV0_BnLFGaXQ1f_hsdZ3P98o5AFFwAEAAA",
       "routeBasePricesExalted": {
         "magic-essence": 1.2,
-        "white-base": 1,
+        "white-base": 1.2,
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "magic-essence": 2073,
-        "white-base": 790,
+        "magic-essence": 2754,
+        "white-base": 1094,
         "semi-rare-omen": 6116
       },
       "baseCostExalted": 1.2
