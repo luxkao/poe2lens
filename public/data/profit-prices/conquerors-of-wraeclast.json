@@ -1,7 +1,7 @@
 {
   "league": "Conquerors of Wraeclast",
   "leagueSlug": "conquerors-of-wraeclast",
-  "updatedAt": "2027-01-01T23:40:40.535Z",
+  "updatedAt": "2027-01-02T06:22:39.652Z",
   "prices": {
     "quiver-bow-proj-speed": {
       "blueprintId": "quiver-bow-proj-speed",
@@ -497,7 +497,7 @@
       "blueprintId": "staff-plus5-spell-endgame",
       "sellPriceExalted": 890,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T23:40:40.535Z",
+      "updatedAt": "2027-01-02T06:22:39.652Z",
       "source": "Estimated meta baseline (editable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -560,7 +560,7 @@
       "blueprintId": "amulet-spirit-plus-skills",
       "sellPriceExalted": 5188.05,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T23:57:24.723Z",
+      "updatedAt": "2027-01-02T06:22:39.652Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
       "medianSellExalted": 5764.5,
       "lowestSellExalted": 3458.7,
@@ -570,16 +570,16 @@
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA42QzWrDMBCEX6XobIJ-XP_klmfosYSgygoIZMusVyHB6N27MjQ4xKFBF2t2vhl5Zzahxjix_czCiC4MbM8mayLoH29ZKhjeRkvaV_AaPg599BZZwc7Oo4UFy4bT6r76BA0Obw_ZJC2xzl98HvSO1EamRFrvJvMiyQSAOKLtHsLO2k9LWu8AAmxPczKC7l490gTv9UjONYsQF5TYvCAyfs9_q9BDt94ADRwVM3sdvTMOdxk4qbYRsuR1XZH3on20978teUrHVNzzTIgDPrlE-reDCoQSjeJPsEo5fwORopK8rctP-T4jJJeKi6pW7zOtaOqy3Sw50vkFqn2GwHcCAAA",
       "routeBasePricesExalted": {
-        "magic-essence": 768.6,
-        "white-base": 169.49,
-        "semi-rare-omen": 92.37
+        "magic-essence": 741.6,
+        "white-base": 62.5,
+        "semi-rare-omen": 104.17
       },
       "routeBaseCounts": {
-        "magic-essence": 441,
-        "white-base": 169,
-        "semi-rare-omen": 7417
+        "magic-essence": 593,
+        "white-base": 324,
+        "semi-rare-omen": 10082
       },
-      "baseCostExalted": 169.49
+      "baseCostExalted": 62.5
     },
     "amulet-magic-plus3-essence": {
       "blueprintId": "amulet-magic-plus3-essence",
@@ -739,7 +739,7 @@
       "blueprintId": "auto-two-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T23:40:40.535Z",
+      "updatedAt": "2027-01-02T06:22:39.652Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {},
       "routeBaseCounts": {
@@ -752,17 +752,17 @@
       "blueprintId": "auto-one-hand-sword-phys-as",
       "sellPriceExalted": null,
       "sampleSize": 0,
-      "updatedAt": "2027-01-01T23:40:40.535Z",
+      "updatedAt": "2027-01-02T06:22:39.652Z",
       "source": "Manual override mode (Trade API unavailable)",
       "routeBasePricesExalted": {
         "magic-essence": 6.5,
-        "white-base": 2,
+        "white-base": 3,
         "semi-rare-omen": 1
       },
       "routeBaseCounts": {
-        "magic-essence": 386,
-        "white-base": 1499,
-        "semi-rare-omen": 2128
+        "magic-essence": 384,
+        "white-base": 1507,
+        "semi-rare-omen": 2132
       },
       "baseCostExalted": 6.5
     },
@@ -870,24 +870,24 @@
       "blueprintId": "auto-targe-ar-ev-life-res",
       "sellPriceExalted": 0.9,
       "sampleSize": 10,
-      "updatedAt": "2026-12-27T23:57:24.723Z",
+      "updatedAt": "2027-01-02T06:22:39.652Z",
       "source": "PoE 2 Trade 2 (Instant Buyout)",
       "medianSellExalted": 1,
       "lowestSellExalted": 1,
       "liquidity": "high",
       "uniqueSellerCount": 10,
-      "medianListingAgeHours": 20.94,
+      "medianListingAgeHours": 30.15,
       "statusUsed": "securable",
       "tradeSearchUrl": "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sIAAAAAAAAA3VQQWoDMQz8StE5lFJSKPlAPtBbKYvqVYJAa7uyHAiL_15524YNdPHB1oxmLM0MxdBqgcMMKRunCAcoFKripxC0Hdg1k2PHJCPFhzfUM8EOTixGush6w7CqV09FZbveeTu02LJcpBMTO_r61JpjE5ew4RSSas1G453ZCaUsbhOrJv2f7c6mOG4NGZIIZu9ca03rr5S-KueJom3IUW9rPO_7Hq7pmTr5Pv-lh3Fch-YE-6zgv9YxPf5cgyVDGZQKuz6GHvMFpdLNf__S2oefb29Un5i1AQAA",
       "routeBasePricesExalted": {
         "magic-essence": 1.2,
-        "white-base": 1,
+        "white-base": 1.1,
         "semi-rare-omen": 1.2
       },
       "routeBaseCounts": {
-        "magic-essence": 1762,
-        "white-base": 724,
-        "semi-rare-omen": 7466
+        "magic-essence": 2304,
+        "white-base": 1017,
+        "semi-rare-omen": 9672
       },
       "baseCostExalted": 1.2
     }
